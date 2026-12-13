@@ -2,7 +2,7 @@
 
 A 3DS has two screens; the console has one. A layout says where each of the two goes in the console's picture.
 
-## The six every game has
+## The eight every game has
 
 | Layout | What you see |
 |---|---|
@@ -12,6 +12,8 @@ A 3DS has two screens; the console has one. A layout says where each of the two 
 | **Top only** | The top screen alone, as large as fits |
 | **Bottom only** | The bottom screen alone, as large as fits |
 | **Stacked** | The top screen above the bottom, as on the 3DS |
+| **Upright (right up)** | The console held upright like a book, its right side up: both screens turned, side by side |
+| **Upright (left up)** | The same with its left side up |
 
 Choose one in the start screen's options or in the menu (+ and −). **R3** goes to the next one while you play; the menu's
 **Layouts on R3** chooses which ones take part.
@@ -34,6 +36,8 @@ In the window's **Layouts** section:
    - The X, Y, width and height boxes take exact numbers.
    - **Opacity** (10 to 100%) for the screen you clicked: below 100%, the screens drawn before it show through. Use
      **Bring to front** to put it over another.
+   - **Turn 90°** turns the screen you clicked a quarter clockwise, for playing with the console held upright (on its
+     side, like a book). Turn both screens, then place them; touch follows the turn.
 3. Tick the layouts that should go with your games (12 at most).
 
 Then:
@@ -43,7 +47,7 @@ Then:
 - **Games already on the console:** in **Layouts**, choose the connection and press **Send layouts**. Nothing is built;
   the layouts are there the next time the game starts.
 
-Your layouts come after the six in the game's menu and on R3.
+Your layouts come after the eight in the game's menu and on R3.
 
 > Three screens or more cost nothing with a GPU renderer. The software renderer draws each one on the CPU, so a game that
 > is already slow there may lose a little speed.
@@ -61,4 +65,8 @@ bottom = 480 480 320 240
 Each `top` or `bottom` line is `x y width height` in the 1280×720 picture, and may end with a fifth number: the screen's
 opacity in per cent (10 to 100; 100 without it), as in `bottom = 960 480 320 240 60`. Names are plain letters, 24 at most.
 Screens are drawn in the order written, so a later one covers an earlier one (or shows it through, with less than 100%).
-Delete the file to go back to the six. Ports built before this option read the line and ignore the fifth number.
+A sixth number turns the screen clockwise: 90, 180 or 270 degrees, as in `top = 0 0 432 720 100 90`. Width and height are
+then those of the turned screen (a top screen turned a quarter is 240 by 400 in proportion), and touch on a turned bottom
+screen is turned back for the game.
+Delete the file to go back to the eight. Ports built before these options read the line and ignore the extra numbers (an
+older port shows a turned screen unturned, squeezed into its box).

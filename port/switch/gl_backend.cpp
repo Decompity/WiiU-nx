@@ -4308,9 +4308,10 @@ GLuint prog_gpu, prog_cpu, cpu_tex[2], present_vao;
 GLuint link(const char *vs, const char *fs);
 u64 depth_colour_passes;  // for the log
 
-// the presenting shaders' block (binding 2): uP and uS
+// the presenting shaders' block (binding 2): uP and uS; its last number, the quarter turns of the screen being placed (present_vs_turn)
+GLint present_turn;
 void present_uniforms(GLint a, GLint b, GLint c, GLint d, GLint scale, GLint pixel0 = 0, GLint line0 = 0) {
-    const GLint v[8] = {a, b, c, d, scale, pixel0, line0, 0};
+    const GLint v[8] = {a, b, c, d, scale, pixel0, line0, present_turn};
     const Upload u = stream(GL_UNIFORM_BUFFER, v, sizeof v, (u32)ubo_align, ubo);
     glBindBufferRange(GL_UNIFORM_BUFFER, 2, u.buf, u.off, sizeof v);
 }
@@ -4818,9 +4819,10 @@ void auto_scale_step(u64 swap_dt) {
 }
 
 // The screens into the window, from the frontend's GPU thread. rects: which screen (0 top, 1 bottom) and where it goes, in a 1280x720
-// window with y down; a layout may leave a screen out or show one more than once, drawn in order. cpu_pixels converts a screen guest
+// window with y down, its opacity and its quarter turns clockwise; a layout may leave a screen out or show one more than once, drawn
+// in order. cpu_pixels converts a screen guest
 // memory holds, for an LCD buffer no display image is for.
-void gl_present(const kernel::FramebufferInfo *fb, const int (*rects)[6], int nrects, const int *widths,
+void gl_present(const kernel::FramebufferInfo *fb, const int (*rects)[7], int nrects, const int *widths,
                 void (*cpu_pixels)(const kernel::FramebufferInfo &, int, u32 *), const int *cross, const u32 *overlay, u32 overlay_version) {
     state_valid = pipe_valid = false;
     if (!active || !ensure_gl()) return;
@@ -4843,8 +4845,8 @@ void gl_present(const kernel::FramebufferInfo *fb, const int (*rects)[6], int nr
         LOG("[frame] the next draws, asked for from the menu\n");
     }
     if (!prog_gpu) {
-        prog_gpu = link(present_vs, present_fs_gpu);
-        prog_cpu = link(present_vs, present_fs_cpu);
+        prog_gpu = link(shader_text::present_vs_turn, present_fs_gpu);
+        prog_cpu = link(shader_text::present_vs_turn, present_fs_cpu);
         glGenVertexArrays(1, &present_vao);
         glGenTextures(2, cpu_tex);
         for (int i = 0; i < 2; i++) {
@@ -4939,7 +4941,9 @@ void gl_present(const kernel::FramebufferInfo *fb, const int (*rects)[6], int nr
             glBlendFuncSeparate(GL_CONSTANT_ALPHA, GL_ONE_MINUS_CONSTANT_ALPHA, GL_ZERO, GL_ONE);
             glBlendEquation(GL_FUNC_ADD);
         }
+        present_turn = rects[i][6] & 3;
         draw_screen(s);
+        present_turn = 0;
         if (mixed) glDisable(GL_BLEND);
     }
     if (cross) {  // the pointer: two small red bars, in window pixels

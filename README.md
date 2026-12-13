@@ -19,7 +19,7 @@ emulator: each game becomes a program of its own.
 - **Switch and Switch 2.** Switch: deko3d (the fastest, the default) and OpenGL in one NRO. Switch 2: GPU (OpenGL
   over Vulkan) or CPU.
 - **Texture packs** in the Citra/Azahar format, managed from the window, with no rebuild.
-- **Screen layouts:** six in every game, plus your own, drawn in the window and sent with no rebuild.
+- **Screen layouts:** eight in every game, plus your own, drawn in the window and sent with no rebuild.
 - **Code mods** (code.ips/.bps, exheader, RomFS) built into the port.
 - **Shaders ready from the first start**, and shareable between your consoles (deko3d).
 - **Sending to the console** through the SD card in your PC, FTP, Toronja Transfer, or a local folder.
@@ -125,7 +125,7 @@ Details in [When something goes wrong](docs/troubleshooting.md).
 
 - [Using the tool](docs/tool-guide.md): every section of the window, step by step
 - [Mods and texture packs](docs/mods-and-textures.md): what needs a rebuild and what doesn't
-- [Screen layouts](docs/layouts.md): the six every game has, and how to make your own
+- [Screen layouts](docs/layouts.md): the eight every game has, and how to make your own
 - [On the console](docs/on-the-console.md): start screen, in-game menu, controls, local play, Miis, amiibo, screen
   sharing
 - [When something goes wrong](docs/troubleshooting.md): a game that closes (missing code), looks wrong or runs slow, and

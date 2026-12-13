@@ -341,7 +341,7 @@ static void gpu_thread() {
 }
 
 // ---------------------------------------------------------------- screen layouts
-// layouts_switch.h: the six every game has, then the game's own (its layouts.txt, made in the PC tool)
+// layouts_switch.h: the eight every game has, then the game's own (its layouts.txt, made in the PC tool)
 using layouts::Layout;
 using layouts::Rect;
 static std::atomic<int> layout_index{0};
@@ -1308,18 +1308,18 @@ static void hid_thread() {
         HidTouchScreenState ts{};
         if (hidGetTouchScreenStates(&ts, 1) && ts.count > 0) {
             const int px = (int)ts.touches[0].x, py = (int)ts.touches[0].y;
-            if (const Rect *b = lay.bottom_at(px, py)) {
-                touch = true;
-                tx = (u16)std::clamp((px - b->x) * 320 / b->w, 0, 319);
-                ty = (u16)std::clamp((py - b->y) * 240 / b->h, 0, 239);
+            if (const layouts::Item *b = lay.bottom_at(px, py)) {
+                int sx, sy;
+                b->to_screen(px, py, 320, 240, &sx, &sy);  // (a turned screen: its own pixel)
+                touch = true, tx = (u16)sx, ty = (u16)sy;
             }
         }
 #ifdef __SWITCH2__
         if (R_SUCCEEDED(mouse_rc)) {
             padPointerUpdate(&mouse, &pad);
-            if (const Rect *b = mouse.engaged ? lay.bottom_at(mouse.x, mouse.y) : nullptr) {
-                const int mx = std::clamp((mouse.x - b->x) * 320 / b->w, 0, 319);
-                const int my = std::clamp((mouse.y - b->y) * 240 / b->h, 0, 239);
+            if (const layouts::Item *b = mouse.engaged ? lay.bottom_at(mouse.x, mouse.y) : nullptr) {
+                int mx, my;
+                b->to_screen(mouse.x, mouse.y, 320, 240, &mx, &my);
                 if (!pointer_on) {  // (the cross shown where it points, for two seconds after it last moved)
                     pointer_x = mx, pointer_y = my, pointer_fx = (float)mx, pointer_fy = (float)my;
                     if (mouse.delta_x || mouse.delta_y || padPointerGetButtons(&mouse)) pointer_until = g_frame + 120;
@@ -1480,8 +1480,28 @@ static void screen_pixels(const kernel::FramebufferInfo &f, int width, u32 *out)
 
 // nearest-neighbour scaling of a src_w x 240 picture into r
 // (opacity, per cent: under 100 the screen is mixed with what the picture already has there)
-static void blit(const u32 *src, int src_w, const Rect &r, u32 *fb, u32 fb_stride, int opacity = 100) {
+static void blit(const u32 *src, int src_w, const Rect &r, u32 *fb, u32 fb_stride, int opacity = 100, int turn = 0) {
     if (r.w <= 0) return;
+    if (turn & 3) {  // a turned screen (a layout for the console held upright): each pixel through the turn, nearest
+        const layouts::Item it{0, r, opacity, turn};
+        const u32 a = (u32)opacity * 256 / 100, ia = 256 - a;
+        for (int y = 0; y < r.h; y++) {
+            u32 *dst = fb + (size_t)(r.y + y) * fb_stride + r.x;
+            for (int x = 0; x < r.w; x++) {
+                int sx, sy;
+                it.to_screen(r.x + x, r.y + y, src_w, 240, &sx, &sy);
+                const u32 s = src[sy * src_w + sx], d = dst[x];
+                if (opacity >= 100) {
+                    dst[x] = s;
+                } else {
+                    const u32 rb = (((s & 0xff00ff) * a + (d & 0xff00ff) * ia) >> 8) & 0xff00ff;
+                    const u32 g = (((s & 0x00ff00) * a + (d & 0x00ff00) * ia) >> 8) & 0x00ff00;
+                    dst[x] = rb | g | 0xff000000u;
+                }
+            }
+        }
+        return;
+    }
     static std::vector<int> xs;
     xs.resize(r.w);
     for (int i = 0; i < r.w; i++) xs[i] = i * src_w / r.w;
@@ -1561,7 +1581,7 @@ static void present_thread() {
                 }
             }
         }
-        for (const layouts::Item &it : lay.items) blit(it.screen ? bottom : top, it.screen ? 320 : 400, it.r, px, stride, it.opacity);
+        for (const layouts::Item &it : lay.items) blit(it.screen ? bottom : top, it.screen ? 320 : 400, it.r, px, stride, it.opacity, it.turn);
         overlay_tick();
         if (overlay_visible()) blend_overlay(px, stride);
         framebufferEnd(&fb);
@@ -1572,7 +1592,7 @@ static void present_thread() {
 // The same with the GPU renderer, on the GPU thread: gl_backend.cpp draws each screen from the GPU's image of it, or converts guest
 // memory when the game made the screen itself (screen_pixels)
 namespace gpu {
-void gl_present(const kernel::FramebufferInfo *fb, const int (*rects)[6], int nrects, const int *widths,
+void gl_present(const kernel::FramebufferInfo *fb, const int (*rects)[7], int nrects, const int *widths,
                 void (*cpu_pixels)(const kernel::FramebufferInfo &, int, u32 *), const int *cross, const u32 *overlay, u32 overlay_version);
 bool metal_active();
 }
@@ -1597,19 +1617,16 @@ static void gl_present_if_due() {
     last_drawn = g_frame;
     const Layout &lay = layouts::at(layout_index);
     const kernel::FramebufferInfo fb[2] = {kernel::gsp_framebuffer(0), kernel::gsp_framebuffer(1)};
-    int rects[layouts::MAX_ITEMS][6], nrects = 0;  // each: the screen, where it goes, its opacity in per cent
+    int rects[layouts::MAX_ITEMS][7], nrects = 0;  // each: the screen, where it goes, its opacity in per cent, its quarter turns
     for (const layouts::Item &it : lay.items)
         if (nrects < layouts::MAX_ITEMS) {
-            const int r[6] = {it.screen, it.r.x, it.r.y, it.r.w, it.r.h, it.opacity};
+            const int r[7] = {it.screen, it.r.x, it.r.y, it.r.w, it.r.h, it.opacity, it.turn};
             memcpy(rects[nrects++], r, sizeof r);
         }
     const int widths[2] = {400, 320};
     int cross[2];
-    const Rect *b = pointer_on ? lay.bottom() : nullptr;
-    if (b) {
-        cross[0] = b->x + pointer_x * b->w / 320;
-        cross[1] = b->y + pointer_y * b->h / 240;
-    }
+    const layouts::Item *b = pointer_on ? lay.bottom() : nullptr;
+    if (b) b->to_window(pointer_x, pointer_y, 320, 240, &cross[0], &cross[1]);
     gpu::gl_present(fb, rects, nrects, widths, screen_pixels, b ? cross : nullptr, overlay_visible() ? overlay_px : nullptr, ov_version);
     presented++;
 }

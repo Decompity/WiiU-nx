@@ -227,7 +227,7 @@ STRINGS = {'en': {
     'sh_target_note': 'Another region of the same game can take them too: pick it here.',
     # your own screen layouts
     'nav_layouts': 'Layouts',
-    'ly_title': 'Screen layouts', 'ly_sub': 'Where the two screens go on the console: make your own, beside the six every game has.',
+    'ly_title': 'Screen layouts', 'ly_sub': 'Where the two screens go on the console: make your own, beside the eight every game has.',
     'ly_mine': 'Your layouts', 'ly_mine_desc': 'The ticked ones go with the games you build and send.',
     'ly_none': 'None yet. Make one: it starts with both screens side by side.',
     'ly_new': 'New layout', 'ly_copy': 'Copy this one', 'ly_delete': 'Delete this layout',
@@ -241,7 +241,7 @@ STRINGS = {'en': {
     'ly_row': 'In a row', 'ly_column': 'In a column', 'ly_grid': 'In a grid', 'ly_center_h': 'Centre across', 'ly_center_v': 'Centre down',
     'ly_largest': 'As large as fits', 'ly_keep': 'Keep proportion', 'ly_w': 'Width', 'ly_h': 'Height', 'ly_resize': 'Drag to change the size',
     'ly_pick': 'Click a screen', 'ly_no_screens': 'No screens: add one above.',
-    'ly_opacity': 'Opacity', 'ly_opacity_tip': 'Less than 100%: the screens behind this one show through it. Bring it to the front to put it over another.',
+    'ly_turn': 'Turn 90°', 'ly_opacity': 'Opacity', 'ly_opacity_tip': 'Less than 100%: the screens behind this one show through it. Bring it to the front to put it over another.',
     'ly_many': ('Three screens or more: fine with the GPU renderer. The software renderer draws each one on the CPU, '
                 'so a game that is already slow there can lose a little speed. Touch works on every bottom screen shown.'),
     'ly_max_screens': 'A layout takes {n} screens at most.',
@@ -249,8 +249,8 @@ STRINGS = {'en': {
     'ly_send_desc': 'Your ticked layouts into every game the console has, with no build: they are there at the game\'s next start.',
     'ly_send': 'Send layouts', 'ly_send_task': 'Sending layouts', 'ly_send_none': 'None of your games are on that console or card.',
     'ly_send_done': '{m} layouts sent to {n} games.',
-    'ly_game_title': 'Your screen layouts', 'ly_game_desc': 'The ones that go with this build, after the six every game has.',
-    'ly_game_edit': 'Edit layouts', 'ly_game_none': 'You have made none: the game has its six. Make your own in Layouts.',
+    'ly_game_title': 'Your screen layouts', 'ly_game_desc': 'The ones that go with this build, after the eight every game has.',
+    'ly_game_edit': 'Edit layouts', 'ly_game_none': 'You have made none: the game has its eight. Make your own in Layouts.',
     # texture packs
     'nav_texturas': 'Textures',
     'tx_title': 'Texture mods', 'tx_sub': 'Citra or Azahar texture packs: sent once, then turned on or off without building again.',
@@ -511,7 +511,7 @@ STRINGS = {'en': {
     'sh_target_note': 'Otra región del mismo juego también puede usarlos: elígela aquí.',
     # your own screen layouts
     'nav_layouts': 'Layouts',
-    'ly_title': 'Layouts de pantallas', 'ly_sub': 'Dónde van las dos pantallas en la consola: crea los tuyos, además de los seis que trae cada juego.',
+    'ly_title': 'Layouts de pantallas', 'ly_sub': 'Dónde van las dos pantallas en la consola: crea los tuyos, además de los ocho que trae cada juego.',
     'ly_mine': 'Tus layouts', 'ly_mine_desc': 'Los marcados van con los juegos que generas y envías.',
     'ly_none': 'Aún no hay. Crea uno: empieza con las dos pantallas lado a lado.',
     'ly_new': 'Nuevo layout', 'ly_copy': 'Copiar este', 'ly_delete': 'Borrar este layout',
@@ -525,7 +525,7 @@ STRINGS = {'en': {
     'ly_row': 'En fila', 'ly_column': 'En columna', 'ly_grid': 'En cuadrícula', 'ly_center_h': 'Centrar a lo ancho', 'ly_center_v': 'Centrar a lo alto',
     'ly_largest': 'Lo más grande que quepa', 'ly_keep': 'Mantener proporción', 'ly_w': 'Ancho', 'ly_h': 'Alto', 'ly_resize': 'Arrastra para cambiar el tamaño',
     'ly_pick': 'Haz clic en una pantalla', 'ly_no_screens': 'Sin pantallas: añade una arriba.',
-    'ly_opacity': 'Opacidad', 'ly_opacity_tip': 'Menos de 100%: las pantallas de atrás se ven a través de esta. Tráela al frente para ponerla sobre otra.',
+    'ly_turn': 'Girar 90°', 'ly_opacity': 'Opacidad', 'ly_opacity_tip': 'Menos de 100%: las pantallas de atrás se ven a través de esta. Tráela al frente para ponerla sobre otra.',
     'ly_many': ('Tres pantallas o más: sin problema con el renderizador por GPU. El de software dibuja cada una con la CPU, '
                 'así que un juego que ya va lento ahí puede perder un poco de velocidad. El táctil funciona en cada pantalla inferior mostrada.'),
     'ly_max_screens': 'Un layout admite {n} pantallas como máximo.',
@@ -533,8 +533,8 @@ STRINGS = {'en': {
     'ly_send_desc': 'Tus layouts marcados a cada juego que tenga la consola, sin compilar: aparecen la próxima vez que abras el juego.',
     'ly_send': 'Enviar layouts', 'ly_send_task': 'Enviando layouts', 'ly_send_none': 'Ninguno de tus juegos está en esa consola o tarjeta.',
     'ly_send_done': '{m} layouts enviados a {n} juegos.',
-    'ly_game_title': 'Tus layouts de pantallas', 'ly_game_desc': 'Los que van con esta generación, después de los seis que trae cada juego.',
-    'ly_game_edit': 'Editar layouts', 'ly_game_none': 'No has creado ninguno: el juego trae sus seis. Crea los tuyos en Layouts.',
+    'ly_game_title': 'Tus layouts de pantallas', 'ly_game_desc': 'Los que van con esta generación, después de los ocho que trae cada juego.',
+    'ly_game_edit': 'Editar layouts', 'ly_game_none': 'No has creado ninguno: el juego trae sus ocho. Crea los tuyos en Layouts.',
     # texture packs
     'nav_texturas': 'Texturas',
     'tx_title': 'Mods de texturas', 'tx_sub': 'Packs de texturas de Citra o Azahar: se envían una vez y se activan o desactivan sin volver a compilar.',
@@ -2530,7 +2530,8 @@ class App:
         add_row = ft.Row([tool(t('ly_add_top'), ft.Icons.ADD_BOX, lambda: self.ly_add('top'), LY_TOP),
                           tool(t('ly_add_bottom'), ft.Icons.ADD_BOX, lambda: self.ly_add('bottom'), LY_BOTTOM),
                           tool(t('ly_remove'), ft.Icons.DELETE_OUTLINE, self.ly_remove),
-                          tool(t('ly_front'), ft.Icons.FLIP_TO_FRONT, self.ly_front)], spacing=8, wrap=True)
+                          tool(t('ly_front'), ft.Icons.FLIP_TO_FRONT, self.ly_front),
+                          tool(t('ly_turn'), ft.Icons.ROTATE_90_DEGREES_CW, self.ly_turn)], spacing=8, wrap=True)
         place_row = ft.Row([tool(t('ly_row'), ft.Icons.VIEW_COLUMN_OUTLINED, lambda: self.ly_arrange('row')),
                             tool(t('ly_column'), ft.Icons.TABLE_ROWS_OUTLINED, lambda: self.ly_arrange('column')),
                             tool(t('ly_grid'), ft.Icons.GRID_VIEW, lambda: self.ly_arrange('grid')),
@@ -2591,7 +2592,9 @@ class App:
 
     def ly_label(self, it):
         op = self.L.opacity_of(it)
-        return f"{t('ly_top') if it['screen'] == 'top' else t('ly_bottom')}\n{it['w']}×{it['h']}" + (f'\n{op}%' if op < 100 else '')
+        tn = self.L.turn_of(it)
+        return (f"{t('ly_top') if it['screen'] == 'top' else t('ly_bottom')}\n{it['w']}×{it['h']}" + (f'\n{op}%' if op < 100 else '')
+                + (f'\n↻ {tn}°' if tn else ''))
 
     def ly_opacity(self, value, done):
         it = self.ly_item()
@@ -2703,8 +2706,8 @@ class App:
         L.snap(c, [o for i, o in enumerate(lay['screens']) if i != idx], moving=False)
         c['w'] = min(c['w'], L.W - it['x'])  # (the corner stays where it is: the screen grows down and to the right only)
         c['h'] = min(c['h'], L.H - it['y'])
-        if self.ly_keep and L.height_for(it['screen'], c['w']) > L.H - it['y']:
-            c['w'] = L.width_for(it['screen'], L.H - it['y'])
+        if self.ly_keep and L.height_for(it, c['w']) > L.H - it['y']:
+            c['w'] = L.width_for(it, L.H - it['y'])
         it.update(L.fit(c, keep=self.ly_keep))
         self.ly_place(idx)
 
@@ -2726,7 +2729,7 @@ class App:
             return
         it[key] = v
         if key == 'h' and self.ly_keep:
-            it['w'] = self.L.width_for(it['screen'], v)
+            it['w'] = self.L.width_for(it, v)
         self.L.fit(it, keep=self.ly_keep)
         self.ly_save()
         self.ly_draw()
@@ -2787,6 +2790,14 @@ class App:
         lay = self.ly_now()
         if lay and self.ly_item():
             del lay['screens'][self.ly_sel]
+            self.ly_save()
+            self.ly_draw()
+
+    def ly_turn(self):
+        """the chosen screen a quarter turn clockwise (for the console held upright)"""
+        it = self.ly_item()
+        if it:
+            self.L.turn(it)
             self.ly_save()
             self.ly_draw()
 

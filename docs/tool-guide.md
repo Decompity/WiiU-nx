@@ -89,7 +89,7 @@ Close the game on the console before you do: a running game writes its save agai
 
 ![Layouts](images/en-layouts.png)
 
-Every game has six layouts (Stacked, the top above the bottom, among them). Here you draw more: add top and bottom screens (a screen can be there more than once), drag
+Every game has eight layouts, among them Stacked (the top above the bottom) and two for the console held upright. Here you draw more: add top and bottom screens (a screen can be there more than once), drag
 them, drag a corner to change the size, or use **In a row**, **In a column**, **In a grid** and the centre buttons. The
 ticked layouts go with every game you build; **Send layouts** puts them into the games already on the console, with no
 build. More in [Screen layouts](layouts.md).

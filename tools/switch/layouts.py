@@ -2,7 +2,7 @@
 
 The window's Layouts section edits them; they are kept in ~/.3ds-nx/layouts.json. The ones marked to go with the games are written
 to each game's layouts.txt, which the build lays out on the card (3ds-nx/games/<name>/layouts.txt) and the game reads at start
-(port/switch/layouts_switch.h), after the six layouts every game has. Nothing is compiled: a layouts.txt put on the card later
+(port/switch/layouts_switch.h), after the eight layouts every game has. Nothing is compiled: a layouts.txt put on the card later
 gives a game already there the new layouts.
 
     python tools/switch/layouts.py list                         your layouts
@@ -16,11 +16,11 @@ import sys
 
 W, H = 1280, 720
 SCREEN = {'top': (400, 240), 'bottom': (320, 240)}  # the 3DS's own sizes: 5:3 and 4:3
-MAX_SENT = 12      # layouts_switch.h: MAX_LAYOUTS less the six built in
+MAX_SENT = 12      # layouts_switch.h: MAX_LAYOUTS less the eight built in
 MAX_SCREENS = 8    # layouts_switch.h: MAX_ITEMS
 MIN_W = 64
 MIN_OPACITY = 10   # per cent: a screen less opaque than this can't be found again in the editor or the game
-BUILT_IN = ('Side by side', 'Large top', 'Large bottom', 'Top only', 'Bottom only', 'Stacked')
+BUILT_IN = ('Side by side', 'Large top', 'Large bottom', 'Top only', 'Bottom only', 'Stacked', 'Upright (right up)', 'Upright (left up)')
 
 HOME = os.path.join(os.path.expanduser('~'), '.3ds-nx')
 PATH = os.path.join(HOME, 'layouts.json')
@@ -40,24 +40,50 @@ def opacity_of(item):
         return 100
 
 
+def turn_of(item):
+    """a screen's turn clockwise in degrees: 0, 90, 180 or 270 (0 when it has none)"""
+    try:
+        return (int(round(float(item.get('turn', 0)) / 90)) % 4) * 90
+    except (TypeError, ValueError, AttributeError):
+        return 0
+
+
+def size_of(screen):
+    """the screen's proportions as shown: a screen name, or a screen of a layout (turned a quarter: the other way round)"""
+    if isinstance(screen, dict):
+        sw, sh = SCREEN[screen['screen']]
+        return (sh, sw) if turn_of(screen) in (90, 270) else (sw, sh)
+    return SCREEN[screen]
+
+
 def height_for(screen, w):
-    sw, sh = SCREEN[screen]
+    sw, sh = size_of(screen)
     return int(round(w * sh / sw))
 
 
 def width_for(screen, h):
-    sw, sh = SCREEN[screen]
+    sw, sh = size_of(screen)
     return int(round(h * sw / sh))
+
+
+def turn(item, quarter=1):
+    """the screen turned a quarter clockwise (quarter=-1: back), the same size across its longer side, in the picture"""
+    item['turn'] = (turn_of(item) + 90 * quarter) % 360
+    if quarter % 2:
+        cx, cy = item['x'] + item['w'] / 2, item['y'] + item['h'] / 2
+        item['w'], item['h'] = item['h'], item['w']
+        item['x'], item['y'] = cx - item['w'] / 2, cy - item['h'] / 2
+    return fit(item, keep=False)
 
 
 def fit(item, keep=True):
     """the screen inside the picture, whole numbers, not smaller than can be read; keep: at its own proportion"""
-    w = max(MIN_W, min(W, int(round(item['w']))))
+    w = max(MIN_W * 3 // 5, min(W, int(round(item['w']))))
     h = max(MIN_W * 3 // 5, min(H, int(round(item['h']))))
     if keep:
-        h = height_for(item['screen'], w)
+        h = height_for(item, w)
         if h > H:
-            h, w = H, width_for(item['screen'], H)
+            h, w = H, width_for(item, H)
     item['w'], item['h'] = w, h
     item['x'] = max(0, min(W - w, int(round(item['x']))))
     item['y'] = max(0, min(H - h, int(round(item['y']))))
@@ -89,30 +115,30 @@ def arrange(items, how):
         rows = [items[k:k + 2] for k in range(0, len(items), 2)]
         each = H // len(rows)
         for r, row in enumerate(rows):
-            ratio = sum(SCREEN[i['screen']][0] / SCREEN[i['screen']][1] for i in row)
+            ratio = sum(size_of(i)[0] / size_of(i)[1] for i in row)
             h = min(each, int(W / ratio))
-            x = (W - sum(width_for(i['screen'], h) for i in row)) // 2
+            x = (W - sum(width_for(i, h) for i in row)) // 2
             for i in row:
-                i['w'], i['h'] = width_for(i['screen'], h), h
+                i['w'], i['h'] = width_for(i, h), h
                 i['x'], i['y'] = x, r * each + (each - h) // 2
                 x += i['w']
         return items
     if how == 'column':
         # the same width for all would leave the bottom screen taller: the same share of the height each, by its own proportion
-        total = sum(SCREEN[i['screen']][1] / SCREEN[i['screen']][0] for i in items)  # heights at width 1
+        total = sum(size_of(i)[1] / size_of(i)[0] for i in items)  # heights at width 1
         w = min(W, int(H / total))
-        hs = [height_for(i['screen'], w) for i in items]
+        hs = [height_for(i, w) for i in items]
         y = (H - sum(hs)) // 2
         for i, h in zip(items, hs):
             i['w'], i['h'] = w, h
             i['x'], i['y'] = (W - w) // 2, y
             y += h
         return items
-    ratio = sum(SCREEN[i['screen']][0] / SCREEN[i['screen']][1] for i in items)  # widths at height 1
+    ratio = sum(size_of(i)[0] / size_of(i)[1] for i in items)  # widths at height 1
     h = min(H, int(W / ratio))
-    x = (W - sum(width_for(i['screen'], h) for i in items)) // 2
+    x = (W - sum(width_for(i, h) for i in items)) // 2
     for i in items:
-        i['w'], i['h'] = width_for(i['screen'], h), h
+        i['w'], i['h'] = width_for(i, h), h
         i['x'], i['y'] = x, (H - h) // 2
         x += i['w']
     return items
@@ -144,7 +170,7 @@ def snap(item, others, moving=True, near=10):
 
 
 def load():
-    """[{'name', 'send', 'screens': [{'screen', 'x', 'y', 'w', 'h', 'opacity'}]}]"""
+    """[{'name', 'send', 'screens': [{'screen', 'x', 'y', 'w', 'h', 'opacity', 'turn'}]}]"""
     try:
         with open(PATH, encoding='utf-8') as f:
             data = json.load(f)
@@ -153,7 +179,7 @@ def load():
     out = []
     for lay in data if isinstance(data, list) else []:
         try:
-            screens = [fit({'screen': s['screen'], 'x': s['x'], 'y': s['y'], 'w': s['w'], 'h': s['h'], 'opacity': opacity_of(s)}, keep=False)
+            screens = [fit({'screen': s['screen'], 'x': s['x'], 'y': s['y'], 'w': s['w'], 'h': s['h'], 'opacity': opacity_of(s), 'turn': turn_of(s)}, keep=False)
                        for s in lay['screens'] if s.get('screen') in SCREEN][:MAX_SCREENS]
             out.append({'name': clean_name(lay['name']), 'send': bool(lay.get('send', True)), 'screens': screens})
         except (KeyError, TypeError, ValueError):
@@ -176,15 +202,17 @@ def sent(lays):
 
 def text(lays):
     """the layouts.txt the console reads (layouts_switch.h)"""
-    lines = ['# your own screen layouts, after the six every game has: made in the 3ds-nx window (Layouts)',
+    lines = ['# your own screen layouts, after the eight every game has: made in the 3ds-nx window (Layouts)',
              '# layout = name; then top = x y width height / bottom = x y width height, in 1280x720 pixels',
-             '# a fifth number is the screen\'s opacity in per cent (10 to 99): what is behind it, drawn before it, shows through']
+             '# a fifth number is the screen\'s opacity in per cent (10 to 99): what is behind it, drawn before it, shows through',
+             '# a sixth, the screen turned clockwise: 90, 180 or 270 degrees (for the console held upright)']
     for l in sent(lays):
         lines.append(f'layout = {clean_name(l["name"])}')
         for s in l['screens'][:MAX_SCREENS]:
             s = fit(dict(s), keep=False)
             op = opacity_of(s)
-            lines.append(f'{s["screen"]} = {s["x"]} {s["y"]} {s["w"]} {s["h"]}' + (f' {op}' if op < 100 else ''))
+            tn = turn_of(s)
+            lines.append(f'{s["screen"]} = {s["x"]} {s["y"]} {s["w"]} {s["h"]}' + (f' {op} {tn}' if tn else f' {op}' if op < 100 else ''))
     return '\n'.join(lines) + '\n'
 
 
@@ -233,7 +261,7 @@ def main():
     lays = load()
     if sys.argv[1] == 'list':
         for l in lays:
-            print(f'{"x" if l["send"] else " "} {l["name"]}: ' + ', '.join(f'{s["screen"]} {s["w"]}x{s["h"]} at {s["x"]},{s["y"]}' + (f' {opacity_of(s)}%' if opacity_of(s) < 100 else '')
+            print(f'{"x" if l["send"] else " "} {l["name"]}: ' + ', '.join(f'{s["screen"]} {s["w"]}x{s["h"]} at {s["x"]},{s["y"]}' + (f' {opacity_of(s)}%' if opacity_of(s) < 100 else '') + (f' turned {turn_of(s)}' if turn_of(s) else '')
                                                                      for s in l['screens']))
     elif sys.argv[1] == 'text':
         sys.stdout.write(text(lays))

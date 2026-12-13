@@ -1,4 +1,4 @@
-// The screen layouts: where the 3DS's two screens go in the console's 1280x720 picture. The six every game has, then the game's
+// The screen layouts: where the 3DS's two screens go in the console's 1280x720 picture. The eight every game has, then the game's
 // own, made in the PC tool's Layouts section and sent with the game as <game folder>/layouts.txt:
 //
 //     layout = My layout          a new layout starts; its name (ASCII, 24 characters at most)
@@ -6,6 +6,8 @@
 //     bottom = 800 180 480 360    a bottom screen; either may be there more than once, or not at all
 //     top = 0 0 400 240 60        a fifth number: the screen's opacity in per cent (10 to 100; 100 without it). The screens are
 //                                 drawn in the order they are written, so one less than opaque shows those before it through
+//     top = 0 0 432 720 100 90    a sixth: the screen turned clockwise, 0, 90, 180 or 270 degrees (for the console held upright: the
+//                                 width and height are then of the turned picture, 240 by 400 in its proportions)
 //
 // A screen drawn more than once costs one more textured rectangle each: nothing that shows in the frame rate.
 #pragma once
@@ -26,27 +28,51 @@ struct Item {
     int screen;  // 0 top, 1 bottom
     Rect r;
     int opacity = 100;  // per cent
+    int turn = 0;       // quarter turns clockwise
+    // a point of the window in r to the screen's own pixel (sw x sh: 400 or 320 by 240)
+    void to_screen(int px, int py, int sw, int sh, int *sx, int *sy) const {
+        const int u = px - r.x, v = py - r.y;  // (0..w, 0..h)
+        int x, y;
+        switch (turn & 3) {
+        case 1: x = v * sw / r.h, y = (r.w - 1 - u) * sh / r.w; break;  // the screen's top along the window's right
+        case 2: x = (r.w - 1 - u) * sw / r.w, y = (r.h - 1 - v) * sh / r.h; break;
+        case 3: x = (r.h - 1 - v) * sw / r.h, y = u * sh / r.w; break;  // its top along the left
+        default: x = u * sw / r.w, y = v * sh / r.h;
+        }
+        *sx = std::clamp(x, 0, sw - 1), *sy = std::clamp(y, 0, sh - 1);
+    }
+    // the other way: the screen's pixel to the window's
+    void to_window(int sx, int sy, int sw, int sh, int *px, int *py) const {
+        int u, v;
+        switch (turn & 3) {
+        case 1: v = sx * r.h / sw, u = r.w - 1 - sy * r.w / sh; break;
+        case 2: u = r.w - 1 - sx * r.w / sw, v = r.h - 1 - sy * r.h / sh; break;
+        case 3: v = r.h - 1 - sx * r.h / sw, u = sy * r.w / sh; break;
+        default: u = sx * r.w / sw, v = sy * r.h / sh;
+        }
+        *px = r.x + u, *py = r.y + v;
+    }
 };
 struct Layout {
     std::string name;
     std::vector<Item> items;
     // the bottom screen a point is on, for the touch screen (the one drawn last is on top); null: none
-    const Rect *bottom_at(int px, int py) const {
+    const Item *bottom_at(int px, int py) const {
         for (size_t i = items.size(); i-- > 0;)
-            if (items[i].screen == 1 && items[i].r.contains(px, py)) return &items[i].r;
+            if (items[i].screen == 1 && items[i].r.contains(px, py)) return &items[i];
         return nullptr;
     }
     // the largest bottom screen, where the stick's pointer is drawn; null: the layout has none
-    const Rect *bottom() const {
-        const Rect *best = nullptr;
+    const Item *bottom() const {
+        const Item *best = nullptr;
         for (const Item &it : items)
-            if (it.screen == 1 && (!best || it.r.w > best->w)) best = &it.r;
+            if (it.screen == 1 && (!best || it.r.w * it.r.h > best->r.w * best->r.h)) best = &it;
         return best;
     }
 };
 
-constexpr int BUILT_IN = 6;
-constexpr int MAX_LAYOUTS = 18;  // the six and twelve of the game's own (a bit each in the options' r3_layouts; a menu row each)
+constexpr int BUILT_IN = 8;
+constexpr int MAX_LAYOUTS = 20;  // the eight and twelve of the game's own (a bit each in the options' r3_layouts; a menu row each)
 constexpr int MAX_ITEMS = 8;
 
 // 1280x720: the top screen is 400x240, the bottom 320x240
@@ -59,6 +85,9 @@ inline std::vector<Layout> &table() {
         {"Bottom only", {{1, {160, 0, 960, 720}}}},
         // (the top above the bottom, as on the 3DS, both at 1.5 times: built in rather than each player's own layouts.txt)
         {"Stacked", {{0, {340, 0, 600, 360}}, {1, {400, 360, 480, 360}}}},
+        // (the console held upright, like a book: both screens turned a quarter, the top one on the side that is up)
+        {"Upright (right up)", {{0, {694, 0, 432, 720}, 100, 1}, {1, {154, 0, 540, 720}, 100, 1}}},
+        {"Upright (left up)", {{0, {154, 0, 432, 720}, 100, 3}, {1, {586, 0, 540, 720}, 100, 3}}},
     };
     return t;
 }
@@ -66,7 +95,7 @@ inline int count() { return (int)table().size(); }
 inline const Layout &at(int i) { return table()[(size_t)std::clamp(i, 0, count() - 1)]; }
 inline unsigned all_bits() { return count() >= 32 ? ~0u : (1u << count()) - 1; }
 
-// The game's own layouts, after the six. Returns how many were added; a line it can't read is skipped and said in `problems`.
+// The game's own layouts, after the eight. Returns how many were added; a line it can't read is skipped and said in `problems`.
 inline int load(const std::string &game_dir, std::string *problems = nullptr) {
     std::vector<Layout> &t = table();
     t.resize(BUILT_IN);
@@ -91,10 +120,10 @@ inline int load(const std::string &game_dir, std::string *problems = nullptr) {
         } else if ((!strcmp(key, "top") || !strcmp(key, "bottom")) && (int)t.size() > BUILT_IN) {
             Rect r{};
             Layout &l = t.back();
-            int opacity = 100;
-            if (sscanf(val, "%d %d %d %d %d", &r.x, &r.y, &r.w, &r.h, &opacity) >= 4 && r.w >= 16 && r.h >= 12 && r.x >= 0 && r.y >= 0 &&
-                r.x + r.w <= 1280 && r.y + r.h <= 720 && (int)l.items.size() < MAX_ITEMS)
-                l.items.push_back({key[0] == 'b' ? 1 : 0, r, std::clamp(opacity, 10, 100)});
+            int opacity = 100, degrees = 0;
+            if (sscanf(val, "%d %d %d %d %d %d", &r.x, &r.y, &r.w, &r.h, &opacity, &degrees) >= 4 && r.w >= 12 && r.h >= 12 && r.x >= 0 &&
+                r.y >= 0 && r.x + r.w <= 1280 && r.y + r.h <= 720 && (int)l.items.size() < MAX_ITEMS)
+                l.items.push_back({key[0] == 'b' ? 1 : 0, r, std::clamp(opacity, 10, 100), ((degrees % 360 + 360) % 360 + 45) / 90 % 4});
             else if (problems)
                 *problems += "\"" + l.name + "\": a screen outside the picture or too many, left out; ";
         }
