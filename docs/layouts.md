@@ -2,7 +2,7 @@
 
 A 3DS has two screens; the console has one. A layout says where each of the two goes in the console's picture.
 
-## The five every game has
+## The six every game has
 
 | Layout | What you see |
 |---|---|
@@ -11,6 +11,7 @@ A 3DS has two screens; the console has one. A layout says where each of the two 
 | **Large bottom** | Bottom screen large, top small beside it |
 | **Top only** | The top screen alone, as large as fits |
 | **Bottom only** | The bottom screen alone, as large as fits |
+| **Stacked** | The top screen above the bottom, as on the 3DS |
 
 Choose one in the start screen's options or in the menu (+ and −). **R3** goes to the next one while you play; the menu's
 **Layouts on R3** chooses which ones take part.
@@ -42,7 +43,7 @@ Then:
 - **Games already on the console:** in **Layouts**, choose the connection and press **Send layouts**. Nothing is built;
   the layouts are there the next time the game starts.
 
-Your layouts come after the five in the game's menu and on R3.
+Your layouts come after the six in the game's menu and on R3.
 
 > Three screens or more cost nothing with a GPU renderer. The software renderer draws each one on the CPU, so a game that
 > is already slow there may lose a little speed.
@@ -60,4 +61,4 @@ bottom = 480 480 320 240
 Each `top` or `bottom` line is `x y width height` in the 1280×720 picture, and may end with a fifth number: the screen's
 opacity in per cent (10 to 100; 100 without it), as in `bottom = 960 480 320 240 60`. Names are plain letters, 24 at most.
 Screens are drawn in the order written, so a later one covers an earlier one (or shows it through, with less than 100%).
-Delete the file to go back to the five. Ports built before this option read the line and ignore the fifth number.
+Delete the file to go back to the six. Ports built before this option read the line and ignore the fifth number.

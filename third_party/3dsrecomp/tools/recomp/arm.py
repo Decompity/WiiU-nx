@@ -26,6 +26,10 @@ class Ctx:
 
     def __init__(self, ro_read=None):
         self.ro_read = ro_read  # addr -> u32 or None if not read-only
+        self.vec = ()  # (start, end) address ranges where FPSCR's LEN may be set: VFP short vectors (Analyzer.find_vfp_vectors)
+
+    def in_vec(self, a):
+        return any(s <= a < e for s, e in self.vec)
 
 
 def R(i, n, pc_extra=0):
@@ -623,7 +627,48 @@ def Dset(n, e):
     return 'DSET(S%d, S%d, %s);' % (2 * n, 2 * n + 1, e)
 
 
-def decode_vfp_dp(i, w):
+# VFP short vectors (VFPv2): with FPSCR's LEN (bits 16-18) set, an arithmetic instruction whose destination isn't in the first
+# bank (s0-s7, d0-d3) works on LEN + 1 registers, STRIDE (bits 20-21: 0 for 1, 3 for 2) apart, wrapping inside the bank (banks of
+# 8 singles or 4 doubles). Its first operand steps the same way; the second steps too, unless it is in the first bank (a scalar
+# then, the same for each). Comparisons and conversions are always scalar. A game sets LEN around a loop of matrix sums (bones
+# for a character's skin) and puts it back: done one register only, its characters were never drawn (2026-12-12).
+# Only code between such a write of FPSCR and the next one (Ctx.vec) gets the per-length variants, chosen at run time by FPSCR.
+def vec_cases(dbl, unary, d, n, m, elem):
+    bank = 4 if dbl else 8
+    if d < bank:
+        return None
+    scalar = elem(d, n, m)
+    cases = []
+    for stride, field in ((1, 0x000000), (2, 0x300000)):
+        for ln in range(1, 9):
+            if ln * stride > bank or (ln == 1 and stride == 1):
+                continue
+            steps = []
+            for k in range(ln):
+                dk = (d & ~(bank - 1)) | ((d + k * stride) & (bank - 1))
+                nk = n if unary else (n & ~(bank - 1)) | ((n + k * stride) & (bank - 1))
+                mk = m if m < bank else (m & ~(bank - 1)) | ((m + k * stride) & (bank - 1))
+                steps.append(elem(dk, nk, mk))
+            cases.append('case 0x%xu: %s break;' % (field | (ln - 1) << 16, ' '.join(steps)))
+    return 'switch (fpsr & 0x370000u) { %s default: %s break; }' % (' '.join(cases), scalar)
+
+
+def expr_of(opc1, op, ty, a, b, dd):
+    if opc1 == 0:
+        return '%s %s (%s)(%s * %s)' % (dd, '-' if op else '+', ty, a, b)
+    if opc1 == 1:  # VNMLS: d = -d + n*m ; VNMLA: d = -d - n*m
+        return '-%s %s (%s)(%s * %s)' % (dd, '-' if op else '+', ty, a, b)
+    if opc1 == 2:
+        return '-(%s)(%s * %s)' % (ty, a, b) if op else '%s * %s' % (a, b)
+    if opc1 == 3:
+        return '%s %s %s' % (a, '-' if op else '+', b)
+    if opc1 == 8 and not op:
+        return '%s / %s' % (a, b)
+    return None
+
+
+def decode_vfp_dp(i, w, ctx=None):
+    vec = ctx is not None and ctx.in_vec(i.addr)
     dbl = (w >> 8) & 1
     opc1 = (w >> 20) & 0xB
     op = (w >> 6) & 1
@@ -651,29 +696,22 @@ def decode_vfp_dp(i, w):
         sfx = 'f'
     tag = '.f64' if dbl else '.f32'
     if opc1 != 0xB:
-        a, b, dd = get(n), get(m), get(d)
-        if opc1 == 0:
-            e = '%s %s (%s)(%s * %s)' % (dd, '-' if op else '+', ty, a, b)
-            nm = 'vmls' if op else 'vmla'
-        elif opc1 == 1:
-            # VNMLS: d = -d + n*m ; VNMLA: d = -d - n*m
-            e = '-%s %s (%s)(%s * %s)' % (dd, '-' if op else '+', ty, a, b)
-            nm = 'vnmla' if op else 'vnmls'
-        elif opc1 == 2:
-            e = '-(%s)(%s * %s)' % (ty, a, b) if op else '%s * %s' % (a, b)
-            nm = 'vnmul' if op else 'vmul'
-        elif opc1 == 3:
-            e = '%s %s %s' % (a, '-' if op else '+', b)
-            nm = 'vsub' if op else 'vadd'
-        elif opc1 == 8 and not op:
-            e = '%s / %s' % (a, b)
-            nm = 'vdiv'
-        else:
+        def expr(a, b, dd):
+            return expr_of(opc1, op, ty, a, b, dd)
+        e = expr(get(n), get(m), get(d))
+        if e is None:
             i.kind = UDF
             i.note = 'vfp opc1 %x' % opc1
             return
-        i.code.append('{ %s t = %s; %s }' % (ty, e, put(d, 't')))
+        nm = ('vmls' if op else 'vmla', 'vnmla' if op else 'vnmls', 'vnmul' if op else 'vmul', 'vsub' if op else 'vadd')[opc1] if opc1 < 4 else 'vdiv'
         i.note = nm + tag
+
+        def elem(dk, nk, mk):
+            return '{ %s t = %s; %s }' % (ty, expr(get(nk), get(mk), get(dk)), put(dk, 't'))
+        vc = vec_cases(dbl, False, d, n, m, elem) if vec else None
+        i.code.append(vc or elem(d, n, m))
+        if vc:
+            i.note += ' (short vectors)'
         return
     opc2 = Vn
     opc3 = (w >> 6) & 3
@@ -681,21 +719,15 @@ def decode_vfp_dp(i, w):
         i.kind = UDF
         i.note = 'vmov imm (VFPv3)'
         return
-    if opc2 == 0:
-        if opc3 == 1:
-            i.code.append(put(d, get(m)))
-            i.note = 'vmov' + tag
-        else:
-            i.code.append(put(d, 'fabs%s(%s)' % ('' if dbl else 'f', get(m))))
-            i.note = 'vabs' + tag
-        return
-    if opc2 == 1:
-        if opc3 == 1:
-            i.code.append(put(d, '-%s' % get(m)))
-            i.note = 'vneg' + tag
-        else:
-            i.code.append(put(d, 'sqrt%s(%s)' % ('' if dbl else 'f', get(m))))
-            i.note = 'vsqrt' + tag
+    if opc2 in (0, 1):
+        fn = (('%s', 'fabs%s(%%s)' % ('' if dbl else 'f')), ('-%s', 'sqrt%s(%%s)' % ('' if dbl else 'f')))[opc2][opc3 != 1]
+        i.note = (('vmov', 'vabs'), ('vneg', 'vsqrt'))[opc2][opc3 != 1] + tag
+        def elem(dk, nk, mk):
+            return '{ %s t = %s; %s }' % (ty, fn % get(mk), put(dk, 't'))
+        vc = vec_cases(dbl, True, d, m, m, elem) if vec else None
+        i.code.append(vc or put(d, fn % get(m)))
+        if vc:
+            i.note += ' (short vectors)'
         return
     if opc2 in (4, 5):
         b = '0.0' if opc2 == 5 else get(m)
@@ -1010,7 +1042,7 @@ def lower(i, w, ctx):
                 if (w >> 4) & 1:
                     decode_vfp_xfer(i, w)
                 else:
-                    decode_vfp_dp(i, w)
+                    decode_vfp_dp(i, w, ctx)
             elif cp == 15 and (w >> 4) & 1:
                 decode_cp15(i, w)
             else:

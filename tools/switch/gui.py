@@ -394,6 +394,10 @@ class App(tk.Tk):
             self.background('nx-hbloader', self.get_hbloader)
         elif kind == 'keys_ftp':
             self.background('prod.keys', self.get_keys)
+        elif kind == 'gm9script':
+            dest = filedialog.askdirectory(title="Your 3DS's SD card (the GodMode9 script goes to its gm9/scripts)")
+            if dest:
+                self.background('GodMode9 script', lambda: gui_core.save_gm9_script(dest, self.out))
         elif kind == 'sysarc':
             src = filedialog.askdirectory(title="The 0004009b folder GodMode9 copied from your 3DS (or Azahar's user folder)")
             if src:

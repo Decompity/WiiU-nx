@@ -2,6 +2,7 @@
 #include "localplay.h"
 #include "loader.h"
 
+#include <algorithm>
 #include <ctime>
 #include <fstream>
 #include <vector>
@@ -172,7 +173,9 @@ void load_game(const std::string &dir) {
         if (off + size > code.size()) size = (u32)code.size() - off;
         memcpy(gptr(addr), &code[off], size);
     };
-    copy(g_game.text_addr, g_game.text_size);
+    // (the text's whole pages, as the console loads them: a code patch may put its own code after the text's last instruction,
+    // recompiled with the rest by image.py's text_tail, and its literals are read from here)
+    copy(g_game.text_addr, std::max<u32>(g_game.text_size, std::min<u32>(rd(0x14) * 0x1000u, g_game.ro_addr - g_game.text_addr)));
     copy(g_game.ro_addr, g_game.ro_size);
     copy(g_game.data_addr, g_game.data_size);
     memset(gptr(g_game.data_addr + g_game.data_size), 0, g_game.bss_size);

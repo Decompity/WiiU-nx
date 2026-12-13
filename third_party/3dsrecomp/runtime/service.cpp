@@ -136,6 +136,7 @@ std::shared_ptr<Service> Srv::make_stub(const std::string &name) {
 }
 
 u64 g_missing_system_archive;
+bool g_missing_shared_font;
 
 // 14002 is the shared font, and 14102 to 14302 China's, Korea's and Taiwan's
 const char *system_archive_name(u64 tid) {

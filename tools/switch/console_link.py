@@ -57,18 +57,47 @@ class CardLink:
 
 class FtpLink:
     def __init__(self, host):
-        h, _, port = host.partition(':')
+        self.host = host
+        self._connect()
+        self.name = f'ftp://{host}'
+
+    def _connect(self):
+        h, _, port = self.host.partition(':')
         self.ftp = ftplib.FTP()
         self.ftp.connect(h, int(port or 5000), timeout=30)
         self.ftp.login()
-        self.name = f'ftp://{host}'
+
+    def _reconnect(self):
+        try:
+            self.ftp.close()
+        except ftplib.all_errors:
+            pass
+        self._connect()
+
+    def _ways(self, remote):
+        """the path as the console's FTP servers take it: some answer 550 to a path from the root they'd take relative, or only from
+        inside its folder, and kaiHEN's sometimes answers 550 once and takes it on a fresh connection"""
+        yield remote, None
+        yield remote.lstrip('/'), None
+        d, n = os.path.split(remote)
+        yield n, d or '/'
 
     def exists(self, remote):
         d, n = os.path.split(remote)
-        try:
-            return n in [os.path.basename(x) for x in self.ftp.nlst(d or '/')]
-        except ftplib.all_errors:
-            return False
+        for attempt in range(2):
+            try:
+                if n in [os.path.basename(x.rstrip('/')) for x in self.ftp.nlst(d or '/')]:
+                    return True
+            except ftplib.all_errors:
+                pass
+            try:
+                self.ftp.size(remote)
+                return True
+            except ftplib.all_errors:
+                pass
+            if attempt == 0:
+                self._reconnect()
+        return False
 
     def _mkdirs(self, d):
         path = ''
@@ -91,8 +120,26 @@ class FtpLink:
             self.ftp.storbinary('STOR ' + remote, f, 1 << 16, cb)
 
     def get(self, remote, local):
-        with open(local, 'wb') as f:
-            self.ftp.retrbinary('RETR ' + remote, f.write)
+        error = None
+        for attempt in range(2):
+            for path, folder in self._ways(remote):
+                try:
+                    if folder:
+                        self.ftp.cwd(folder)
+                    with open(local, 'wb') as f:
+                        self.ftp.retrbinary('RETR ' + path, f.write)
+                    return
+                except ftplib.error_perm as e:  # (550: tried another way)
+                    error = error or e
+                finally:
+                    if folder:
+                        try:
+                            self.ftp.cwd('/')
+                        except ftplib.all_errors:
+                            pass
+            if attempt == 0:
+                self._reconnect()
+        raise error
 
     def close(self):
         try:

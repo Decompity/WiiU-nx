@@ -94,25 +94,27 @@ static inline u32 lsl_r(u32 x, u32 a) { return a >= 32 ? 0 : x << a; }
 static inline u32 lsr_r(u32 x, u32 a) { return a >= 32 ? 0 : x >> a; }
 static inline u32 asr_r(u32 x, u32 a) { return a >= 32 ? (u32)((s32)x >> 31) : (u32)((s32)x >> a); }
 static inline u32 ror_r(u32 x, u32 a) { return ror32(x, a & 31); }
-static inline u32 lsl_rc(u32 x, u32 a, u32 *c) {
+// (the ones with the carry out, always inlined: GCC 16.1 split one of them into a piece of its own, specialized that piece for a
+// file's callers and then stopped with an internal compiler error, aarch64_function_arg_alignment, on a big life simulation)
+static inline __attribute__((always_inline)) u32 lsl_rc(u32 x, u32 a, u32 *c) {
     if (a == 0) return x;
     if (a < 32) { *c = (x >> (32 - a)) & 1; return x << a; }
     *c = a == 32 ? (x & 1) : 0;
     return 0;
 }
-static inline u32 lsr_rc(u32 x, u32 a, u32 *c) {
+static inline __attribute__((always_inline)) u32 lsr_rc(u32 x, u32 a, u32 *c) {
     if (a == 0) return x;
     if (a < 32) { *c = (x >> (a - 1)) & 1; return x >> a; }
     *c = a == 32 ? (x >> 31) : 0;
     return 0;
 }
-static inline u32 asr_rc(u32 x, u32 a, u32 *c) {
+static inline __attribute__((always_inline)) u32 asr_rc(u32 x, u32 a, u32 *c) {
     if (a == 0) return x;
     if (a < 32) { *c = (x >> (a - 1)) & 1; return (u32)((s32)x >> a); }
     *c = x >> 31;
     return (u32)((s32)x >> 31);
 }
-static inline u32 ror_rc(u32 x, u32 a, u32 *c) {
+static inline __attribute__((always_inline)) u32 ror_rc(u32 x, u32 a, u32 *c) {
     if (a == 0) return x;
     a &= 31;
     if (a == 0) { *c = x >> 31; return x; }

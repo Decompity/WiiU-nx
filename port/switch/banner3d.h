@@ -154,6 +154,7 @@ struct Light {
 struct Model {
     std::vector<Light> lights; // The scene's own, at most four. None: one from the upper right stands in.
     std::vector<Texture> textures;
+    std::vector<std::string> texture_names; // Each texture's name in the file, for a language's scene that only swaps textures.
     std::vector<Material> materials;
     std::vector<Mesh> meshes;
     std::vector<Bone> bones;
@@ -1018,14 +1019,8 @@ inline std::shared_ptr<Model> Scene(const u8* packed, std::size_t packed_size) {
         const std::size_t at = 0x1C + static_cast<std::size_t>(index) * 8;
         return r.U32(at) != 0 ? Dict(r, r.Rel(at + 4)) : std::vector<std::pair<std::string, std::size_t>>{};
     };
-    const auto models = section(0);
-    if (models.empty() || !r.Tag(models[0].second + 4, "CMDL")) {
-        return nullptr;
-    }
-    const std::size_t cmdl = models[0].second;
     auto model = std::make_shared<Model>();
-
-    std::vector<std::string> texture_names;
+    std::vector<std::string>& texture_names = model->texture_names;
     for (const auto& [name, at] : section(1)) {
         Texture texture;
         if (!DecodeTexture(r, at, texture)) {
@@ -1035,6 +1030,16 @@ inline std::shared_ptr<Model> Scene(const u8* packed, std::size_t packed_size) {
         texture_names.push_back(name);
         model->textures.push_back(std::move(texture));
     }
+    const auto models = section(0);
+    if (models.empty() || !r.Tag(models[0].second + 4, "CMDL")) {
+        // A language's scene may hold no model, only the title's texture under the name the shared scene's own (a stand-in)
+        // has: kept as textures alone, for Parse to swap in.
+        if (model->textures.empty()) {
+            return nullptr;
+        }
+        return model;
+    }
+    const std::size_t cmdl = models[0].second;
 
     {
         const auto entries = Dict(r, r.Rel(cmdl + 0xC0));
@@ -1290,8 +1295,11 @@ inline void Merge(Model& into, Model&& more) {
     const int bones = static_cast<int>(into.bones.size());
     into.members.resize(into.bones.size());
     more.members.resize(more.bones.size());
-    for (Texture& texture : more.textures) {
-        into.textures.push_back(std::move(texture));
+    more.texture_names.resize(more.textures.size());
+    into.texture_names.resize(into.textures.size());
+    for (std::size_t i = 0; i < more.textures.size(); ++i) {
+        into.textures.push_back(std::move(more.textures[i]));
+        into.texture_names.push_back(std::move(more.texture_names[i]));
     }
     for (Material& material : more.materials) {
         for (int& index : material.texture) {
@@ -1351,11 +1359,26 @@ inline std::shared_ptr<Model> Parse(const std::vector<u8>& banner) {
         return Scene(banner.data() + start, stop - start);
     };
     std::shared_ptr<Model> model = scene(0);
+    if (model != nullptr && model->meshes.empty()) {
+        model = nullptr;
+    }
     // English of the Americas, then of Europe, then whichever there is.
     static constexpr int preference[] = {10, 1, 12, 5, 9, 2, 3, 4, 6, 7, 8, 11, 13};
     for (const int index : preference) {
         if (std::shared_ptr<Model> title = scene(index); title != nullptr) {
-            if (model == nullptr) {
+            if (title->meshes.empty()) {
+                // Textures alone: they take the place of the shared scene's textures of the same names.
+                if (model == nullptr) {
+                    continue;
+                }
+                for (std::size_t i = 0; i < title->textures.size(); ++i) {
+                    for (std::size_t j = 0; j < model->textures.size(); ++j) {
+                        if (j < model->texture_names.size() && model->texture_names[j] == title->texture_names[i]) {
+                            model->textures[j] = title->textures[i];
+                        }
+                    }
+                }
+            } else if (model == nullptr) {
                 model = title;
             } else {
                 Merge(*model, std::move(*title));

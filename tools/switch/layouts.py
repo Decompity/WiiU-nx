@@ -2,7 +2,7 @@
 
 The window's Layouts section edits them; they are kept in ~/.3ds-nx/layouts.json. The ones marked to go with the games are written
 to each game's layouts.txt, which the build lays out on the card (3ds-nx/games/<name>/layouts.txt) and the game reads at start
-(port/switch/layouts_switch.h), after the five layouts every game has. Nothing is compiled: a layouts.txt put on the card later
+(port/switch/layouts_switch.h), after the six layouts every game has. Nothing is compiled: a layouts.txt put on the card later
 gives a game already there the new layouts.
 
     python tools/switch/layouts.py list                         your layouts
@@ -16,11 +16,11 @@ import sys
 
 W, H = 1280, 720
 SCREEN = {'top': (400, 240), 'bottom': (320, 240)}  # the 3DS's own sizes: 5:3 and 4:3
-MAX_SENT = 12      # layouts_switch.h: MAX_LAYOUTS less the five built in
+MAX_SENT = 12      # layouts_switch.h: MAX_LAYOUTS less the six built in
 MAX_SCREENS = 8    # layouts_switch.h: MAX_ITEMS
 MIN_W = 64
 MIN_OPACITY = 10   # per cent: a screen less opaque than this can't be found again in the editor or the game
-BUILT_IN = ('Side by side', 'Large top', 'Large bottom', 'Top only', 'Bottom only')
+BUILT_IN = ('Side by side', 'Large top', 'Large bottom', 'Top only', 'Bottom only', 'Stacked')
 
 HOME = os.path.join(os.path.expanduser('~'), '.3ds-nx')
 PATH = os.path.join(HOME, 'layouts.json')
@@ -176,7 +176,7 @@ def sent(lays):
 
 def text(lays):
     """the layouts.txt the console reads (layouts_switch.h)"""
-    lines = ['# your own screen layouts, after the five every game has: made in the 3ds-nx window (Layouts)',
+    lines = ['# your own screen layouts, after the six every game has: made in the 3ds-nx window (Layouts)',
              '# layout = name; then top = x y width height / bottom = x y width height, in 1280x720 pixels',
              '# a fifth number is the screen\'s opacity in per cent (10 to 99): what is behind it, drawn before it, shows through']
     for l in sent(lays):

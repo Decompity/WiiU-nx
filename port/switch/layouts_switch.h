@@ -1,4 +1,4 @@
-// The screen layouts: where the 3DS's two screens go in the console's 1280x720 picture. The five every game has, then the game's
+// The screen layouts: where the 3DS's two screens go in the console's 1280x720 picture. The six every game has, then the game's
 // own, made in the PC tool's Layouts section and sent with the game as <game folder>/layouts.txt:
 //
 //     layout = My layout          a new layout starts; its name (ASCII, 24 characters at most)
@@ -45,8 +45,8 @@ struct Layout {
     }
 };
 
-constexpr int BUILT_IN = 5;
-constexpr int MAX_LAYOUTS = 17;  // the five and twelve of the game's own (a bit each in the options' r3_layouts; a menu row each)
+constexpr int BUILT_IN = 6;
+constexpr int MAX_LAYOUTS = 18;  // the six and twelve of the game's own (a bit each in the options' r3_layouts; a menu row each)
 constexpr int MAX_ITEMS = 8;
 
 // 1280x720: the top screen is 400x240, the bottom 320x240
@@ -57,6 +57,8 @@ inline std::vector<Layout> &table() {
         {"Large bottom", {{0, {0, 0, 320, 192}}, {1, {320, 0, 960, 720}}}},
         {"Top only", {{0, {40, 0, 1200, 720}}}},
         {"Bottom only", {{1, {160, 0, 960, 720}}}},
+        // (the top above the bottom, as on the 3DS, both at 1.5 times: built in rather than each player's own layouts.txt)
+        {"Stacked", {{0, {340, 0, 600, 360}}, {1, {400, 360, 480, 360}}}},
     };
     return t;
 }
@@ -64,7 +66,7 @@ inline int count() { return (int)table().size(); }
 inline const Layout &at(int i) { return table()[(size_t)std::clamp(i, 0, count() - 1)]; }
 inline unsigned all_bits() { return count() >= 32 ? ~0u : (1u << count()) - 1; }
 
-// The game's own layouts, after the five. Returns how many were added; a line it can't read is skipped and said in `problems`.
+// The game's own layouts, after the six. Returns how many were added; a line it can't read is skipped and said in `problems`.
 inline int load(const std::string &game_dir, std::string *problems = nullptr) {
     std::vector<Layout> &t = table();
     t.resize(BUILT_IN);

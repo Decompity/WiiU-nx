@@ -516,11 +516,19 @@ void vfp_dp(Step &s, u32 w) {
     } else {
         d = sreg(Vd, Db), n = sreg(Vn, Nb), m = sreg(Vm, Mb);
     }
+    // VFP short vectors (the recompiler's arm.vec_cases): with FPSCR's LEN set and a destination past the first bank (s0-s7,
+    // d0-d3), an arithmetic instruction works on LEN + 1 registers, STRIDE apart inside their bank; a second operand in the first
+    // bank is the same for each
+    const u32 bank = dbl ? 4 : 8;
+    u32 len = 1, stride = 1;
+    if (d >= bank && (c->fpscr & 0x370000u)) len = ((c->fpscr >> 16) & 7) + 1, stride = ((c->fpscr >> 20) & 3) == 3 ? 2 : 1;
+    const auto next = [&](u32 r) { return (r & ~(bank - 1)) | ((r + stride) & (bank - 1)); };
     if (opc1 != 0xb) {
         if (opc1 > 3 && !(opc1 == 8 && !op)) {
             s.undefined = true;
             return;
         }
+        for (u32 k = 0; k < len; k++, d = next(d), n = next(n), m = m >= bank ? next(m) : m)
         if (dbl) {
             const double a = dget(c, n), b = dget(c, m), dd = dget(c, d);
             double t;
@@ -548,6 +556,7 @@ void vfp_dp(Step &s, u32 w) {
         return;
     }
     if (opc2 == 0 || opc2 == 1) {
+        for (u32 k = 0; k < len; k++, d = next(d), m = m >= bank ? next(m) : m)
         if (dbl) {
             const double v = dget(c, m);
             dset(c, d, opc2 == 0 ? (opc3 == 1 ? v : fabs(v)) : (opc3 == 1 ? -v : sqrt(v)));

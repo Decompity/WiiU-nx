@@ -82,6 +82,7 @@ class Analyzer:
         self.pc_rel_ptrs = set()
         self.extra = set()
         self.setjmp = set()      # the program's setjmp-like functions (find_setjmp)
+        self.find_vfp_vectors()  # (here: the parallel workers' analysers (par.py) decode too, and don't discover)
 
     def find_setjmp(self):
         """The program's own setjmp (or its copies of it), by shape, and the return address of every direct call of one as an entry.
@@ -584,6 +585,32 @@ class Analyzer:
             return False
         insts, ok = self.explore(key, limit=20000)
         return ok
+
+    def find_vfp_vectors(self):
+        """Where the program may run VFP short vectors (arm.vec_cases): from each write of FPSCR (vmsr fpscr, rX) that an orr with
+        LEN or STRIDE bits comes just before, to the next write of FPSCR, which puts them back. Only there do arithmetic VFP
+        instructions get code for each length; everywhere else they stay scalar, as the ARM procedure call standard has it."""
+        text = self.img.text
+        words = struct.unpack_from('<%dI' % (len(text.data) // 4), text.data)
+        writes = [k for k, w in enumerate(words) if w & 0x0FFF0FFF == 0x0EE10A10 and w >> 28 != 0xF]
+        ranges = []
+        for n, k in enumerate(writes):
+            rt = (words[k] >> 12) & 15
+            sets = False
+            for j in range(max(0, k - 6), k):  # orr rt, rX, #imm with LEN/STRIDE bits
+                x = words[j]
+                if x & 0x0FF00000 == 0x03800000 and (x >> 12) & 15 == rt and arm.ror(x & 0xFF, 2 * ((x >> 8) & 15)) & 0x370000:
+                    sets = True
+            if not sets:
+                continue
+            end = text.addr + 4 * writes[n + 1] if n + 1 < len(writes) and writes[n + 1] - k < 0x800 else None
+            if end is None:
+                self.log('VFP short vectors at %08x: no write of FPSCR after it to end them (left scalar)' % (text.addr + 4 * k))
+                continue
+            ranges.append((text.addr + 4 * k + 4, end))
+        self.ctx.vec = tuple(ranges)
+        if ranges:
+            self.log('VFP short vectors: %d stretches of code (%s)' % (len(ranges), ' '.join('%08x' % s for s, _ in ranges)))
 
     def discover(self):
         img = self.img

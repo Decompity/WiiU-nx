@@ -341,7 +341,7 @@ static void gpu_thread() {
 }
 
 // ---------------------------------------------------------------- screen layouts
-// layouts_switch.h: the five every game has, then the game's own (its layouts.txt, made in the PC tool)
+// layouts_switch.h: the six every game has, then the game's own (its layouts.txt, made in the PC tool)
 using layouts::Layout;
 using layouts::Rect;
 static std::atomic<int> layout_index{0};
@@ -1620,6 +1620,10 @@ static void show_fatal(const char *msg) {
     ErrorApplicationConfig c;
     const std::string full = std::string(msg) + "\nLog: " + kernel::save_root() + "/log.txt";
     if (R_SUCCEEDED(errorApplicationCreate(&c, "The game stopped.", full.c_str()))) errorApplicationShow(&c);
+    // Then the process ends here, with no cleanup: rt_fatal's _exit from a guest thread ran libnx's exit, whose HID cleanup (the main
+    // thread still reading the pads) aborted with ShouldNotHappen, a crash report and Atmosphere's 2345-0048 instead of the message
+    // (2026-12-12). The log is already on the card (rt_fatal syncs it).
+    svcExitProcess();
 }
 
 // before the game is loaded: the console's text screen, until + is pressed

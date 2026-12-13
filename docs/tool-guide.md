@@ -16,6 +16,35 @@ shaders; **Install the Switch packages** adds it to devkitPro's shell), and the 
 dumps). Optional items are only needed for what their row says. Use the button on a row to fix it, then
 **Check again**.
 
+### 3DS system files
+
+Some games read files from the 3DS itself, not from their dump: the **shared font**, the **Mii data** and the
+**bad-word list** (title folders `0004009b` and `000400db` of the console's internal memory). No game dump has them,
+so they come from **your own 3DS**, once:
+
+- **The GodMode9 script** (easiest, on a 3DS with custom firmware):
+  1. Put the 3DS's SD card in the PC and press **GodMode9 script to a 3DS SD card…** on the **3DS system files** row;
+     choose the card. It saves `3ds-nx system files.gm9` in its `gm9/scripts` folder (it's also in `tools/switch/`, in
+     English and Spanish, to copy by hand).
+  2. On the 3DS, hold **START** while it turns on (GodMode9), press **HOME**, choose **Scripts...** and the script.
+     It only reads: it copies the `0004009b` and `000400db` folders and your `boot9.bin` to `gm9/out/3ds-nx`.
+  3. Back on the PC, press **Import from folder…** and choose that `3ds-nx` folder.
+- **GodMode9 by hand**: open `[1:] SYSNAND CTRNAND` → `title`, copy the `0004009b` and `000400db` folders to the
+  SD card (Copy, not Move), and put your `boot9.bin` next to them (`[M:] MEMORY VIRTUAL`; they are encrypted and the
+  tool opens them with it).
+- **Azahar**: *File > Set Up System Files* with the Artic Setup Tool on your 3DS; then choose Azahar's user folder.
+
+Then press **Import from folder…** on the **3DS system files** row, if you haven't yet. The tool keeps them in `games/system_archives`
+and copies them into every game it builds (`3ds-nx/games/<name>/system_archives/` on the card).
+
+Without them:
+
+- A game whose code names one that's missing (the Mii data, the bad-word list) **doesn't build**: the tool stops at
+  the start and says which folder of your 3DS has it.
+- A game that seems to ask for the shared font gets a **WARNING** line at the start and again at the end of the build.
+- On the console, a game that stops for lack of one says so: *"This game asked for … from your 3DS (system archive …),
+  which its build doesn't have"*. Import the files and build it again.
+
 ## 2. Game: build a port
 
 ![Game](images/en-game.png)
@@ -60,7 +89,7 @@ Close the game on the console before you do: a running game writes its save agai
 
 ![Layouts](images/en-layouts.png)
 
-Every game has five layouts. Here you draw more: add top and bottom screens (a screen can be there more than once), drag
+Every game has six layouts (Stacked, the top above the bottom, among them). Here you draw more: add top and bottom screens (a screen can be there more than once), drag
 them, drag a corner to change the size, or use **In a row**, **In a column**, **In a grid** and the centre buttons. The
 ticked layouts go with every game you build; **Send layouts** puts them into the games already on the console, with no
 build. More in [Screen layouts](layouts.md).

@@ -1599,6 +1599,7 @@ std::shared_ptr<SharedMem> load_shared_font() {
     const u32 size = 0x332000;
     if (font.empty() || font.size() > size - 0x80) {
         LOG("[apt] shared font: system archive 0004009b00014002 missing or unreadable (%zu bytes)\n", font.size());
+        g_missing_shared_font = true;
         return nullptr;
     }
     auto sm = std::make_shared<SharedMem>();

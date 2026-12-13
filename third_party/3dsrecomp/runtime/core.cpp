@@ -682,6 +682,10 @@ static std::atomic<u64> interp_steps{0}, interp_told{1000000};
 static bool interpretable(u32 addr) {
     const u32 a = addr & ~1u;
     if (a >= g_game.text_addr && a - g_game.text_addr < g_game.text_size) return true;
+    // (and the rest of the text's last page, where a code patch may have put its own code: loaded with the text)
+    if (g_game.ro_addr > g_game.text_addr && a >= g_game.text_addr && a - g_game.text_addr < ((g_game.text_size + 0xFFFu) & ~0xFFFu) &&
+        a < g_game.ro_addr)
+        return true;
     return kernel::ro_code_at(a);
 }
 

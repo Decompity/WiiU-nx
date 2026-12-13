@@ -65,6 +65,7 @@ STRINGS = {'en': {
     'need_dkp_first': 'Install devkitPro first: its installer brings the console for the packages.',
     'sysarc_pick': 'The 0004009b folder GodMode9 copied from your 3DS (or Azahar\'s user folder)',
     'sysarc_task': 'System files', 'installing': 'Installing {what}',
+    'gm9_pick': "Your 3DS's SD card (the GodMode9 script goes to its gm9/scripts)", 'gm9_task': 'GodMode9 script',
     # game
     'game_title': 'Build a game', 'game_sub': 'Your own dump, or a game already extracted in games/<name>.',
     'game_card': 'Your game', 'game_card_sub': 'Its name and icon come from the dump itself.',
@@ -226,7 +227,7 @@ STRINGS = {'en': {
     'sh_target_note': 'Another region of the same game can take them too: pick it here.',
     # your own screen layouts
     'nav_layouts': 'Layouts',
-    'ly_title': 'Screen layouts', 'ly_sub': 'Where the two screens go on the console: make your own, beside the five every game has.',
+    'ly_title': 'Screen layouts', 'ly_sub': 'Where the two screens go on the console: make your own, beside the six every game has.',
     'ly_mine': 'Your layouts', 'ly_mine_desc': 'The ticked ones go with the games you build and send.',
     'ly_none': 'None yet. Make one: it starts with both screens side by side.',
     'ly_new': 'New layout', 'ly_copy': 'Copy this one', 'ly_delete': 'Delete this layout',
@@ -248,8 +249,8 @@ STRINGS = {'en': {
     'ly_send_desc': 'Your ticked layouts into every game the console has, with no build: they are there at the game\'s next start.',
     'ly_send': 'Send layouts', 'ly_send_task': 'Sending layouts', 'ly_send_none': 'None of your games are on that console or card.',
     'ly_send_done': '{m} layouts sent to {n} games.',
-    'ly_game_title': 'Your screen layouts', 'ly_game_desc': 'The ones that go with this build, after the five every game has.',
-    'ly_game_edit': 'Edit layouts', 'ly_game_none': 'You have made none: the game has its five. Make your own in Layouts.',
+    'ly_game_title': 'Your screen layouts', 'ly_game_desc': 'The ones that go with this build, after the six every game has.',
+    'ly_game_edit': 'Edit layouts', 'ly_game_none': 'You have made none: the game has its six. Make your own in Layouts.',
     # texture packs
     'nav_texturas': 'Textures',
     'tx_title': 'Texture mods', 'tx_sub': 'Citra or Azahar texture packs: sent once, then turned on or off without building again.',
@@ -347,6 +348,7 @@ STRINGS = {'en': {
     'need_dkp_first': 'Primero instala devkitPro: su instalador trae la consola para los paquetes.',
     'sysarc_pick': 'La carpeta 0004009b que GodMode9 copió de tu 3DS (o la carpeta de usuario de Azahar)',
     'sysarc_task': 'Archivos de sistema', 'installing': 'Instalando {what}',
+    'gm9_pick': 'La SD de tu 3DS (el script de GodMode9 va a su gm9/scripts)', 'gm9_task': 'Script de GodMode9',
     # game
     'game_title': 'Compilar un juego', 'game_sub': 'Tu propio dump, o un juego ya extraído en games/<nombre>.',
     'game_card': 'Tu juego', 'game_card_sub': 'Su nombre e ícono salen del propio dump.',
@@ -509,7 +511,7 @@ STRINGS = {'en': {
     'sh_target_note': 'Otra región del mismo juego también puede usarlos: elígela aquí.',
     # your own screen layouts
     'nav_layouts': 'Layouts',
-    'ly_title': 'Layouts de pantallas', 'ly_sub': 'Dónde van las dos pantallas en la consola: crea los tuyos, además de los cinco que trae cada juego.',
+    'ly_title': 'Layouts de pantallas', 'ly_sub': 'Dónde van las dos pantallas en la consola: crea los tuyos, además de los seis que trae cada juego.',
     'ly_mine': 'Tus layouts', 'ly_mine_desc': 'Los marcados van con los juegos que generas y envías.',
     'ly_none': 'Aún no hay. Crea uno: empieza con las dos pantallas lado a lado.',
     'ly_new': 'Nuevo layout', 'ly_copy': 'Copiar este', 'ly_delete': 'Borrar este layout',
@@ -531,8 +533,8 @@ STRINGS = {'en': {
     'ly_send_desc': 'Tus layouts marcados a cada juego que tenga la consola, sin compilar: aparecen la próxima vez que abras el juego.',
     'ly_send': 'Enviar layouts', 'ly_send_task': 'Enviando layouts', 'ly_send_none': 'Ninguno de tus juegos está en esa consola o tarjeta.',
     'ly_send_done': '{m} layouts enviados a {n} juegos.',
-    'ly_game_title': 'Tus layouts de pantallas', 'ly_game_desc': 'Los que van con esta generación, después de los cinco que trae cada juego.',
-    'ly_game_edit': 'Editar layouts', 'ly_game_none': 'No has creado ninguno: el juego trae sus cinco. Crea los tuyos en Layouts.',
+    'ly_game_title': 'Tus layouts de pantallas', 'ly_game_desc': 'Los que van con esta generación, después de los seis que trae cada juego.',
+    'ly_game_edit': 'Editar layouts', 'ly_game_none': 'No has creado ninguno: el juego trae sus seis. Crea los tuyos en Layouts.',
     # texture packs
     'nav_texturas': 'Texturas',
     'tx_title': 'Mods de texturas', 'tx_sub': 'Packs de texturas de Citra o Azahar: se envían una vez y se activan o desactivan sin volver a compilar.',
@@ -1204,6 +1206,9 @@ class App:
                           on_done=self.refresh_requirements)
         elif kind == 'keys_ftp':
             self.run_task('prod.keys', [('prod.keys', 'fn', lambda task: core.get_keys(self.s, self.out))], on_done=self.refresh_requirements)
+        elif kind == 'gm9script':
+            self.pick_dir(lambda dest: self.run_task(t('gm9_task'), [(t('gm9_task'), 'fn', lambda task: core.save_gm9_script(dest, self.out))]),
+                          t('gm9_pick'))
         elif kind == 'sysarc':
             self.pick_dir(lambda src: self.run_task(t('sysarc_task'), [(t('step_import'), 'fn', lambda task: core.import_archives(src, self.out))],
                                                     on_done=self.refresh_requirements), t('sysarc_pick'))
@@ -3324,6 +3329,7 @@ def example_requirements():
             ok(tr('C++ compiler for this PC (g++)', 'Compilador de C++ para esta PC (g++)'), tr("deko3d's shaders", 'los shaders de deko3d'),
                'C:/devkitPro/msys2/usr/bin/g++.exe'),
             ok('ounce-devkit' + opt, tr('the Switch 2 NRO', 'el NRO de Switch 2'), 'ok'),
+            ok('switch-ffmpeg' + opt, tr('AAC sound (voices in some games)', 'el sonido AAC (voces en algunos juegos)'), 'ok'),
             ok('Pillow' + opt, tr("the game's icon", 'el ícono del juego'), 'ok'),
             ('hacBrewPack' + opt, nsp, False, 'C:/3ds-nx/third_party/nxtools/hacbrewpack.exe',
              [(tr('How to get it', 'Cómo obtenerlo'), ('none',)), (pick, ('none',)), (tr('Page', 'Página'), ('url', ''))]),

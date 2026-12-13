@@ -19,7 +19,7 @@ emulator: each game becomes a program of its own.
 - **Switch and Switch 2.** Switch: deko3d (the fastest, the default) and OpenGL in one NRO. Switch 2: GPU (OpenGL
   over Vulkan) or CPU.
 - **Texture packs** in the Citra/Azahar format, managed from the window, with no rebuild.
-- **Screen layouts:** five in every game, plus your own, drawn in the window and sent with no rebuild.
+- **Screen layouts:** six in every game, plus your own, drawn in the window and sent with no rebuild.
 - **Code mods** (code.ips/.bps, exheader, RomFS) built into the port.
 - **Shaders ready from the first start**, and shareable between your consoles (deko3d).
 - **Sending to the console** through the SD card in your PC, FTP, Toronja Transfer, or a local folder.
@@ -38,7 +38,7 @@ emulator: each game becomes a program of its own.
 |---|---|
 | Your own dumps (`.3ds`, `.cci`, `.cia`), plus update and DLC if you have them | The game |
 | `boot9.bin` and `seeddb.bin` from your 3DS | Encrypted dumps only |
-| System files from your 3DS (shared font, Mii) | Some games load them from the console |
+| System files from your 3DS (shared font, Mii) | Most games load some of them from the console: a GodMode9 script copies them ([how](docs/tool-guide.md#3ds-system-files)) |
 | `prod.keys` from your Switch | Only for the NSP forwarder (a HOME menu icon) |
 
 On the PC: Windows 10 or later, Python 3.10+ and devkitPro. The window checks all of this and tells you what is missing.
@@ -125,7 +125,7 @@ Details in [When something goes wrong](docs/troubleshooting.md).
 
 - [Using the tool](docs/tool-guide.md): every section of the window, step by step
 - [Mods and texture packs](docs/mods-and-textures.md): what needs a rebuild and what doesn't
-- [Screen layouts](docs/layouts.md): the five every game has, and how to make your own
+- [Screen layouts](docs/layouts.md): the six every game has, and how to make your own
 - [On the console](docs/on-the-console.md): start screen, in-game menu, controls, local play, Miis, amiibo, screen
   sharing
 - [When something goes wrong](docs/troubleshooting.md): a game that closes (missing code), looks wrong or runs slow, and

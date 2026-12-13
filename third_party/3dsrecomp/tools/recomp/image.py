@@ -20,6 +20,17 @@ class Segment:
         return self.addr <= a < self.addr + self.size
 
 
+def text_tail(code, t):
+    """(addr, size) of what isn't zero after the text's size in its last page (code a patch added), or None"""
+    lo = t['size']
+    hi = min(len(code), t.get('pages', 0) * 0x1000)
+    piece = code[lo:hi].rstrip(b'\0')
+    if not piece:
+        return None
+    n = (len(piece) + 3) & ~3
+    return t['addr'] + lo, n
+
+
 class Image:
     def __init__(self, gamedir):
         with open(os.path.join(gamedir, 'info.json')) as f:
@@ -37,6 +48,14 @@ class Image:
         self.data = seg('data', d, True)
         self.segments = [self.text, self.rodata, self.data]
         self.texts = [self.text]
+        # what follows the text's last instruction in its last page: zeros, unless a code patch put its own code there (the
+        # console loads whole pages, so it runs from there; a fan translation hooks the game's functions with branches to it).
+        # Then that is code too, a segment of its own: before, those branches became undefined instructions
+        tail = text_tail(code, t)
+        if tail:
+            s = seg('text.tail', {'addr': tail[0], 'size': tail[1]}, False)
+            self.segments.append(s)
+            self.texts.append(s)
         # info.json's "extra_texts": [{"addr", "size"}]: code a patch put in the data segment (a code patch that grows the
         # data code set and runs from it), cut out of the data segment as read-only code
         extra = sorted((e['addr'], e['size']) for e in info.get('extra_texts', ()))

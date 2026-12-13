@@ -159,10 +159,12 @@ carpeta de partidas) y se aplica al reiniciar el juego. Un shader nuevo se dibuj
 
 ## Archivos de sistema del 3DS (fuente compartida, Mii)
 
-Algunos juegos los cargan de la consola misma: game P game P se detiene sin la fuente compartida (`0004009b00014002`) y game K
-game K sin los datos de Mii (`0004009b00010202`). Vienen de **tu** 3DS: copia `tools/switch/3ds-nx archivos de sistema.gm9` a `gm9/scripts/` de la SD del 3DS y córrelo en
-GodMode9 (HOME → Scripts): deja `0004009b` y `000400db` en `gm9/out/3ds-nx`. Pasa la SD a la PC e importa esa carpeta en la ventana
-(«Requisitos» → «Archivos de sistema del 3DS»). Descifrarlos usa pyctr y el `boot9.bin` de tu 3DS (Luma deja uno en `luma/backups/`), en `~/.3ds/`.
+Algunos juegos los cargan de la consola misma, y se detienen sin la fuente compartida (`0004009b00014002`) o sin los
+datos de Mii (`0004009b00010202`). Vienen de **tu** 3DS: con la SD del 3DS en la PC, el botón «Script de GodMode9 a la
+SD del 3DS…» de esa fila deja el script en su `gm9/scripts/` (o cópialo a mano: `tools/switch/3ds-nx archivos de sistema.gm9`, o
+`3ds-nx system files.gm9` en inglés). Córrelo en GodMode9 (START al encender, HOME → Scripts): deja `0004009b`, `000400db` y tu
+`boot9.bin` en `gm9/out/3ds-nx`. Pasa la SD a la PC e importa esa carpeta en la ventana («Requisitos» → «Archivos de sistema del 3DS»):
+el `boot9.bin` que está junto a ellas los descifra (con pyctr; si no, el de `~/.3ds/`).
 También sirve la carpeta de usuario de Azahar tras «Set Up System Files». Quedan en `games/system_archives/` y cada compilación los
 copia a `sdmc:/3ds-nx/games/<nombre>/system_archives/`.
 

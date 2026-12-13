@@ -369,6 +369,20 @@ def build_kind(game_dir, name):
           + ('; ' + '; '.join(why) if why else ''), flush=True)
 
 
+def aac_decoder():
+    """FFmpeg's AAC decoder from devkitPro's switch-ffmpeg (pacman -S switch-ffmpeg), when it's there: the DSP firmware's AAC decoder
+    (runtime/audio/dsp_core.cpp, pipe 3) is then port/aac/aac_ffmpeg.cpp, and games that speak through it (a role-playing game's voices
+    are AAC) have their sound. Without it those sounds are silence, as before. Only its AAC decoder is linked (ff_aac_decoder, not
+    FFmpeg's list of every codec). True when the library has it."""
+    if TARGET != 'switch':
+        return False
+    lib = f'{PORTLIBS}/lib/libavcodec.a'
+    if not os.path.isfile(lib) or not os.path.isfile(f'{PORTLIBS}/lib/libavutil.a'):
+        return False
+    r = subprocess.run([A64 + 'nm' + EXE, '-g', '--defined-only', lib], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, errors='replace')
+    return any(l.split()[-1:] == ['ff_aac_decoder'] for l in r.stdout.splitlines())
+
+
 def build_runtime(name, jobs):
     obj_dir = f'{WORK}/rt'
     os.makedirs(obj_dir, exist_ok=True)
@@ -379,6 +393,12 @@ def build_runtime(name, jobs):
     sources += [PORT + '/wiiu/shadergen.cpp', PORT + '/wiiu/shaderkeys.cpp']  # the fragment shaders' GLSL (gl_backend.cpp)
     if BACKEND == 'deko3d':
         sources.append(write_fixed_shaders(f'{obj_dir}/dk_fixed_shaders.cpp'))
+    aac = aac_decoder()
+    if aac:
+        sources.append(PORT + '/aac/aac_ffmpeg.cpp')
+    else:
+        print("  (no AAC decoder: devkitPro's switch-ffmpeg isn't installed, so sounds a game plays as AAC, such as some games' voices, "
+              'are silent. pacman -S switch-ffmpeg adds it)', flush=True)
     # the frontend is the one file that knows the game's name; the rest is shared by every game
     items = []
     for s in sources:
@@ -388,6 +408,8 @@ def build_runtime(name, jobs):
             o = f'{WORK}/{name}/frontend_switch.o'
             os.makedirs(os.path.dirname(o), exist_ok=True)
             f = runtime_flags(name)
+        elif os.path.basename(s) == 'aac_ffmpeg.cpp':
+            f = flags + ['-DAAC_FF_DIRECT']
         elif os.path.basename(s) == 'launch_switch.cpp':  # (its objects are each backend's own already: WORK is)
             f = flags + [f'-DRENDERER_ID="{renderer_id()}"'] + (['-DRENDERER_BOTH'] if ONE else [])
         items.append((s, o, f))
@@ -571,7 +593,8 @@ def link(name, objs):
     out = f'{WORK}/{name}'
     elf = f'{out}/{name}.elf'
     rsp = f'{out}/link.rsp'
-    cmd = [A64 + 'g++' + EXE, f'-specs={LIBNX}/switch.specs', '-g0'] + ARCH + ['-Wl,--gc-sections', f'@{rsp}'] + LIBDIRS + GL_LIBS + [
+    aac = ['-lavcodec', '-lavutil'] if any(o.endswith('aac_ffmpeg.cpp.o') for o in objs) else []
+    cmd = [A64 + 'g++' + EXE, f'-specs={LIBNX}/switch.specs', '-g0'] + ARCH + ['-Wl,--gc-sections', f'@{rsp}'] + LIBDIRS + GL_LIBS + aac + [
                                                                            '-lnx', '-lm',
                                                                            f'-Wl,-Map,{out}/{name}.map', '-o', elf]
     # Nothing to link when the last link was of these objects, with this command and these libraries, and no object was compiled
@@ -750,6 +773,43 @@ def link_or_copy(src, dst):
             raise
 
 
+def system_archives_dir(game_dir):
+    """where a game's 3DS system files come from: its own system_archives, the tool's games/system_archives (the window's "3DS system
+    files"), or one beside the game's folder (a game kept outside the tool's games/; built from another checkout without them, seven games
+    went to the card without the font, and one stopped at its start)"""
+    shared = ROOT + '/games/system_archives'
+    beside = os.path.join(os.path.dirname(os.path.abspath(game_dir)), 'system_archives').replace('\\', '/')
+    return next((a for a in (f'{game_dir}/system_archives', shared, beside) if glob.glob(f'{a}/*.romfs')), shared)
+
+
+SHARED_FONT = '0004009b00014002'
+
+
+def check_system_archives(game_dir):
+    """Before the build: stops when the game's code names a system archive the files lack (it would stop as it starts: the PC builder's
+    same check, dumps.archives_named). Returns a warning for the end when the code seems to ask the 3DS for its shared font (APT's
+    GetSharedFont request, 0x00440000, as a word) and it isn't there: not certain, so not a stop; the console then names it."""
+    if ROOT + '/builder' not in sys.path:
+        sys.path.insert(0, ROOT + '/builder')
+    import dumps
+    archives = system_archives_dir(game_dir)
+    have = lambda t: os.path.isfile(f'{archives}/{t}.romfs')
+    with open(f'{game_dir}/code.bin', 'rb') as f:
+        code = f.read()
+    lacking = [t for t in dumps.archives_named(code) if not have(t)]
+    if lacking:
+        t = lacking[0]
+        sys.exit(f'This game reads {dumps.ARCHIVE_NAMES.get(t, "a font")} ({t}) from the 3DS itself, and the 3DS system files don\'t have it: '
+                 f'the game would stop as it starts. It is in the {t[:8]} folder of your 3DS: copy it with GodMode9 ([1:] SYSNAND CTRNAND > '
+                 f'title) and import it in the window ("3DS system files"), or put <title id>.romfs files in {ROOT}/games/system_archives.')
+    word = struct.pack('<I', 0x00440000)
+    asks_font = any(code[i:i + 4] == word for i in range(0, len(code) - 3, 4))
+    if asks_font and not have(SHARED_FONT):
+        return ('WARNING: this game seems to ask the 3DS for its shared font, and the 3DS system files are missing: it may stop as it '
+                'starts (the console then says which file). Import them in the window ("3DS system files") and build again.')
+    return None
+
+
 def lay_out_sd(sd, name, nro, game_dir):
     """the card's folders: the NRO for the Homebrew Menu, and the game's own files where the frontend looks for them"""
     os.makedirs(f'{sd}/switch/3ds-nx', exist_ok=True)
@@ -780,7 +840,7 @@ def lay_out_sd(sd, name, nro, game_dir):
     # (games/system_archives, as the window's "3DS system files" and the builder keep them): game P game P stops without the font,
     # game K game K without the Mii data
     shared = ROOT + '/games/system_archives'
-    archives = f'{game_dir}/system_archives' if glob.glob(f'{game_dir}/system_archives/*.romfs') else shared
+    archives = system_archives_dir(game_dir)
     for f in glob.glob(f'{archives}/*.romfs'):
         os.makedirs(f'{gd}/system_archives', exist_ok=True)
         link_or_copy(f, f'{gd}/system_archives/{os.path.basename(f)}')
@@ -844,6 +904,8 @@ def learn_missing_file(game_dir, met):
     # "extra_texts", builder/mods.py): an address there was dropped, and another code mod's 0x005c79f0 would have stopped the
     # game at every build (2026-12-08). Two builds of one title (a game and its modded copy) share the card's list: each takes
     # only what lies in its own code
+    # (and the rest of the text's last page: code a patch put there is recompiled too, 3dsrecomp's image.py text_tail)
+    size = max(size, info.get('text', {}).get('pages', 0) * 0x1000)
     code = [(0x100000, 0x100000 + size)] + [(e['addr'], e['addr'] + e['size']) for e in info.get('extra_texts', ())]
     got, outside = set(), 0
     for x in open(met).read().split():
@@ -1043,6 +1105,9 @@ def main():
         if not os.path.exists(f'{game_dir}/{f}'):
             sys.exit(f'no {f} in {game_dir}: extract the game first (tools/extract_game.py)')
     build_kind(game_dir, name)
+    archives_warning = check_system_archives(game_dir)
+    if archives_warning:
+        print(archives_warning, flush=True)
     if not args.no_gen:
         # One game to C at a time among builds running at once (the window's queue): the recompiler already takes every core and
         # gigabytes, and three side by side filled 16 GB and ran ~100 times slower (2026-12-07). gcc's part still runs side by side.
@@ -1114,6 +1179,8 @@ def main():
     step_done('laid out for the card' + (' and copied onto it' if sd else ''))
     if shaders:
         print(dk_shaders.STUTTER_NOTE)
+    if archives_warning:
+        print(archives_warning, flush=True)
 
 
 if __name__ == '__main__':

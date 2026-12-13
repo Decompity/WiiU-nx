@@ -1213,6 +1213,10 @@ static void svc_locked(CPU *c, u32 imm, Lock &lk) {
         if (const u64 tid = g_missing_system_archive)
             FATAL("This game asked for %s from your 3DS (system archive %016llx), which its build doesn't have, and stopped. Build it again with "
                   "your 3DS system files.\n[svc] Break(%u) from thread %u, lr=%08x\n", system_archive_name(tid), (unsigned long long)tid, c->r[0], t->id, c->r[14]);
+        // (the shared font, asked of APT rather than opened: a game built without the system files stopped here, 2026-12-12)
+        if (g_missing_shared_font)
+            FATAL("This game asked for the 3DS shared font (system archive 0004009b00014002), which its build doesn't have, and stopped. "
+                  "Build it again with your 3DS system files.\n[svc] Break(%u) from thread %u, lr=%08x\n", c->r[0], t->id, c->r[14]);
         FATAL("[svc] Break(%u) from thread %u, lr=%08x\n", c->r[0], t->id, c->r[14]);
     }
     case 0x3D: {

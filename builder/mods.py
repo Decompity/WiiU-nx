@@ -545,7 +545,9 @@ def apply(mods, game_dir, log=print):
         ex = bytearray(open(ex_path, 'rb').read())
         text_pages, ro_pages = struct.unpack_from('<I', ex, 0x14)[0], struct.unpack_from('<I', ex, 0x24)[0]
         data_size, bss = struct.unpack_from('<I', ex, 0x38)[0], struct.unpack_from('<I', ex, 0x3C)[0]
-        code_len = os.path.getsize(code_path)
+        # (up to its last byte that isn't zero: a dump's code.bin is padded to whole pages, and that padding past the data is no code
+        # of a mod's: taken for some, it made the bss data and then the code too short for it, and a code.ips was refused)
+        code_len = len(open(code_path, 'rb').read().rstrip(bytes(1)))
         start = (text_pages + ro_pages) * 0x1000
         if bss and code_len > start + data_size:
             whole = data_size + bss

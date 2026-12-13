@@ -32,7 +32,7 @@ import webbrowser
 import zipfile
 import zlib
 
-VERSION = '0.8.1'  # the tool's release (0.x.y: y for small updates, x for larger ones)
+VERSION = '0.8.2'  # the tool's release (0.x.y: y for small updates, x for larger ones)
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 HOME = os.path.join(os.path.expanduser('~'), '.3ds-nx')
@@ -83,7 +83,7 @@ def tr(en, es):
 
 # (switch-dev brings deko3d and uam too, but the build makes its own from third_party/deko3d and third_party/uam. gcc, on Windows: the
 # C++ compiler for this PC that devkitPro's shell doesn't have at first, for the programs that make the deko3d shaders here)
-DKP_PACKAGES = 'switch-dev switch-mesa switch-libdrm_nouveau switch-glad' + (' gcc' if os.name == 'nt' else '')
+DKP_PACKAGES = 'switch-dev switch-mesa switch-libdrm_nouveau switch-glad switch-ffmpeg' + (' gcc' if os.name == 'nt' else '')
 
 
 def host_compiler_path(s):
@@ -248,6 +248,10 @@ def check_items(s):
     items.append(('ounce-devkit' + opt, tr('the Switch 2 NRO', 'el NRO de Switch 2'), not miss2,
                   missing + ', '.join(os.path.basename(m) for m in miss2) if miss2 else 'ok',
                   [(tr('Install (libounce, OunceVK)', 'Instalar (libounce, OunceVK)'), ('ounce',)), (page, ('url', LINKS['ounce']))]))
+    # FFmpeg's AAC decoder (build_switch.aac_decoder): sounds a game plays as AAC, such as some games' voices, are silent without it
+    av = [l for l in ('libavcodec.a', 'libavutil.a') if not os.path.isfile(dkp_path(s, 'portlibs', 'switch', 'lib', l))]
+    items.append(('switch-ffmpeg' + opt, tr('AAC sound (voices in some games)', 'el sonido AAC (voces en algunos juegos)'), not av,
+                  missing + ', '.join(av) if av else 'ok', pkg_fix))
     try:
         import PIL  # noqa: F401
         pil = True
@@ -274,6 +278,7 @@ def check_items(s):
                   tr('the shared font and Mii data: from your 3DS (GodMode9: CTRNAND/title/0004009b)',
                      'la fuente compartida y los Mii: de tu 3DS (GodMode9: CTRNAND/title/0004009b)'),
                   [(tr('Import from folder…', 'Importar desde carpeta…'), ('sysarc',)),
+                   (tr('GodMode9 script to a 3DS SD card…', 'Script de GodMode9 a la SD del 3DS…'), ('gm9script',)),
                    (tr('How to get them (GodMode9)', 'Cómo sacarlos (GodMode9)'), ('url', LINKS['sysfiles']))]))
     return items
 
@@ -430,9 +435,31 @@ def get_keys(s, log):
     return False
 
 
+def save_gm9_script(dest, log):
+    """The GodMode9 script that copies the system files (and boot9.bin) off a 3DS, into its SD card's gm9/scripts: dest is that card (or
+    its gm9 or scripts folder). In the window's language."""
+    name = tr('3ds-nx system files.gm9', '3ds-nx archivos de sistema.gm9')
+    d = os.path.normpath(dest)
+    if os.path.basename(d).lower() != 'scripts':
+        d = os.path.join(d if os.path.basename(d).lower() == 'gm9' else os.path.join(d, 'gm9'), 'scripts')
+    os.makedirs(d, exist_ok=True)
+    shutil.copyfile(os.path.join(HERE, name), os.path.join(d, name))
+    log(tr(f'GodMode9 script saved in {d}.\nOn the 3DS: hold START while it turns on (GodMode9), press HOME, choose Scripts... and "{name[:-4]}". '
+           'It leaves the files in gm9/out/3ds-nx on its SD card: import that folder here.\n',
+           f'Script de GodMode9 guardado en {d}.\nEn el 3DS: mantén START al encenderlo (GodMode9), presiona HOME, elige Scripts... y "{name[:-4]}". '
+           'Deja los archivos en gm9/out/3ds-nx de su SD: importa esa carpeta aquí.\n'))
+    return True
+
+
 def import_archives(src, log):
+    import decrypt
     import dumps  # the PC builder's importer: NCCH contents (.app), their RomFS, or <title id>.romfs files
-    got = dumps.import_system_archives(src, ARCHIVES, tempfile.mkdtemp(prefix='3ds-nx-sysarc-'))
+    # (GodMode9's copies are encrypted: the boot9.bin the script leaves beside them, in the folder chosen or the one holding it, opens them)
+    for k in (src, os.path.dirname(os.path.normpath(src))):
+        if os.path.isfile(os.path.join(k, 'boot9.bin')):
+            decrypt.use_keys(k)
+            break
+    got =dumps.import_system_archives(src, ARCHIVES, tempfile.mkdtemp(prefix='3ds-nx-sysarc-'))
     log(tr(f'System files imported: {len(got)} ({", ".join(got) or "none: check the folder"}) in {ARCHIVES}\n'
            'Build the games again and send them: the files go with each game.\n',
            f'Archivos de sistema importados: {len(got)} ({", ".join(got) or "ninguno: revisa la carpeta"}) en {ARCHIVES}\n'
@@ -757,12 +784,17 @@ def console_missing(kind, s, game_dir):
         raise RuntimeError(tr('this game has not been extracted yet: build it once first', 'este juego aún no se ha extraído: compílalo una vez primero'))
     remote = f'/3ds-nx/saves/{tid}/missing_functions.txt'
     link = open_link(kind, s)
+    tmp = os.path.join(tempfile.gettempdir(), '3ds-nx-tools', f'missing-{tid}.txt')
+    os.makedirs(os.path.dirname(tmp), exist_ok=True)
     try:
-        if not link.exists(remote):
+        # (fetched straight away, not asked about first: an FTP server's listing can miss a file it hands out, which made the
+        # window say the console had noted nothing while the game had)
+        try:
+            link.get(remote, tmp)
+        except Exception:  # (no such file, whichever way the card is reached)
+            if os.path.exists(tmp):
+                os.remove(tmp)
             return False, 0
-        tmp = os.path.join(tempfile.gettempdir(), '3ds-nx-tools', f'missing-{tid}.txt')
-        os.makedirs(os.path.dirname(tmp), exist_ok=True)
-        link.get(remote, tmp)
     finally:
         link.close()
     import build_switch

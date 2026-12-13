@@ -47,7 +47,7 @@ From the command line: `python tools/switch/build_switch.py games/<name> --sd <c
 
 ## The game stops at the start
 
-- It may need the 3DS system files (shared font, Mii data): import them in **Home**.
+- It may need the 3DS system files (shared font, Mii data): import them in **Home** ([3DS system files](tool-guide.md#3ds-system-files)). The log or the error screen names the one it lacks.
 - Try the other renderer in the start screen's options (Y; hold B while the game starts if the screen is turned off).
 - Open it in application mode (hold R while opening a game from the HOME menu), not from the album: the album gives
   homebrew very little memory.
