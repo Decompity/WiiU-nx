@@ -35,16 +35,28 @@ struct Options {
     int local_play;
     // The top screen drawn once a frame when the game draws it for each eye (gsp.cpp's one eye): 0 as the game does, 1 one eye.
     int one_eye;
+    // The threads of the 3DS's second core run beside the first's, as on a 3DS (kernel.cpp's beside): -1 the game's own choice, 0 off,
+    // 1 on. Applies at once. in: second_core_game, the game's own choice (its render.txt).
+    int second_core;
+    bool second_core_game;
+    // How long the game's RomFS reads take (fs.cpp's fast loads): 0 as on a 3DS, 1 twice as fast, 2 four times, 3 only the least a
+    // read takes. Applies at once.
+    int fast_loads;
     // The console the game is told it runs on: 0 a 3DS, 1 a New 3DS (a game that only reads the second stick there then does; it may
     // also turn its New 3DS extras on). Read when the game starts.
     int new_3ds;
     // What the screen before the game shows: 0 the game's 3D banner, moving (the game's icon when it has none), 1 the game's icon.
     // Either way the banner's jingle plays.
     int start_view;
+    // 60 fps: a game at a steady 30 gets a frame halfway between each two of its own (gl_backend.cpp's fps60). Off unless chosen.
+    bool fps60;
 };
 // The start_view of a game that never chose: the builder's choice for this game (build_switch.py --start-view; frontend_switch.cpp
 // has it, the one file compiled for each game)
 extern int default_start_view;
+// The fps60 of a game that never chose: the builder's choice (build_switch.py --fps60), off unless asked for
+extern int default_fps60;
+extern int default_fast_loads;  // Options::fast_loads for a game whose file doesn't say: the builder's choice (--fast-loads)
 // the options of a game that never changed one: what "Restore default options" sets
 Options defaults();
 enum class Result {

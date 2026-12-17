@@ -252,7 +252,53 @@ static struct {
     u32 pair_src;  // the colour buffer whose two passes were last seen
     u32 mark, first_draws;  // gpu::g_color_draws at the last transfer from src, and the draws of the pass that was shown
     bool never;  // the buffer never shown was read as a texture: off for this game
+    // The pass being left undrawn: its lists, to draw them after all if it turns out not to be the second eye's (eye_redraw). An area
+    // change in one game drew a pass of 44 draws after one of 93 into the same buffer, sent to the screen in part: that frame came out
+    // with half the ground missing, the sea under it showing, at every change of area (Switch 1, 2026-12-16).
+    struct List {
+        u32 addr, size, sum;
+    };
+    std::vector<List> lists;
+    bool exact;  // nothing but lists and transfers since the pass's first list: drawn again, it comes out as the game drew it
+    u32 redrawn;
 } eye;
+
+static u32 list_sum(u32 va, u32 size) {
+    const u8 *p = (const u8 *)gptr(va);
+    u32 h = 2166136261u;
+    for (u32 i = 0; p && i < size; i++) h = (h ^ p[i]) * 16777619u;
+    return h;
+}
+
+// The pass left undrawn wasn't the second eye's: its lists again, from the state they started from, every draw drawn this time,
+// and then the state as they left it. Not when anything else came between them (a fill, a copy) or a list changed since.
+static void eye_redraw() {
+    if (!eye.exact || eye.lists.empty()) {
+        LOG("[gsp] one eye: that pass can't be drawn after all (%s): this frame lacks it\n", eye.lists.empty() ? "no lists" : "a fill or a copy between its lists");
+        return;
+    }
+    for (const auto &l : eye.lists)
+        if (list_sum(l.addr, l.size) != l.sum) {
+            LOG("[gsp] one eye: that pass can't be drawn after all (a list of it changed): this frame lacks it\n");
+            return;
+        }
+    gpu::keep_state(1);
+    gpu::restore_state(0);
+    const u32 counted = gpu::g_count_draws_color;
+    gpu::g_count_draws_color = 0;
+    gpu::g_skip_draws_color = 0;
+    gpu::g_only_draws_color = eye.src;  // (the lists' draws into other targets were drawn the first time)
+    for (const auto &l : eye.lists) {
+        gpu::process_command_list(va2pa(l.addr), l.size);
+#ifdef __WIIU__
+        gpu::gx2_finish_list();
+#endif
+    }
+    gpu::g_only_draws_color = 0;
+    gpu::g_count_draws_color = counted;
+    gpu::restore_state(1);
+    if (eye.redrawn++ < 8) LOG("[gsp] one eye: the pass drawn after all (%zu lists)\n", eye.lists.size());
+}
 void gsp_set_one_eye(bool on) { eye.on = on; }
 static bool g_new_3ds;
 void set_new_3ds(bool on) { g_new_3ds = on; }
@@ -306,6 +352,7 @@ void gsp_process_gx() {
         const u64 k0 = real_ns();
         switch (c[0] & 0xFF) {
         case 0x00:  // RequestDma(src, dst, size)
+            if (eye.skipping && !eye.lists.empty()) eye.exact = false;
             gpu::dma_reading(va2pa(c[1]), va2pa(c[2]), c[3]);
             memmove(gptr(c[2]), gptr(c[1]), c[3]);
             if (u32 pa = va2pa(c[2])) gpu::dma_written(pa, c[3]);
@@ -314,6 +361,7 @@ void gsp_process_gx() {
         case 0x01: {  // SubmitGpuCommandList(addr, size, flags)
             const u64 t0 = kMeasure ? real_ns() : 0;
             gpu::g_skip_draws_color = eye.skipping ? eye.src : 0;
+            if (eye.skipping) eye.lists.push_back({c[1], c[2], list_sum(c[1], c[2])});
             gpu::process_command_list(va2pa(c[1]), c[2]);
             gpu::g_skip_draws_color = 0;
 #ifdef __WIIU__
@@ -325,6 +373,7 @@ void gsp_process_gx() {
             break;
         }
         case 0x02: {  // MemoryFill
+            if (eye.skipping && !eye.lists.empty()) eye.exact = false;
             u32 s1 = c[1], v1 = c[2], e1 = c[3], s2 = c[4], v2 = c[5], e2 = c[6];
             u32 ctl1 = c[7] & 0xFFFF, ctl2 = c[7] >> 16;
             if (s1) gpu::memory_fill(va2pa(s1), va2pa(s1) + (e1 - s1), v1, ctl1);
@@ -350,6 +399,7 @@ void gsp_process_gx() {
                     const bool alike = pass_draws >= 8 && pass_draws <= 2 * eye.first_draws && eye.first_draws <= 2 * pass_draws;
                     if (!alike) {
                         if (eye.skipping) {
+                            eye_redraw();
                             LOG("[gsp] one eye: a pass of %u draws left undrawn after one of %u: not a second eye, off for 2 s\n", pass_draws, eye.first_draws);
                             eye.hold_until = cur_frame + 120;
                         }
@@ -372,7 +422,8 @@ void gsp_process_gx() {
                     }
                     eye.after_left = eye.skipping = false;
                 } else {
-                    if (eye.skipping) {  // the pass left out wasn't the right eye's after all: this frame lacks it
+                    if (eye.skipping) {  // the pass left out wasn't the right eye's after all: drawn now, if it can be
+                        eye_redraw();
                         LOG("[gsp] one eye: a pass left undrawn ended in a transfer %08x -> %08x, not the right eye's: off for 2 s\n", src, dst);
                         eye.hold_until = cur_frame + 120;
                     }
@@ -387,6 +438,11 @@ void gsp_process_gx() {
                         else if (src == eye.pair_src) eye.first_draws = pass_draws, eye.mark = gpu::g_color_draws;
                         eye.after_left = true, eye.src = src, eye.dims = c[3];
                         eye.skipping = src == eye.pair_src && eye.streak >= 8 && cur_frame >= eye.hold_until;
+                        if (eye.skipping) {
+                            gpu::keep_state(0);
+                            eye.lists.clear();
+                            eye.exact = true;
+                        }
                     }
                 }
             }
@@ -395,6 +451,7 @@ void gsp_process_gx() {
             break;
         }
         case 0x04:  // TextureCopy
+            if (eye.skipping && !eye.lists.empty()) eye.exact = false;
             gpu::texture_copy(va2pa(c[1]), va2pa(c[2]), c[3], c[4], c[5], c[6]);
             irqs.push_back(PPF);
             break;

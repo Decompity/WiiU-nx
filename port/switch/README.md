@@ -134,7 +134,9 @@ sys-clk, bajo tu propio riesgo al pasar de los máximos oficiales (CPU 1785, GPU
 
 Advanced tiene además: «Local play» (multijugador local entre consolas con su propio port del mismo juego: inalámbrico local,
 misma red, o apagado; `local_play`), «One eye (3D games)» (la pantalla superior se dibuja una vez por cuadro en juegos que la
-dibujan para cada ojo; `one_eye`), «Start screen shows» (banner 3D o ícono; `start_view`) y «New 3DS (C-stick)» (al juego se
+dibujan para cada ojo; `one_eye`), «Second core» (los hilos del segundo núcleo del 3DS corren a la par del principal, para juegos
+a los que les faltan objetos un instante al cambiar de zona; encendido salvo que el `render.txt` del juego diga `second_core = 0`;
+también en la pantalla de inicio, sección General; `second_core`), «Start screen shows» (banner 3D o ícono; `start_view`) y «New 3DS (C-stick)» (al juego se
 le dice que la consola es un New 3DS, para los que solo leen la segunda palanca ahí; `new_3ds`, desde el siguiente arranque);
 la misma opción está en la pantalla de inicio, sección Controls, donde aplica en ese mismo arranque). Las opciones de la
 pantalla de inicio van en secciones, como la configuración de la consola: General, Graphics, Controls y Start screen.

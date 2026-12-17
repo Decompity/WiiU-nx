@@ -112,6 +112,7 @@ void rt_log(const char *fmt, ...) {
 }
 #else
 #ifdef __SWITCH__
+bool g_log_each_line;  // every line to the card as it's logged (slow: only for a start the last start didn't get through)
 // On the Switch a line only goes into memory here; a thread of its own takes the lines to the card every 100 ms. Each line used to be
 // written and flushed by the thread that logged it, under one lock every thread shares, with an fsync every 250 ms: while the game read
 // its files the card took 100 to 150 ms a line, and the GPU thread, logging two lines for each new shader as game K entered an area,
@@ -308,6 +309,7 @@ void rt_log(const char *fmt, ...) {
             else log_lost += len;
         }
         if (level != LOG_CRASHES) fwrite(line, 1, len, stderr);  // (nxlink, when it's on)
+        if (g_log_each_line) rt_log_sync();  // (a start the last one didn't get through: frontend_switch.cpp, start_marker)
         return;
     }
 #endif
@@ -764,17 +766,20 @@ static const GuestEntry *dispatch_miss(CPU *c) {
             return &(lazy_map[addr] = GuestEntry{addr, interp_run, 0});
         }
     }
-    // in the game's own folder (the next build reads it from there), and in the shared one older tools read
+    // in the game's own folder (the next build reads it from there), and in the shared one older tools read. Only a place in the
+    // game's code: a jump to 0 or into data (a function pointer that held something else) has nothing for the next build to add
     const std::string own = kernel::save_root() + "/missing_functions.txt";
+    const bool in_code = interpretable(addr);
     for (const std::string &path : {own, g_save_base + "/missing_functions.txt"}) {
+        if (!in_code) break;
         if (FILE *f = fopen(path.c_str(), "a")) {
             fprintf(f, "0x%08x\n", addr);
             fclose(f);
         }
     }
-    LOG("[lazy] no code at %08x (lr=%08x)\n", addr, c->r[14]);
+    LOG("[lazy] no code at %08x (lr=%08x)%s\n", addr, c->r[14], in_code ? "" : ", outside the game's code");
     dispatch_log_print();
-    if (addr < mem::CODE_BASE) crash_dump(c);
+    if (!in_code) crash_dump(c);
     if (addr < mem::CODE_BASE)  // a null (or near-null) function pointer: nothing to recompile
         FATAL("jump to %08x (lr=%08x sp=%08x r0=%08x r1=%08x r2=%08x r3=%08x r4=%08x)\n", addr, c->r[14], c->r[13],
               c->r[0], c->r[1], c->r[2], c->r[3], c->r[4]);
@@ -790,7 +795,7 @@ static const GuestEntry *dispatch_miss(CPU *c) {
     }
     FATAL("no recompiled code at 0x%08x (lr=%08x sp=%08x r0-r12 %08x %08x %08x %08x %08x %08x %08x %08x %08x %08x %08x %08x %08x); added to %s\n",
           addr, c->r[14], c->r[13], c->r[0], c->r[1], c->r[2], c->r[3], c->r[4], c->r[5], c->r[6], c->r[7], c->r[8], c->r[9], c->r[10], c->r[11], c->r[12],
-          own.c_str());
+          in_code ? own.c_str() : "nothing (not the game's code)");
 }
 
 // gen.py's RECOMP_PROBE: the generated code calls this at each instruction asked for. Its registers go to the log the first time at

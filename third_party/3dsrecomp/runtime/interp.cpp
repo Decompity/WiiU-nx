@@ -6,6 +6,25 @@
 // compares every register, flag and byte of memory.
 #include "cpu.h"
 
+// cpu.h's GADDR is a macro that names its argument more than once on the Switch (a compare and a select). The loads and stores of
+// several registers here count as they go (ea + 4 * k++): the count moved twice at each, so every push, pop, ldm and stm skipped
+// every other word, and the caller's stack was written over (a jump to 1 in a video decoder, 2026-12-16; on a PC GADDR is the
+// address alone, and tests there passed). A function takes it once.
+static inline u32 guest_addr_once(u32 a) { return GADDR(a); }
+static inline u8 *interp_mem(u8 *m, u32 a) { return m + guest_addr_once(a); }
+#undef RD8
+#undef RD16
+#undef RD32
+#undef WR8
+#undef WR16
+#undef WR32
+#define RD8(a) (*(u8 *)interp_mem(M, a))
+#define RD16(a) (*(u16_u *)interp_mem(M, a))
+#define RD32(a) (*(u32_u *)interp_mem(M, a))
+#define WR8(a, v) (*(u8 *)interp_mem(M, a) = (u8)(v))
+#define WR16(a, v) (*(u16_u *)interp_mem(M, a) = (u16)(v))
+#define WR32(a, v) (*(u32_u *)interp_mem(M, a) = (u32)(v))
+
 #pragma STDC FP_CONTRACT OFF
 #if defined(__GNUC__) && !defined(__clang__)
 #pragma GCC optimize("fp-contract=off")  // (as the generated code's -ffp-contract=off: a*b+c is two operations on a 3DS)

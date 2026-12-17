@@ -61,6 +61,10 @@ for that game, from what was measured while you played it, or that no change is 
 as sys-clk. The official maximums are CPU 1785, GPU 460 handheld and 768 docked, memory 1600 MHz.
 
 Every option is kept per game. **Restore default options** (press A twice) puts them all back.
+**60 fps** is for a game that runs at 30: a frame halfway between each two of its own is shown, its models moved halfway.
+The picture comes one frame later and the GPU draws the top screen twice. It is off by default and works only while the
+game holds a steady 30.
+
 **Advanced options** holds what only helps a game that looks or runs wrong:
 
 - **Show resolution**: the resolution the game is drawn at, under the frame rate.
@@ -71,9 +75,15 @@ Every option is kept per game. **Restore default options** (press A twice) puts 
   - **Detailed**: everything. Use it when reporting a problem.
   - **Crashes only**: start-up, plus the last lines before a crash or a freeze.
 - **Local play**: see [Local play](#local-play) below.
+- **Loads**: how long the game's loads take: as on a 3DS (the default), 2x, 4x or the fastest. A game that loads while it
+  plays may misbehave with the faster ones.
 - **One eye (3D games)**: on by default. A game that draws the top screen once for each eye, though the 3D is off,
   draws it once: the picture is the same and the game runs faster. It turns itself off in a game where the two
   passes are not alike. Turn it off if a game's top screen looks wrong.
+- **Second core**: on by default. The game's work for the 3DS's second core is done alongside the rest, as on a 3DS,
+  instead of waiting its turn: without it, objects can vanish for a moment when the area changes. Turn it off if a game
+  runs worse or stops with it. Here it applies at once. If the game doesn't get that far, it is also on the start
+  screen: **Settings (Y)** > **General** > **Second core**.
 - **Start screen shows**: the 3D banner or the game's icon, as on the start screen's options.
 - **New 3DS (C-stick)**: the start screen's **New 3DS mode**, changed from here for the game's next start.
 

@@ -91,7 +91,7 @@ STRINGS = {'en': {
     'step_cardmods': 'Prepare the mods for the card',
     'target_title': 'Console', 'target_switch': 'Switch (original)', 'target_switch2': 'Switch 2',
     'target_switch_desc': 'Switch, Switch Lite and OLED: OpenGL or deko3d.',
-    'target_switch2_desc': 'Needs ounce-devkit (Home). The NRO is named <name>-switch2.nro; the Switch 2 uses OpenGL.',
+    'target_switch2_desc': 'Needs ounce-devkit (Home). The NRO is named <name>-switch2.nro: OpenGL through Zink, and drako3d too when uam2 is installed.',
     'renderer_title': 'Renderer',
     'renderer_both': 'Both (recommended): choose at start',
     'renderer_both_desc': 'Builds both. Before the game, a screen lets you switch between them.',
@@ -105,6 +105,19 @@ STRINGS = {'en': {
     'start_icon': "The game's icon",
     'start_desc': ("What the screen before the game shows, as a 3DS's HOME Menu: the game's 3D banner, moving, or its icon on a plate of "
                    "glass. The banner's jingle plays with either. Both are on the card: the game's menu (Advanced) changes it later."),
+    'loads_title': 'Loads',
+    'loads_3ds': 'As on a 3DS',
+    'loads_2x': '2x',
+    'loads_4x': '4x',
+    'loads_max': 'Fastest',
+    'loads_desc': ("How long the game's loads take until the player chooses on the console (the screen before the game, or the game's "
+                   "menu, Advanced). As on a 3DS is how the game was made for; a game that loads while it plays may misbehave with the "
+                   "faster ones."),
+    'fps60_title': '60 fps',
+    'fps60_switch': 'Start with 60 fps on',
+    'fps60_desc': ('For a game that runs at 30 frames a second: a frame halfway between each two of its own is shown, its models moved '
+                   'halfway, so it looks like 60. The picture comes one frame later and the GPU draws the top screen twice. It works '
+                   'only while the game holds a steady 30. Off by default; the game\'s menus turn it on or off later.'),
     'renderer_s2_note': 'On Switch 2 the game uses OpenGL: deko3d is for the original Switch only.',
     'shaders_title': 'Shaders',
     'shaders_switch': 'Compile shaders on this PC (recommended)',
@@ -116,6 +129,8 @@ STRINGS = {'en': {
     'adv_opt': 'Optimization', 'adv_title_f': 'Title in the Homebrew Menu', 'adv_title_hint': 'the game\'s own if left empty',
     'adv_icon': 'Icon (JPEG or PNG, fitted to 256×256)', 'adv_icon_hint': 'the game\'s own if left empty',
     'adv_work': 'Work folder', 'adv_work_hint': 'build_switch/ (or THREEDS_NX_WORK) if left empty: a short path',
+    'adv_a64': 'Faster first build',
+    'adv_a64_desc': "most of the game's code goes straight to assembly instead of through gcc; new, off by default (--a64)",
     'adv_no_gen': 'Don\'t recompile to C', 'adv_no_gen_desc': 'uses the existing C even if the entries change (--no-gen)',
     'adv_entries': 'Find entries again', 'adv_entries_desc': 'find_entries.py and cro_entries.py before building',
     'adv_reextract': 'Extract the dump again', 'adv_reextract_desc': 'even if games/<name> already has code.bin',
@@ -374,7 +389,7 @@ STRINGS = {'en': {
     'step_cardmods': 'Preparar los mods para la tarjeta',
     'target_title': 'Consola', 'target_switch': 'Switch (original)', 'target_switch2': 'Switch 2',
     'target_switch_desc': 'Switch, Switch Lite y OLED: OpenGL o deko3d.',
-    'target_switch2_desc': 'Necesita ounce-devkit (Inicio). El NRO queda como <nombre>-switch2.nro; en Switch 2 se usa OpenGL.',
+    'target_switch2_desc': 'Necesita ounce-devkit (Inicio). El NRO queda como <nombre>-switch2.nro: OpenGL con Zink, y también drako3d si uam2 está instalado.',
     'renderer_title': 'Renderizador',
     'renderer_both': 'Ambos (recomendado): elige al iniciar',
     'renderer_both_desc': 'Compila los dos. Antes del juego, una pantalla deja cambiar entre ellos.',
@@ -389,6 +404,20 @@ STRINGS = {'en': {
     'start_desc': ('Lo que muestra la pantalla antes del juego, como el menú HOME de un 3DS: el banner 3D del juego, en movimiento, o su '
                    'ícono sobre una placa de vidrio. El audio del banner suena con cualquiera. Ambos van en la tarjeta: el menú del juego '
                    '(Avanzado) lo cambia después.'),
+    'loads_title': 'Cargas',
+    'loads_3ds': 'Como en un 3DS',
+    'loads_2x': '2x',
+    'loads_4x': '4x',
+    'loads_max': 'Lo más rápido',
+    'loads_desc': ('Cuánto tardan las cargas del juego hasta que el jugador elija en la consola (la pantalla antes del juego, o el menú '
+                   'del juego, Avanzado). Como en un 3DS es como se hizo el juego; uno que carga mientras se juega puede fallar con las '
+                   'más rápidas.'),
+    'fps60_title': '60 fps',
+    'fps60_switch': 'Empezar con 60 fps activado',
+    'fps60_desc': ('Para un juego que corre a 30 cuadros por segundo: se muestra un cuadro a medio camino entre cada dos suyos, con sus '
+                   'modelos movidos a la mitad, y se ve como 60. La imagen llega un cuadro después y la GPU dibuja dos veces la pantalla '
+                   'de arriba. Solo funciona mientras el juego se mantiene estable en 30. Apagado por defecto; los menús del juego lo '
+                   'cambian después.'),
     'renderer_s2_note': 'En Switch 2 el juego usa OpenGL: deko3d es solo para la Switch original.',
     'shaders_title': 'Shaders',
     'shaders_switch': 'Compilar shaders en esta PC (recomendado)',
@@ -400,6 +429,8 @@ STRINGS = {'en': {
     'adv_opt': 'Optimización', 'adv_title_f': 'Título en el Homebrew Menu', 'adv_title_hint': 'el del juego si lo dejas vacío',
     'adv_icon': 'Ícono (JPEG o PNG, se ajusta a 256×256)', 'adv_icon_hint': 'el del juego si lo dejas vacío',
     'adv_work': 'Carpeta de trabajo', 'adv_work_hint': 'build_switch/ (o THREEDS_NX_WORK) si la dejas vacía: una ruta corta',
+    'adv_a64': 'Primera compilación más rápida',
+    'adv_a64_desc': 'casi todo el código del juego pasa directo a ensamblador, sin gcc; nuevo, apagado por defecto (--a64)',
     'adv_no_gen': 'No recompilar a C', 'adv_no_gen_desc': 'usa el C que ya hay aunque cambien las entradas (--no-gen)',
     'adv_entries': 'Buscar entradas otra vez', 'adv_entries_desc': 'find_entries.py y cro_entries.py antes de compilar',
     'adv_reextract': 'Extraer el dump otra vez', 'adv_reextract_desc': 'aunque games/<nombre> ya tenga code.bin',
@@ -606,6 +637,10 @@ def set_language(lang):
     global LANG
     LANG = lang if lang in STRINGS else 'en'
     core.LANG = LANG
+
+
+# the Loads choices (build_switch.py --fast-loads): the value kept in the settings, and its text
+LOADS_CHOICES = (('0', 'loads_3ds'), ('1', 'loads_2x'), ('2', 'loads_4x'), ('3', 'loads_max'))
 
 
 def t(key, **kw):
@@ -1185,7 +1220,7 @@ class App:
                 self.refresh_requirements()
             (self.pick_file if kind == 'pick_file' else self.pick_dir)(got)
         elif kind == 'pip':
-            self.run_task(t('installing', what=action[1]), [('pip', 'proc', ([sys.executable, '-m', 'pip', 'install', '--user', action[1]], None,
+            self.run_task(t('installing', what=action[1]), [('pip', 'proc', ([sys.executable, '-m', 'pip', 'install'] + core.pip_user() + [action[1]], None,
                                                                              t('installing', what=action[1])))], on_done=self.refresh_requirements)
         elif kind == 'devkitpro':
             self.run_task('devkitPro', [('devkitPro', 'fn', lambda task: core.get_devkitpro(self.out, self.download_status))])
@@ -1195,6 +1230,10 @@ class App:
             self.later()
         elif kind == 'ounce':
             self.confirm(t('ounce_confirm_title'), t('ounce_confirm'), self.install_ounce)
+        elif kind == 'hostcxx':  # (off Windows: the system's own compiler, through its package manager)
+            msg = core.open_dkp_console(self.s, core.host_compiler_command())
+            self.out(msg) if msg else None
+            self.later()
         elif kind == 'hacbrewpack':
             def get(task):
                 dest = core.get_hacbrewpack(self.out, self.download_status)
@@ -1322,6 +1361,15 @@ class App:
                                                    ft.Segment('icon', label=ft.Text(t('start_icon')))],
                                          on_change=lambda e: self.set('m_start_view', next(iter(e.control.selected))))
         self.start_card = card(t('start_title'), [self.sv_seg, soft(t('start_desc'), size=12.5)], icon=ft.Icons.VIEW_IN_AR_OUTLINED)
+        # how long the game's loads take until the player chooses (build_switch.py --fast-loads)
+        self.fl_seg = ft.SegmentedButton(selected={str(s.get('m_fast_loads') or '0')}, allow_empty_selection=False, show_selected_icon=False,
+                                         segments=[ft.Segment(v, label=ft.Text(t(k))) for v, k in LOADS_CHOICES],
+                                         on_change=lambda e: self.set('m_fast_loads', next(iter(e.control.selected))))
+        self.loads_card = card(t('loads_title'), [self.fl_seg, soft(t('loads_desc'), size=12.5)], icon=ft.Icons.SPEED)
+        # the game's 60 fps option until the player chooses (build_switch.py --fps60)
+        self.f60_switch = ft.Switch(label=t('fps60_switch'), value=bool(s.get('m_fps60', False)),
+                                    on_change=lambda e: self.set('m_fps60', e.control.value))
+        self.fps60_card = card(t('fps60_title'), [self.f60_switch, soft(t('fps60_desc'), size=12.5)], icon=ft.Icons.SPEED)
 
         # advanced
         cpu = os.cpu_count() or 4
@@ -1356,7 +1404,8 @@ class App:
                        vertical_alignment=ft.CrossAxisAlignment.CENTER),
                 ft.Row([gen, opt], spacing=12, wrap=True),
                 ft.Row([title_f], spacing=12), icon_row, work_row,
-                ft.ResponsiveRow([flag('m_no_gen', t('adv_no_gen'), t('adv_no_gen_desc')),
+                ft.ResponsiveRow([flag('m_a64', t('adv_a64'), t('adv_a64_desc')),
+                                  flag('m_no_gen', t('adv_no_gen'), t('adv_no_gen_desc')),
                                   flag('m_entries', t('adv_entries'), t('adv_entries_desc')),
                                   flag('m_reextract', t('adv_reextract'), t('adv_reextract_desc'))], spacing=10, run_spacing=10)],
                 spacing=16)])
@@ -1390,8 +1439,8 @@ class App:
             border=ft.border.all(1, ft.Colors.with_opacity(0.6, ft.Colors.TERTIARY)))
         self.refresh_game(update=False)
         self.target_changed(s.get('m_target', 'switch'), update=False)
-        return ft.Column([heading(t('game_title'), t('game_sub')), game_card, extras_card, target_card, self.renderer_card, self.shaders_card, self.start_card,
-                          self.ly_game_card, adv_box, actions, self.queue_card, self.ready_card], spacing=18)
+        return ft.Column([heading(t('game_title'), t('game_sub')), game_card, extras_card, target_card, self.renderer_card, self.shaders_card, self.start_card, self.loads_card,
+                          self.fps60_card, self.ly_game_card, adv_box, actions, self.queue_card, self.ready_card], spacing=18)
 
     def jobs_changed(self, n):
         self.set('m_jobs', n)
@@ -1636,10 +1685,12 @@ class App:
             steps.append((t('step_entries'), 'proc', (a, None, t('phase_entries'))))
             steps.append((t('step_cro'), 'proc', (b, None, t('phase_entries'))))
         target = s.get('m_target') or 'switch'
-        backend = 'gl' if target == 'switch2' else (s.get('m_backend') or 'both')
+        backend = 'both' if target == 'switch2' else (s.get('m_backend') or 'both')  # (Switch 2: Zink, and drako3d when there is uam2)
         argv = core.build_argv(game_dir, target, backend, bool(s.get('m_shaders', True)), s.get('m_jobs'), s.get('m_work') or None,
                                s.get('m_gen') or None, s.get('m_opt') or None, s.get('m_title') or None, s.get('m_icon') or None,
-                               None, bool(s.get('m_no_gen')), start_view=s.get('m_start_view') or 'banner')
+                               None, bool(s.get('m_no_gen')), start_view=s.get('m_start_view') or 'banner',
+                               fast_loads=s.get('m_fast_loads') or 0, fps60=bool(s.get('m_fps60', False)),
+                               a64=bool(s.get('m_a64', False)))
         steps.append((t('step_build'), 'proc', (argv, None, t('phase_runtime'))))
         return steps
 
@@ -3136,6 +3187,11 @@ class App:
             ft.Row([ft.Text(t('start_title'), size=14, width=120),
                     seg('m_start_view', [('banner', t('start_banner')), ('icon', t('start_icon'))])],
                    vertical_alignment=ft.CrossAxisAlignment.CENTER),
+            ft.Row([ft.Text(t('loads_title'), size=14, width=120), seg('m_fast_loads', [(v, t(k)) for v, k in LOADS_CHOICES])],
+                   vertical_alignment=ft.CrossAxisAlignment.CENTER),
+            ft.Row([ft.Text(t('fps60_title'), size=14, width=120),
+                    ft.Switch(label=t('fps60_switch'), value=bool(self.s.get('m_fps60', False)),
+                              on_change=lambda e: self.default_changed('m_fps60', e.control.value))], vertical_alignment=ft.CrossAxisAlignment.CENTER),
             note(t('set_saved'), ft.Icons.SAVE_OUTLINED)], icon=ft.Icons.TUNE)
         classic = card(t('set_classic'), [ft.Row([soft(t('set_classic_desc'), size=13, expand=True),
                                                   ft.OutlinedButton(t('set_classic'), icon=ft.Icons.OPEN_IN_NEW, on_click=lambda e: self.open_classic())])],
@@ -3154,6 +3210,10 @@ class App:
             self.sh_switch.value = value
         elif key == 'm_start_view' and hasattr(self, 'sv_seg'):
             self.sv_seg.selected = {value}
+        elif key == 'm_fps60' and hasattr(self, 'f60_switch'):
+            self.f60_switch.value = value
+        elif key == 'm_fast_loads' and hasattr(self, 'fl_seg'):
+            self.fl_seg.selected = {value}
         self.update()
 
     def open_classic(self):
@@ -3340,6 +3400,7 @@ def example_requirements():
             ok(tr('C++ compiler for this PC (g++)', 'Compilador de C++ para esta PC (g++)'), tr("deko3d's shaders", 'los shaders de deko3d'),
                'C:/devkitPro/msys2/usr/bin/g++.exe'),
             ok('ounce-devkit' + opt, tr('the Switch 2 NRO', 'el NRO de Switch 2'), 'ok'),
+            ok('uam2' + opt, tr("the Switch 2's drako3d renderer", 'el renderer drako3d de Switch 2'), 'uam2 0.1.0 (Mesa 26.3.0 NAK)'),
             ok('switch-ffmpeg' + opt, tr('AAC sound (voices in some games)', 'el sonido AAC (voces en algunos juegos)'), 'ok'),
             ok('Pillow' + opt, tr("the game's icon", 'el ícono del juego'), 'ok'),
             ('hacBrewPack' + opt, nsp, False, 'C:/3ds-nx/third_party/nxtools/hacbrewpack.exe',
@@ -3561,6 +3622,8 @@ def main():
         if section.split('-')[0] not in SECTIONS + ('registro',):
             ap.error(f'section: one of {", ".join(SECTIONS)}')
         shot = (section, os.path.abspath(out))
+        if not core.WIN:
+            ap.error('--screenshot grabs the window with Windows calls: Windows only')
         if core.WIN:
             import ctypes
             try:

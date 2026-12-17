@@ -5,6 +5,7 @@
 #include <unistd.h>
 
 #include <algorithm>
+#include <atomic>
 #include <filesystem>
 #include <chrono>
 #include <functional>
@@ -568,10 +569,20 @@ static void log_romfs_read(u64 off) {
 // its own "ready" flag after a synchronous load, leaving the village's bottom screen blank and untouchable).
 // What the read itself took here (spent_ns) counts towards it: a console's storage is no faster than a game card.
 // RECOMP_FS_DELAY=0 turns it off.
+// Fast loads (fs_set_fast_loads, the game's option): 0 as on a 3DS; 1 and 2 the time per byte a half and a quarter of it; 3 only
+// the least a read takes (0.66 ms), whatever its size. A read still takes some time in each, so a game that sets up for a load's
+// end after starting it is still in time.
+static std::atomic<int> fast_loads{0};
+static std::atomic<u64> romfs_bytes{0}, romfs_waited_ns{0};
+void fs_set_fast_loads(int level) { fast_loads = level < 0 ? 0 : level > 3 ? 3 : level; }
+void fs_romfs_stats(u64 &bytes, u64 &waited_ns) { bytes = romfs_bytes, waited_ns = romfs_waited_ns; }
 static void romfs_read_delay(IPC &ipc, u32 len, u64 spent_ns) {
     static const bool on = !getenv("RECOMP_FS_DELAY") || atoi(getenv("RECOMP_FS_DELAY")) != 0;
-    const u64 on_a_3ds = std::max<u64>((u64)len * 94 + 582778, 663124);
-    if (on && spent_ns < on_a_3ds) sleep_current(on_a_3ds - spent_ns, *ipc.lk);
+    const int level = fast_loads;
+    const u64 per_byte = level >= 3 ? 0 : (u64)len * 94 >> level;
+    const u64 on_a_3ds = std::max<u64>(per_byte + 582778, 663124);
+    romfs_bytes += len;
+    if (on && spent_ns < on_a_3ds) romfs_waited_ns += on_a_3ds - spent_ns, sleep_current(on_a_3ds - spent_ns, *ipc.lk);
 }
 
 static std::string archive_dir(u32 id, const LowPath &p) {

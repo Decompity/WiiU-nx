@@ -130,6 +130,17 @@ void close_all() {
 }
 }  // namespace
 
+// For drako3d: the display stays initialized for gl_backend.cpp otherwise, Zink's Vulkan device with it, and drako3d's device made
+// after it in the same process didn't get through the game's first seconds (Switch 2, 2026-12-15: the console's error screen;
+// started without this screen, it ran)
+extern "C" void nx_banner_gl_release() {
+    close_all();
+    const EGLDisplay d = eglGetDisplay(EGL_DEFAULT_DISPLAY);
+    if (d != EGL_NO_DISPLAY) eglTerminate(d);
+    eglReleaseThread();
+    LOG("[banner] the EGL display terminated: the GPU is free for drako3d\n");
+}
+
 extern "C" bool nx_banner_dk_open(void *native_window) {
     if (g) return true;
     g = new State;

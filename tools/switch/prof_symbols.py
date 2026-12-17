@@ -12,8 +12,8 @@ import os
 import re
 import subprocess
 
-DKP = os.environ.get('DEVKITPRO', 'C:/devkitPro').replace('\\', '/')
-if not os.path.isdir(DKP + '/devkitA64'):
+DKP = os.environ.get('DEVKITPRO', 'C:/devkitPro' if os.name == 'nt' else '/opt/devkitpro').replace('\\', '/')
+if os.name == 'nt' and not os.path.isdir(DKP + '/devkitA64'):
     DKP = 'C:/devkitPro'
 
 

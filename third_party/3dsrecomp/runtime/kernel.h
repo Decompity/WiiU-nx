@@ -118,6 +118,9 @@ struct Thread : WaitObject {
     std::thread host;
     unsigned mach = 0;  // host thread's Mach port (thread dumps sample its stack for the guest call chain)
     u64 ready_seq = 0;
+    s32 core = 0;        // the core it was made for: 0 the game's own, 1 the second one (-2, the process's own, is 0 here)
+    bool woken = false;  // made ready by what it waited for, not by giving way (beside, kernel.cpp)
+    u64 beside_since = 0;  // runs beside a thread of the other core since then (real ns), 0 not
     // waiting
     std::vector<std::shared_ptr<WaitObject>> wait_objs;
     bool wait_all = false;
@@ -184,7 +187,8 @@ std::shared_ptr<T> get(Handle h) {
 bool close_handle(Handle h);
 
 Thread *current_thread();
-std::shared_ptr<Thread> create_thread(u32 entry, u32 arg, u32 stack_top, s32 prio, bool start);
+std::shared_ptr<Thread> create_thread(u32 entry, u32 arg, u32 stack_top, s32 prio, bool start, s32 core = 0);
+void set_second_core(bool on);  // a thread of the 3DS's second core gets the CPU from one of the first's at the same priority (kernel.cpp); on until told
 void resume_thread(Thread *t);         // (lock held) make a waiting thread ready
 void schedule_async();                 // (lock held) from a host thread: run someone if idle
 void run_when_quiescent(std::function<void()> fn);  // (lock held) run fn when no guest code is executing

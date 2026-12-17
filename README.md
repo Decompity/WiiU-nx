@@ -14,10 +14,10 @@ emulator: each game becomes a program of its own.
 
 ## What it does
 
-- **One window for everything** (Windows): checks the requirements, reads your dump with its update, DLC and mods,
+- **One window for everything** (Windows and Linux; macOS experimental): checks the requirements, reads your dump with its update, DLC and mods,
   builds the port and sends it to the console.
 - **Switch and Switch 2.** Switch: deko3d (the fastest, the default) and OpenGL in one NRO. Switch 2: GPU (OpenGL
-  over Vulkan) or CPU.
+  over Vulkan, and drako3d when uam2 is installed) or CPU.
 - **Texture packs** in the Citra/Azahar format, managed from the window, with no rebuild.
 - **Screen layouts:** eight in every game, plus your own, drawn in the window and sent with no rebuild.
 - **Code mods** (code.ips/.bps, exheader, RomFS) built into the port.
@@ -41,13 +41,19 @@ emulator: each game becomes a program of its own.
 | System files from your 3DS (shared font, Mii) | Most games load some of them from the console: a GodMode9 script copies them ([how](docs/tool-guide.md#3ds-system-files)) |
 | `prod.keys` from your Switch | Only for the NSP forwarder (a HOME menu icon) |
 
-On the PC: Windows 10 or later, Python 3.10+ and devkitPro. The window checks all of this and tells you what is missing.
+On the PC: Windows 10 or later, Linux, or macOS (experimental), with Python 3.10+ and devkitPro. The window checks all of this
+and tells you what is missing. On Linux and macOS also a C++ compiler for the PC (`sudo apt install g++` or your
+distribution's; `xcode-select --install` on macOS), and devkitPro through its own pacman
+([devkitPro's guide](https://devkitpro.org/wiki/devkitPro_pacman)). The Wii U builder (`builder/`) is Windows only.
 On the console: a Switch or Switch 2 that runs homebrew.
 
 ## Quick start
 
 1. **Back up** your SD card and your saves.
-2. Double-click **`3ds-nx.bat`**. The first time it installs the window's library (Flet).
+2. Double-click **`3ds-nx.bat`** (Windows), or run **`./3ds-nx.sh`** (Linux) or open **`3ds-nx.command`** (macOS).
+   The first time it installs the window's library (Flet; on Linux and macOS in `~/.3ds-nx/venv`, which needs
+   Python's venv module: `sudo apt install python3-venv` on Debian and Ubuntu). On Linux the window needs GTK 3
+   (`sudo apt install libgtk-3-0`).
 3. **Home:** install whatever the list says is missing, then **Check again**.
 4. **Game:** choose your dump, optionally its update, DLC and mods, then **Build**.
 5. **Console:** choose how to reach the SD card and **Send port**.
@@ -141,6 +147,7 @@ Details in [When something goes wrong](docs/troubleshooting.md).
 - **[3Dii U](https://github.com/J-Glitch2502/3dii-u)**: the Wii U port this one starts from.
 - **[devkitPro](https://devkitpro.org/)**, libnx, switch-mesa, **[deko3d](https://github.com/devkitPro/deko3d)** and
   **[UAM](https://github.com/devkitPro/uam)**.
+- **[drako3d](https://github.com/ouncebrew/drako3d)** by PalindromicBreadLoaf (Zlib): deko3d's API on the Switch 2.
 
 Full notices are in [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
 

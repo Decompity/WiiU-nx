@@ -241,6 +241,11 @@ def decode_extra_ldst(i, w):
         off = hx(((w >> 4) & 0xF0) | (w & 15))
     else:
         off = R(i, w & 15)
+    if sh in (2, 3) and not L and rd == 15:
+        # (ldrd/strd from r15: no such pair, the second register would be "r16". Only data read as code has it)
+        i.kind = UDF
+        i.note = 'ldrd/strd with r15'
+        return
     pre, wb = ldst_addr(i, w, rn, P, U, Wb, off)
     if sh == 1:
         if L:

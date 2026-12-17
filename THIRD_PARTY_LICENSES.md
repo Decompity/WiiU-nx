@@ -19,6 +19,9 @@ How each part reaches you decides what its licence asks of whoever distributes i
 | Component | Version | Authors | Licence | Copyleft | How it's used |
 |---|---|---|---|---|---|
 | [3dsrecomp](https://github.com/nathsou/3dsrecomp) | upstream `8737b72` + this project's changes | Nathan Soufflet (nathsou) | EUPL-1.2 | yes (EUPL) | repository (`third_party/3dsrecomp`), app, games |
+| [deko3d](https://github.com/devkitPro/deko3d) | 0.5.0 + this project's patches (`PATCHES.md`) | fincs | Zlib | no | repository (`third_party/deko3d`, its `LICENSE` there); Switch games |
+| [drako3d](https://github.com/ouncebrew/drako3d) | 0.5.1 (`7ee3311`) | fincs, PalindromicBreadLoaf | Zlib | no | repository (`third_party/drako3d`, its `LICENSE` there); Switch 2 games |
+| [UAM](https://github.com/devkitPro/uam) | this project's altered copy (`README-3ds-nx.md`) | fincs; built on Mesa | Zlib-style for UAM's files; Mesa's licences (mostly MIT) for Mesa's code | no | repository (`third_party/uam`, its `LICENSE` there); shader compiler; Switch games |
 | [devkitPPC](https://devkitpro.org/): GCC | 16.2.0 (devkitPPC build) | Free Software Foundation, Inc. and the GCC contributors; packaged by devkitPro | GPL-3.0-or-later; libgcc and libstdc++ under GPL-3.0 with the GCC Runtime Library Exception 3.1 | yes (tool only) | app (build tool); its runtime libraries in the games under the exception |
 | devkitPPC: GNU Binutils | 2.47 | Free Software Foundation, Inc. and contributors | GPL-3.0-or-later | yes (tool only) | app (build tool) |
 | devkitPPC: newlib | 4.6.0.20260123 | Red Hat, Inc. and the newlib contributors | BSD-style and other permissive licences ([COPYING.NEWLIB](https://sourceware.org/git/?p=newlib-cygwin.git;a=blob;f=COPYING.NEWLIB)) | no | app; games |

@@ -17,6 +17,8 @@
 !/toolchain/
 !/docs/
 !/3ds-nx.bat
+!/3ds-nx.sh
+!/3ds-nx.command
 
 __pycache__/
 *.pyc
@@ -67,6 +69,8 @@ movable.sed
 !/third_party/uam/
 # deko3d, built from source with two fixes (third_party/deko3d/README-3ds-nx.md)
 !/third_party/deko3d/
+# drako3d, deko3d's API for the Switch 2's GPU (third_party/drako3d/README-3ds-nx.md)
+!/third_party/drako3d/
 
 # Only devkitPro's public signing keys. aac_ppc is built by tools/aac_build.sh.
 /toolchain/*

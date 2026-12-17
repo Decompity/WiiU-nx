@@ -381,13 +381,15 @@ class App(tk.Tk):
                 self.vars[action[1]].set(p)
                 self.refresh_requirements()
         elif kind == 'pip':
-            self.run_steps([('Installing ' + action[1], [sys.executable, '-m', 'pip', 'install', '--user', action[1]])], then=self.refresh_requirements)
+            self.run_steps([('Installing ' + action[1], [sys.executable, '-m', 'pip', 'install'] + gui_core.pip_user() + [action[1]])], then=self.refresh_requirements)
         elif kind == 'devkitpro':
             self.background('devkitPro', self.get_devkitpro)
         elif kind == 'pacman':
             self.install_packages()
         elif kind == 'ounce':
             self.install_ounce()
+        elif kind == 'hostcxx':
+            self.out(gui_core.open_dkp_console(self.s, gui_core.host_compiler_command()) or '')
         elif kind == 'hacbrewpack':
             self.background('hacBrewPack', self.get_hacbrewpack)
         elif kind == 'hbloader':
@@ -412,7 +414,7 @@ class App(tk.Tk):
                              creationflags=subprocess.CREATE_NEW_CONSOLE)
             self.out(f'A console opened with: {cmd}\nWhen it finishes, press "Check again".\n')
         elif not WIN:
-            self.out(f'In a terminal:  sudo dkp-pacman -S --needed {DKP_PACKAGES}\n')
+            self.out(gui_core.open_dkp_console(self.s, gui_core.pacman_command()) or 'Install devkitPro first: ' + gui_core.LINKS['devkitpro'] + '\n')
         else:
             messagebox.showinfo('devkitPro', 'Install devkitPro first (the row above); its installer brings the console for the packages.')
 
@@ -430,7 +432,7 @@ class App(tk.Tk):
                              creationflags=subprocess.CREATE_NEW_CONSOLE)
             self.out(f'A console opened with: {cmd}\nWhen it finishes, press "Check again".\n')
         elif not WIN:
-            self.out(f'In a terminal (with dkp-pacman installed):  {cmd}\n')
+            self.out(gui_core.open_dkp_console(self.s, gui_core.ounce_command()))
         else:
             messagebox.showinfo('devkitPro', 'Install devkitPro first (the row above); its installer brings the console for the packages.')
 

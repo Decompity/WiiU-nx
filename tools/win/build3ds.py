@@ -56,7 +56,7 @@ MIN_FREE_MB = 2500
 
 os.environ['DEVKITPRO'] = DKP
 os.environ['DEVKITPPC'] = DKP + '/devkitPPC'
-os.environ['PATH'] = DKP + '/devkitPPC/bin;' + DKP + '/tools/bin;' + os.environ['PATH']
+os.environ['PATH'] = os.pathsep.join([DKP + '/devkitPPC/bin', DKP + '/tools/bin', os.environ['PATH']])
 # The tools a build runs pick the fragment states to compile ahead in the order Python's sets hand them over (tools/tev_to_log.py), and a
 # new hash seed on every run made every build from the source pick others: 4511, 4517 and 4480 states for game M2 from the same logs. The
 # standalone app's Python has its seed fixed at 0, so with the same here a build from the source makes the list the app makes.
@@ -79,14 +79,37 @@ class MemoryStatus(ctypes.Structure):
 
 
 def free_mb():
-    m = MemoryStatus()
-    m.length = ctypes.sizeof(m)
-    ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m))
-    return m.avail >> 20
+    if os.name == 'nt':
+        m = MemoryStatus()
+        m.length = ctypes.sizeof(m)
+        ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m))
+        return m.avail >> 20
+    try:  # Linux
+        with open('/proc/meminfo') as f:
+            for line in f:
+                if line.startswith('MemAvailable:'):
+                    return int(line.split()[1]) >> 10
+    except OSError:
+        pass
+    try:  # macOS: free, inactive and purgeable pages
+        out = subprocess.run(['vm_stat'], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True).stdout
+        page = int(re.search(r'page size of (\d+)', out).group(1))
+        pages = sum(int(m.group(1)) for m in re.finditer(r'Pages (?:free|inactive|purgeable):\s+(\d+)', out))
+        return pages * page >> 20
+    except (OSError, AttributeError, ValueError):
+        return 1 << 20  # unknown: never hold jobs back for it
+
+
+def low(argv):
+    """argv run below normal priority off Windows (BELOW_NORMAL is Windows' own): through nice, as preexec_fn isn't safe from threads"""
+    nice = shutil.which('nice')
+    return [nice, '-n', '5'] + list(argv) if nice else list(argv)
 
 
 def run(argv, **kw):
-    return subprocess.run(argv, creationflags=BELOW_NORMAL, **kw)
+    if os.name == 'nt':
+        return subprocess.run(argv, creationflags=BELOW_NORMAL, **kw)
+    return subprocess.run(low(argv), **kw)
 
 
 context = threading.local()  # what a thread's output belongs to (pipeline.py makes shaders alongside the code); run_jobs' workers take their caller's
@@ -895,7 +918,10 @@ def trial(g, args):
     print(f'running {frames} frames, autoplay {args.autoplay}', flush=True)
     code = 'timed out'
     with open(run_dir + '/run.log', 'wb') as log:
-        p = subprocess.Popen([exe, g.dir], cwd=run_dir, env=env, stdout=log, stderr=subprocess.STDOUT, creationflags=BELOW_NORMAL)
+        if os.name == 'nt':
+            p = subprocess.Popen([exe, g.dir], cwd=run_dir, env=env, stdout=log, stderr=subprocess.STDOUT, creationflags=BELOW_NORMAL)
+        else:
+            p = subprocess.Popen(low([exe, g.dir]), cwd=run_dir, env=env, stdout=log, stderr=subprocess.STDOUT)
         try:
             code = p.wait(timeout=args.seconds or frames * 100 // (args.speed or 100) // 60 + 40)
         except subprocess.TimeoutExpired:

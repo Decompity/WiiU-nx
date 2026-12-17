@@ -55,6 +55,8 @@ void gsp_process_gx();                         // (GPU/host thread) run queued G
 void set_new_3ds(bool on);
 bool new_3ds();
 void gsp_set_one_eye(bool on);                 // the top screen's second (right eye) pass left undrawn: see gsp.cpp
+void fs_set_fast_loads(int level);             // RomFS reads: 0 as long as on a 3DS, 1 and 2 faster, 3 the least: see fs.cpp
+void fs_romfs_stats(u64 &bytes, u64 &waited_ns);  // RomFS bytes read, and the time reads were held to a 3DS's pace, since the start
 extern volatile bool gx_hold;                  // while set, gsp_process_gx leaves the rest of the queue for later
 void gsp_cpu_wrote(u32 vaddr, u32 size);       // a service wrote guest memory the GPU may read
 void gsp_cache_op(u32 vaddr, u32 size, bool cpu_will_read);  // the game flushed or invalidated its cache, by any of the calls that do that

@@ -111,9 +111,12 @@ static struct {
     bool show_res = false;    // Advanced > Show resolution: what the game is drawn at, under the frame rate
     bool show_stats = false;  // Advanced > Show clocks and load: the CPU, GPU and memory clocks and how busy each is
     int log_level = LOG_NORMAL;  // the log (rt.h): the game's own option, Advanced > Log
+    int fast_loads = 0;   // Advanced > Loads: fs.cpp's fast loads, 0 as on a 3DS to 3 the fastest
     bool one_eye = true;  // Advanced > One eye: the top screen's second pass left undrawn (gsp.cpp)
+    int second_core = -1;  // Advanced > Second core (kernel.cpp's beside): -1 the game's own choice (its render.txt), 0 off, 1 on
     int start_view = 0;   // Advanced > Start screen: 0 the game's 3D banner, 1 its icon (launch_switch.cpp)
     bool new_3ds = false;  // Advanced > New 3DS: the game is told the console is one (its C-stick and ZL/ZR); from the next start
+    bool fps60 = false;    // 60 fps: a game at a steady 30 gets an in-between frame (gl_backend.cpp's fps60); off unless chosen
     int local_play = 1;  // Advanced > Local play: 0 off, 1 local wireless, 2 same network (localplay_switch.cpp); from the next start
     // shader_wait = 0-4: what a draw does while its shader is made (gl_backend.cpp's gl_set_shader_wait, 2026-12-08). 0: as before
     // (uber and async_shaders decide); the rest make it on a background thread, the draw meanwhile 1: left out, 2: with the uber
@@ -178,6 +181,8 @@ void gl_reset_caches();                       // gl_backend.cpp: textures, sampl
 void gl_runtime_shaders(u32 *waiting, u32 *made);  // gl_backend.cpp: shaders made during the game: waiting, made so far
 void gl_depth_clamp(bool on);                 // gl_backend.cpp: depth past the near and far planes clamped, not clipped (the menu's)
 void gl_compare_vertex(bool on);              // gl_backend.cpp: each vertex program's GPU result beside the CPU's, in the log
+void gl_fps60_set(bool on);                   // gl_backend.cpp: the 60 fps option (frames kept while it is on)
+bool gl_fps60_blend(u32 top_vaddr);           // gl_backend.cpp: the top screen's in-between picture, shown by the next gl_present
 int gl_test_mode();  // gl_backend.cpp: the test it is running, -1 none
 void gl_preload_progress(u32 *done, u32 *total);  // gl_backend.cpp: the last sessions' shaders made so far, of how many
 }
@@ -447,19 +452,22 @@ enum MenuItem {
     M_LOG_LEVEL,  // the log: normal, detailed, crashes only (rt.h's rt_log_set_level)
     M_SHOW_RES, M_SHOW_STATS,  // readings under the frame rate while the game plays: the resolution; the clocks and their load
     M_LOCAL_PLAY,  // the 3DS's local wireless play: off, the console's local wireless, consoles on the same network (next start)
+    M_LOADS,  // how long RomFS reads take: as on a 3DS, 2x, 4x, the fastest (fs.cpp)
     M_ONE_EYE,  // a game that draws the top screen for each eye draws it once
+    M_SECOND_CORE,  // the 3DS's second core's threads run beside the first's, as on a 3DS (kernel.cpp)
     M_START_VIEW,  // what the screen before the game shows: the 3D banner, or the icon
     M_NEW_3DS,  // the game is told it runs on a New 3DS (next start)
+    M_FPS60,  // a game at a steady 30 fps shown at 60: an in-between frame (gl_backend.cpp's fps60)
     M_UP,  // back to the main view
     M_COUNT
 };
 constexpr int M_R3_BASE = 1000;  // M_R3_BASE + n: layout n, in or out of R3's turn (as many rows as the game has layouts)
 enum MenuView { V_MAIN, V_LAYOUTS, V_ADVANCED };
 static std::vector<int> k_view_items[] = {
-    {M_RES_HANDHELD, M_RES_DOCKED, M_LAYOUT, M_R3_LAYOUTS, M_FPS, M_SHADER_BAR, M_LANGUAGE, M_SHARE, M_ADVANCED, M_RESTORE, M_CLOSE_GAME,
-     M_BACK},
+    {M_RES_HANDHELD, M_RES_DOCKED, M_LAYOUT, M_R3_LAYOUTS, M_FPS, M_FPS60, M_SHADER_BAR, M_LANGUAGE, M_SHARE, M_ADVANCED, M_RESTORE,
+     M_CLOSE_GAME, M_BACK},
     {M_UP},  // (menu_layout_rows: a row a layout, once the game's own are read)
-    {M_EFFECTS, M_VSHADERS, M_PRECISE, M_SHADER_WAIT, M_SHOW_RES, M_SHOW_STATS, M_LOG_LEVEL, M_LOGFRAME, M_LOCAL_PLAY, M_ONE_EYE, M_START_VIEW, M_NEW_3DS, M_UP},
+    {M_EFFECTS, M_VSHADERS, M_PRECISE, M_SHADER_WAIT, M_SHOW_RES, M_SHOW_STATS, M_LOG_LEVEL, M_LOGFRAME, M_LOCAL_PLAY, M_LOADS, M_ONE_EYE, M_SECOND_CORE, M_START_VIEW, M_NEW_3DS, M_UP},
 };
 // the row an item is on in a view (the row a view goes back to)
 static int view_row(int view, int item) {
@@ -477,7 +485,7 @@ static void menu_layout_rows() {
 static const std::vector<const char *> k_view_note[] = {
     {},
     {"R3 switches the screen layout among the ones", "turned on here (this game's own choice)."},
-    {"Advanced: only for a game that doesn't look or", "run right with the defaults (one not tested yet).",
+    {"Advanced: for a game that doesn't look or run right.",
      "Change one at a time; Restore default options", "in the main view undoes them all."},
 };
 static int menu_view;     // MenuView
@@ -488,6 +496,8 @@ namespace localplay { void set_mode(int mode); }  // localplay_switch.cpp
 static bool frame_asked;  // Advanced's "Log one frame": asked for, until the menu closes
 static bool restore_asked, restored;  // "Restore default options": A pressed once (A again restores); restored since the menu opened
 static unsigned r3_layouts = 15;      // the layouts R3 goes through, a bit each (the game's own)
+static bool second_core_game = true;  // the 3DS's second core beside the first: the game's own choice (its render.txt), on if it has none
+static bool second_core_on() { return cfg.second_core < 0 ? second_core_game : cfg.second_core != 0; }
 static int precise_choice = -1;       // exact vertex depth: -1 the game's own choice, 0 off, 1 on (from the next start)
 static int precise_game = 1, precise_now = 1;  // the game's own choice (its render.txt), and the one this session runs with
 static std::atomic<int> quit_left{0};  // + and - held: seconds left before the game closes (0: not shown)
@@ -568,9 +578,15 @@ static std::string menu_value(int item) {
     }
     case M_SHOW_STATS: return cfg.show_stats ? "On" : "Off";
     case M_ONE_EYE: return cfg.one_eye ? "On" : "Off";
+    case M_SECOND_CORE: return second_core_on() ? "On" : "Off";
+    case M_LOADS: {
+        static const char *k[] = {"As on a 3DS", "2x", "4x", "Fastest"};
+        return k[cfg.fast_loads & 3];
+    }
     case M_START_VIEW: return cfg.start_view ? "Game icon" : "3D banner";
     case M_NEW_3DS: return cfg.new_3ds == new_3ds_started ? (cfg.new_3ds ? "On" : "Off") : (cfg.new_3ds ? "On (next start)" : "Off (next start)");
     case M_FPS: return cfg.show_fps ? "On" : "Off";
+    case M_FPS60: return cfg.fps60 ? "On" : "Off";
     case M_LAYOUT: return layouts::at(layout_index).name.c_str();
     case M_R3_LAYOUTS: {
         const int n = __builtin_popcount(r3_layouts & layouts::all_bits()), all = layouts::count();
@@ -614,7 +630,8 @@ static const char *menu_label(int item) {
                                      "Shader compile bar", "Game language", "Share screens", "Advanced options", "Restore default options",
                                      "Close the game", "Back to the game",
                                      "GPU effects", "Vertex shaders", "Exact vertex depth", "Log one frame (bug report)",
-                                     "Shader compile", "Log", "Show resolution", "Show clocks and load", "Local play", "One eye (3D games)", "Start screen shows", "New 3DS (C-stick)", "Back"};
+                                     "Shader compile", "Log", "Show resolution", "Show clocks and load", "Local play", "Loads", "One eye (3D games)", "Second core", "Start screen shows", "New 3DS (C-stick)",
+                                     "60 fps (games at 30)", "Back"};
     if (item >= M_R3_BASE) return layouts::at(item - M_R3_BASE).name.c_str();
     return k[item];
 }
@@ -955,8 +972,11 @@ static void save_game_options() {
     o.log_level = cfg.log_level;
     o.local_play = cfg.local_play;
     o.one_eye = cfg.one_eye;
+    o.second_core = cfg.second_core;
+    o.fast_loads = cfg.fast_loads;
     o.new_3ds = cfg.new_3ds;
     o.start_view = cfg.start_view;
+    o.fps60 = cfg.fps60;
     o.language = g_settings.language, o.language_known = true;
     o.save_slot = kernel::g_save_slot;
     launch::save_options(RECOMP_GAME_NAME, o, restored);  // (restored: the renderer and the screen before the game too)
@@ -976,8 +996,11 @@ static void restore_defaults() {
     cfg.log_level = d.log_level, rt_log_set_level(cfg.log_level);
     cfg.local_play = d.local_play;
     cfg.one_eye = d.one_eye, kernel::gsp_set_one_eye(cfg.one_eye);
+    cfg.second_core = d.second_core, kernel::set_second_core(second_core_on());
+    cfg.fast_loads = d.fast_loads, kernel::fs_set_fast_loads(cfg.fast_loads);
     cfg.start_view = d.start_view;
     cfg.new_3ds = d.new_3ds != 0;
+    cfg.fps60 = d.fps60, gpu::gl_fps60_set(cfg.fps60);
     r3_layouts = d.r3_layouts;
     precise_choice = d.precise_choice;
     cfg.shader_wait = shader_wait_file, gpu::gl_set_shader_wait(cfg.shader_wait, cfg.shader_wait_ms);
@@ -1014,10 +1037,13 @@ static bool menu_input(u64 down, bool toggle) {
         case M_SHOW_RES: cfg.show_res = !cfg.show_res; break;
         case M_LOCAL_PLAY: cfg.local_play = (cfg.local_play + 3 + step) % 3; break;
         case M_ONE_EYE: cfg.one_eye = !cfg.one_eye, kernel::gsp_set_one_eye(cfg.one_eye); break;
+        case M_SECOND_CORE: cfg.second_core = !second_core_on(), kernel::set_second_core(second_core_on()); break;
+        case M_LOADS: cfg.fast_loads = (cfg.fast_loads + 4 + step) % 4, kernel::fs_set_fast_loads(cfg.fast_loads); break;
         case M_START_VIEW: cfg.start_view = !cfg.start_view; break;
         case M_NEW_3DS: cfg.new_3ds = !cfg.new_3ds; break;
         case M_SHOW_STATS: cfg.show_stats = !cfg.show_stats; break;
         case M_FPS: cfg.show_fps = !cfg.show_fps; break;
+        case M_FPS60: cfg.fps60 = !cfg.fps60, gpu::gl_fps60_set(cfg.fps60); break;
         case M_LAYOUT: layout_index = (layout_index + layouts::count() + step) % layouts::count(); cfg.layout = layout_index; break;
         case M_R3_LAYOUTS: if (down & (HidNpadButton_A | HidNpadButton_Right)) go(V_LAYOUTS, 0); break;
         case M_VSHADERS: cfg.gpu_vs = cfg.gpu_vs ? 0 : 1; break;  // switch_gpu_vs_mode() reads it at each draw
@@ -1090,9 +1116,9 @@ static bool menu_input(u64 down, bool toggle) {
         save_game_options();
         restored = false;
         LOG("[switch] menu closed: resolution %dx handheld, %dx docked; fps %d; layout %d (R3 %x); gpu effects %d; vertex shaders %s; "
-            "language %d; exact vertex depth %d; shader bar %d; shader_wait %d; show resolution %d, clocks %d; log %d\n", cfg.res_handheld, cfg.res_docked, (int)cfg.show_fps,
+            "language %d; exact vertex depth %d; shader bar %d; shader_wait %d; show resolution %d, clocks %d; log %d; 60 fps %d\n", cfg.res_handheld, cfg.res_docked, (int)cfg.show_fps,
             cfg.layout, r3_layouts, (int)cfg.gpu_effects, cfg.gpu_vs ? "GPU" : "CPU", g_settings.language, precise_choice, (int)cfg.shader_bar, cfg.shader_wait,
-            (int)cfg.show_res, (int)cfg.show_stats, cfg.log_level);
+            (int)cfg.show_res, (int)cfg.show_stats, cfg.log_level, (int)cfg.fps60);
     }
     overlay_dirty = true;
     return close;
@@ -1611,7 +1637,40 @@ static void gl_present_if_due() {
                     (pointer_on ? (u64)(1 + pointer_x * 240 + pointer_y) << 52 : 0);
     static u64 last_key = ~0ull, last_drawn;
     static u32 last_ov = ~0u;
-    if (key == last_key && ov_version == last_ov && g_frame - last_drawn < 6) return;
+    // 60 fps (the option): at the VBlank where a game holding a steady 30 shows a new top-screen frame, the picture halfway from its
+    // last one goes first (gl_fps60_blend) and the game's own at the next VBlank, which is presented though nothing changed. Steady:
+    // the last 8 frames each came 2 VBlanks after the one before; anything else (a drop, a load, 60 fps) shows the game's frames as
+    // they come, and the option waits for 8 steady frames again.
+    bool f60_blend = false, f60_force = false;
+    static bool f60_real_due;  // the in-between picture went first: the game's own at the next VBlank
+    {
+        static u32 seen_swaps;
+        static u64 seen_at;
+        static int steady;
+        static bool was_steady;
+        bool &real_due = f60_real_due;
+        if (cfg.fps60 && cfg.gl) {
+            const u32 sw = kernel::gsp_swaps(0);
+            if (sw != seen_swaps) {
+                const bool two = sw == seen_swaps + 1 && g_frame == seen_at + 2;
+                steady = two ? std::min(steady + 1, 100) : 0;
+                seen_swaps = sw, seen_at = g_frame;
+                if ((steady >= 8) != was_steady) {
+                    was_steady = steady >= 8;
+                    static u32 told;
+                    if (told < 20) told++, LOG("[fps60] the game %s a steady 30 fps (VBlank %llu)\n", was_steady ? "holds" : "left", (unsigned long long)g_frame);
+                }
+                real_due = false;
+                if (was_steady) f60_blend = real_due = true;
+            } else if (real_due && g_frame == seen_at + 1) {
+                real_due = false;
+                f60_force = true;
+            }
+        } else {
+            steady = 0, real_due = was_steady = false;
+        }
+    }
+    if (!f60_force && !f60_blend && key == last_key && ov_version == last_ov && g_frame - last_drawn < 6) return;
     last_key = key;
     last_ov = ov_version;
     last_drawn = g_frame;
@@ -1627,6 +1686,7 @@ static void gl_present_if_due() {
     int cross[2];
     const layouts::Item *b = pointer_on ? lay.bottom() : nullptr;
     if (b) b->to_window(pointer_x, pointer_y, 320, 240, &cross[0], &cross[1]);
+    if (f60_blend && !(fb[0].valid && fb[0].addr_left && gpu::gl_fps60_blend(fb[0].addr_left))) f60_real_due = false;  // (not made)
     gpu::gl_present(fb, rects, nrects, widths, screen_pixels, b ? cross : nullptr, overlay_visible() ? overlay_px : nullptr, ov_version);
     presented++;
 }
@@ -1740,6 +1800,15 @@ static void watchdog_thread() {
                 (unsigned long long)kernel::gx_stats.transfers, (unsigned long long)p, (unsigned long long)(p - last_presented),
                 kernel::gsp_swaps(0), kernel::gsp_swaps(1));
         }
+        {  // what the game read from its RomFS, and how long the reads waited to take a 3DS's time (Advanced > Loads), when it read
+            static u64 bytes_seen, waited_seen;
+            u64 bytes, waited;
+            kernel::fs_romfs_stats(bytes, waited);
+            if (bytes != bytes_seen && (rt_log_level() >= LOG_DETAILED || tick % 5 == 0))
+                LOG("[watch] %us: RomFS read %.1f MB (+%.1f), reads held to a 3DS's pace %.1f s (+%.2f), loads level %d\n", tick * 2,
+                    bytes / 1048576.0, (bytes - bytes_seen) / 1048576.0, waited / 1e9, (waited - waited_seen) / 1e9, cfg.fast_loads),
+                    bytes_seen = bytes, waited_seen = waited;
+        }
         last_swaps = kernel::gsp_swaps(0);
         clocks::tick();  // (this game's clocks, asked for again where the console changed them)
         watch_stage = 4;
@@ -1797,6 +1866,7 @@ static void watchdog_thread() {
 }
 
 // ---------------------------------------------------------------- the main loop: VBlank at the 3DS's 59.83 Hz
+static void start_marker_done();  // (below: the log at a start the last one didn't get through)
 void frontend_run() {
     spawn(watchdog_thread, 256 << 10, 0);
     spawn(hang_thread, 64 << 10, 0);
@@ -1816,6 +1886,7 @@ void frontend_run() {
         if (steady_clock::now() - next_vblank > frame * 8) next_vblank = steady_clock::now();
         kernel::gsp_vblank();
         g_frame = ++frames;
+        if (frames == 600) start_marker_done();  // (10 s of the game: a start that got through)
         if (!cfg.peek.empty()) {  // switch.txt's peek
             static u32 last[8], lines;
             for (size_t i = 0; i < cfg.peek.size() && lines < 500; i++)
@@ -1858,6 +1929,28 @@ void frontend_run() {
     // __nx_applet_exit_mode 1 (below) libnx ends it through the applet manager's own exit, as a game does: svcExitProcess alone left the
     // console reporting an error (2026-11-21). _exit, not exit: no static destructors while the game's threads still use them.
     _exit(0);
+}
+
+// A start that ends before the game's first 10 s leaves no log: the lines reach the card every 100 ms (core.cpp's log_writer), and a
+// crash takes the last of them with it (the deko3d renderer's first start on the Switch 2: log.txt empty, 2026-12-15). starting.txt in
+// the save folder is there from the log's opening to 10 s of the game; found at a start, the last start didn't get through, and this
+// one writes every line to the card as it's logged, slower, until its own 10 s.
+extern bool g_log_each_line;
+static std::string start_marker_path() { return kernel::save_root() + "/starting.txt"; }
+static void start_marker_open() {
+    const std::string p = start_marker_path();
+    if (FILE *f = fopen(p.c_str(), "rb")) {
+        fclose(f);
+        g_log_each_line = true;
+        LOG("[switch] the last start didn't reach 10 s of the game (%s is there): every line goes to the card at once until 10 s\n", p.c_str());
+    } else if (FILE *m = fopen(p.c_str(), "wb")) {
+        fclose(m);
+    }
+}
+static void start_marker_done() {
+    remove(start_marker_path().c_str());
+    if (g_log_each_line) LOG("[switch] 10 s of the game: the log goes to the card every 100 ms again\n");
+    g_log_each_line = false;
 }
 
 // sdmc:/3ds-nx/boot.txt: how far start-up got, opened and closed at each step so it reaches the card whatever happens next (it is there
@@ -1976,6 +2069,15 @@ static void read_console_miis() {
 #define RECOMP_START_VIEW 0
 #endif
 int launch::default_start_view = RECOMP_START_VIEW;
+#ifndef RECOMP_FPS60
+#define RECOMP_FPS60 0
+#endif
+int launch::default_fps60 = RECOMP_FPS60;
+// how long the game's loads take when its own file doesn't say: the builder's choice (build_switch.py --fast-loads; fs.cpp)
+#ifndef RECOMP_FAST_LOADS
+#define RECOMP_FAST_LOADS 0
+#endif
+int launch::default_fast_loads = RECOMP_FAST_LOADS;
 
 int main(int argc, char **argv) {
     g_argv = argv;
@@ -2011,6 +2113,8 @@ int main(int argc, char **argv) {
         int v;
         while (fgets(line, sizeof line, f)) {
             if (sscanf(line, " precise_position = %d", &v) == 1) precise_position = v < 0 ? 0 : v > 2 ? 1 : v;
+            // 0: the 3DS's second core's threads don't run beside the first's (kernel.cpp's beside); the menus can choose otherwise
+            if (sscanf(line, " second_core = %d", &v) == 1) second_core_game = v != 0;
             // the clocks this game recommends (the overclocking view's *), MHz, 0 the system's
             static const char *const k_rec[clocks::COUNT] = {" clock_cpu = %d", " clock_gpu_handheld = %d", " clock_gpu_docked = %d",
                                                              " clock_mem = %d"};
@@ -2042,6 +2146,7 @@ int main(int argc, char **argv) {
         // every game, no longer starts a game with it on)
         o.res_handheld = cfg.res_handheld, o.res_docked = cfg.res_docked, o.layout = cfg.layout, o.soft = !cfg.gl;
         o.precise = precise_position, o.gpu_effects = cfg.gpu_effects, o.gpu_vs = cfg.gpu_vs, o.shader_bar = cfg.shader_bar;
+        o.second_core_game = second_core_game;
         const launch::Result r = launch::run(RECOMP_GAME_NAME, dir.c_str(), o, argc, argv);
         boot_stage(r == launch::Result::Start ? "launch screen: start" : r == launch::Result::Leave ? "launch screen: the other renderer" : "launch screen: left");
         if (r == launch::Result::Quit) {
@@ -2055,7 +2160,11 @@ int main(int argc, char **argv) {
         rt_log_set_level(cfg.log_level);  // (the lines before this were the normal level's)
         cfg.local_play = local_play_started = o.local_play;
         cfg.one_eye = o.one_eye, kernel::gsp_set_one_eye(cfg.one_eye);
+        cfg.second_core = o.second_core, kernel::set_second_core(second_core_on());
+        LOG("[switch] second core beside the first: %s, %s\n", second_core_on() ? "on" : "off", cfg.second_core < 0 ? "the game's own" : "chosen in the menu");
+        cfg.fast_loads = o.fast_loads, kernel::fs_set_fast_loads(cfg.fast_loads);
         cfg.start_view = o.start_view;
+        cfg.fps60 = o.fps60;
         cfg.new_3ds = new_3ds_started = o.new_3ds != 0;
         kernel::set_new_3ds(cfg.new_3ds);  // (before the game asks)
         localplay::set_mode(cfg.local_play);  // (before the services start: nwm::UDS is the one with a link, or the one without)
@@ -2086,6 +2195,7 @@ int main(int argc, char **argv) {
     std::filesystem::create_directories(kernel::save_root());
     rt_log_open(kernel::save_root() + "/log.txt");
     boot_stage("log open: the rest is in log.txt");
+    start_marker_open();
     if (cfg.transfer) xfer::start();
     if (cfg.profile) profiling = true, prof::start();
     g_fatal_hook = show_fatal;
@@ -2094,6 +2204,8 @@ int main(int argc, char **argv) {
     measured_load();
     gpu::gl_set_effects(cfg.gpu_effects);
     gpu::gl_set_shader_wait(cfg.shader_wait, cfg.shader_wait_ms);
+    gpu::gl_fps60_set(cfg.fps60 && cfg.gl);  // (the GPU renderers only)
+    if (cfg.fps60) LOG("[switch] 60 fps: on (an in-between frame while the game holds a steady 30)\n");
     cfg.layout = std::clamp(cfg.layout, 0, layouts::count() - 1);
     layout_index = cfg.layout;
     std::set_terminate(on_terminate);

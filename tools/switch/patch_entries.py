@@ -92,7 +92,17 @@ def patch(game_dir, log=print):
     em.flag_opt = False  # (the flag analysis is whole-program too)
     if g.mode == 'abi':
         em.abi = True
-        em.safe_ranges = list(g.safe_ranges) + [(k & ~1, (k & ~1) + 2) for k in new]
+        # the ranges as the game's C was made with (gen.py's whole_pieces), and the new functions, safe as well. One of these that is a
+        # piece of a function already there as fast code would give its caller a wrong stack pointer: that takes the C made again
+        quiet = lambda *a: None
+        had = sorted(set(an.funcs) - set(new))
+        base = gen.whole_pieces(an, had, g.safe_ranges, quiet)
+        em.safe_ranges = base + [(k & ~1, (k & ~1) + 2) for k in new]
+        inside = lambda k, ranges: any(lo <= (k & ~1) < hi for lo, hi in ranges)
+        grown = gen.whole_pieces(an, sorted(an.funcs), em.safe_ranges, quiet)
+        if any(inside(k, grown) and not inside(k, base) for k in had):
+            log('  new functions are pieces of ones already there: the game\'s C is made again whole')
+            return None
     srcs = [em.emit_function(k) for k in new] if new else []
     if em.undefined:
         log(f'  ({len(em.undefined)} undefined instructions in the new code: it stops there if it runs them)')

@@ -234,12 +234,34 @@ static Thread *best_ready() {
 static void make_ready(Thread *t, bool front = false) {
     t->status = TStatus::Ready;
     t->ready_seq = front ? 0 : ready_counter++;
+    t->woken = false;
+    t->beside_since = 0;
 }
 
-// Gives the CPU to the best ready thread and, if that is not `cur`, waits until `cur` runs again.
-static void switch_from(Thread *cur, Lock &lk) {
+// A 3DS has two cores for a game's threads, and only one thread runs at a time here, the one with the best priority. A thread made
+// for the second core with the same priority as the game's main thread then had to wait until that one stopped to wait for something,
+// where a 3DS runs it at once, beside it. One game's marks what can be seen, looking for new objects every millisecond while the main
+// thread makes a whole area's: here it came too late for that frame, which was drawn without them at every change of area (found on
+// a PC, counting each frame's draws, 2026-12-16). So such a thread, when what it waited for wakes it, gets the CPU from a thread of
+// the first core at its own priority, as a better one does, and keeps it until it waits again, or for a moment (BESIDE_NS) if it
+// doesn't: both go on, as on a 3DS. Not one that gives way (a sleep of 0 in a loop): the two would change places at every call.
+// On unless the game's render.txt or the player (Second core, on the start screen and in the game's menu) turns it off.
+static std::atomic<bool> second_core{true};
+constexpr u64 BESIDE_NS = 2000000;
+void set_second_core(bool on) { second_core = on; }
+
+static Thread *beside(const Thread *cur) {
+    if (!second_core || cur->core == 1) return nullptr;
+    for (Thread *t : live)
+        if (t->status == TStatus::Ready && t->core == 1 && t->woken && t->priority == cur->priority) return t;
+    return nullptr;
+}
+
+// Gives the CPU to the best ready thread (or to `next`) and, if that is not `cur`, waits until `cur` runs again.
+static void switch_from(Thread *cur, Lock &lk, Thread *next = nullptr) {
     flush_deferred();
-    Thread *next = best_ready();
+    if (!next) next = best_ready();
+    cur->beside_since = 0;
     running = next;
     if (next) {
         next->status = TStatus::Running;
@@ -256,6 +278,7 @@ void resume_thread(Thread *t) {
     t->wait_objs.clear();
     t->wait_gen++;
     make_ready(t);
+    t->woken = true;
 }
 
 // Host-side updates of guest shared memory that guest code modifies with read-modify-write sequences (e.g. the
@@ -285,6 +308,8 @@ void schedule_async() {
         // the running thread keeps the CPU until its next SVC unless it is told to give way
         Thread *best = best_ready();
         if (best && best->priority < running->priority) rt_preempt_flag = 1;
+        else if (beside(running)) rt_preempt_flag = 1;
+        else if (best && running->beside_since && best->priority == running->priority && real_ns() - running->beside_since > BESIDE_NS) rt_preempt_flag = 1;
         return;
     }
     flush_deferred();
@@ -299,8 +324,24 @@ void schedule_async() {
 void reschedule(Lock &lk) {
     Thread *cur = current_thread();
     Thread *best = best_ready();
-    if (!best || best->priority >= cur->priority) return;
+    if (!best) return;
+    if (best->priority >= cur->priority) {
+        if (Thread *t = beside(cur)) {
+            static bool told;
+            if (!told) LOG("[kernel] thread %u, of the second core, runs beside thread %u from here on (priority %d)\n", t->id, cur->id, t->priority);
+            told = true;
+            make_ready(cur, true);
+            t->beside_since = real_ns();
+            switch_from(cur, lk, t);
+        } else if (cur->beside_since && best->priority == cur->priority && real_ns() - cur->beside_since > BESIDE_NS) {
+            make_ready(cur);
+            switch_from(cur, lk);
+        }
+        return;
+    }
+    const bool was_beside = cur->beside_since;
     make_ready(cur, true);
+    cur->woken = was_beside;  // (beside again once the better one is done)
     switch_from(cur, lk);
 }
 
@@ -506,9 +547,11 @@ static void start_guest_host(Thread *t) {
 }
 #endif
 
-std::shared_ptr<Thread> create_thread(u32 entry, u32 arg, u32 stack_top, s32 prio, bool start) {
+std::shared_ptr<Thread> create_thread(u32 entry, u32 arg, u32 stack_top, s32 prio, bool start, s32 core) {
     auto t = std::make_shared<Thread>();
+    t->core = core == 1 ? 1 : 0;
     t->id = next_thread_id++;
+    t->name = "thread " + std::to_string(t->id);  // (what a thread waiting for it shows in the log's thread list)
     t->priority = prio;
     t->entry = entry;
     t->tls = alloc_tls();
@@ -737,7 +780,12 @@ static u32 svc_control_memory(CPU *c) {
         c->r[1] = addr0;
         return RES_OK;
     }
-    case 5:
+    case 5:  // UNMAP addr0, mapped from addr1
+        // MAP copied rather than aliased: what the game wrote through the alias (a thread's stack, mostly) goes back to the memory it
+        // came from, as if both had been the same pages (writes through both at once still differ)
+        if (addr1 && addr1 != addr0 && find_region(addr0) && find_region(addr1) && !mem::lent(addr1, size))
+            memmove(gptr(addr1), gptr(addr0), size);
+        LOG("[svc] ControlMemory UNMAP %08x (from %08x) size %x\n", addr0, addr1, size);
         remove_region(addr0, size);
         return RES_OK;
     case 6:
@@ -837,7 +885,7 @@ static void svc_locked(CPU *c, u32 imm, Lock &lk) {
         _exit(0);
     case 0x08: {  // CreateThread(prio=r0, entry=r1, arg=r2, stack=r3, core=r4)
         s32 prio = (s32)c->r[0];
-        auto nt = create_thread(c->r[1], c->r[2], c->r[3], prio, true);
+        auto nt = create_thread(c->r[1], c->r[2], c->r[3], prio, true, (s32)c->r[4]);
         VLOG("[svc] CreateThread entry=%08x arg=%08x stack=%08x prio=%d core=%d -> id %u\n", c->r[1], c->r[2],
              c->r[3], prio, (s32)c->r[4], nt->id);
         c->r[1] = add_handle(nt);
@@ -1104,10 +1152,12 @@ static void svc_locked(CPU *c, u32 imm, Lock &lk) {
         u32 type = c->r[1], param = c->r[2];
         u64 v = 0;
         if (type == 0) {  // memory usage by region
-            if (param == 1) v = g_game.app_memory;     // application
+            // what is in use there, not the region's size: taken from the region's size, it leaves a game nothing free
+            const u64 app_used = std::min<u64>(g_game.app_memory, (u64)heap_size + linear_used + 0x00400000);
+            if (param == 1) v = app_used;              // application
             else if (param == 2) v = 0x00A00000;       // system
             else if (param == 3) v = 0x00200000;       // base
-            else v = g_game.app_memory + 0x00A00000 + 0x00200000;
+            else v = app_used + 0x00A00000 + 0x00200000;
         } else if (type == 2) {
             v = 0;
         } else if (type == 26) {
@@ -1188,7 +1238,7 @@ static void svc_locked(CPU *c, u32 imm, Lock &lk) {
             switch (name) {
             case 0: v = limit ? 0x18 : 0x18; break;                                   // priority
             case 1: v = limit ? g_game.app_memory : heap_size + linear_used + 0x00400000; break;  // commit
-            case 2: v = limit ? 32 : threads.size(); break;
+            case 2: v = limit ? 32 : live.size(); break;  // (the ones still running: an ended thread gives its place back)
             case 3: v = limit ? 32 : 8; break;
             case 4: v = limit ? 32 : 8; break;
             case 5: v = limit ? 32 : 8; break;

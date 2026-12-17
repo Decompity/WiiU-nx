@@ -4,6 +4,8 @@
 namespace gpu {
 __attribute__((weak)) void init() {}
 __attribute__((weak)) void process_command_list(u32, u32) {}
+__attribute__((weak)) void keep_state(int) {}
+__attribute__((weak)) void restore_state(int) {}
 __attribute__((weak)) void memory_fill(u32, u32, u32, u32) {}
 __attribute__((weak)) void display_transfer(u32, u32, u32, u32, u32) {}
 __attribute__((weak)) void invalidate_memory(u32, u32) {}

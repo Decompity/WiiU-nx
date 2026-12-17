@@ -9,6 +9,12 @@ void init();
 void process_command_list(u32 paddr, u32 size_bytes);
 // while not 0: draws into the colour buffer at this address aren't drawn (gsp.cpp's one eye; the lists' state still applies)
 extern u32 g_skip_draws_color;
+// while not 0: only the draws into the colour buffer at this address are drawn (One eye drawing a pass after all: the others were)
+extern u32 g_only_draws_color;
+// gsp.cpp's One eye, a pass it left undrawn that turned out not to be the second eye's: the GPU's state kept (0: at the pass's start,
+// 1: after it) and brought back, to run the pass's lists again with every draw drawn
+void keep_state(int slot);
+void restore_state(int slot);
 // for gsp.cpp's One eye: the draws into the colour buffer g_count_draws_color (counted whether drawn or left out), and whether a
 // draw's texture lay in g_watch_tex_lo..g_watch_tex_hi (physical addresses; 0: none watched)
 extern u32 g_count_draws_color, g_color_draws, g_watch_tex_lo, g_watch_tex_hi;

@@ -50,7 +50,15 @@
 
 namespace {
 constexpr u32 WIN_W = 1280, WIN_H = 720;
+#ifdef DKGL_DRAKO
+// The Switch 2 (drako3d, its GPU's own machine code, compiled by uam2): a folder and a game pack of its own, beside the Switch's, as
+// tools/switch/dk_shaders.py (set_target switch2) writes them
+const char *const k_shader_dir = "sdmc:/3ds-nx/dksh2";
+#define DKGL_GAME_PACK "shaders2"
+#else
 const char *const k_shader_dir = "sdmc:/3ds-nx/dksh";
+#define DKGL_GAME_PACK "shaders"
+#endif
 
 // ---------------------------------------------------------------- the device
 DkDevice dev;
@@ -64,7 +72,13 @@ bool dk_ready;
 // quads (console, 2026-11-23). With the clamp it sends 0x101A: no such clip, and depth beyond the near and far planes clamped
 // instead of clipped.
 int depth_clamp = 0;  // (on, it changed nothing of that in game K: 2026-11-23, the next run. Off again, a knob)
+#ifdef DKGL_DRAKO
+// drako3d 0.5.1 doesn't flip a lower left origin swapchain's images when it presents them, as deko3d does (its own warning at
+// dkSwapchainCreate): the copy to the display's image flips them here, or the picture is upside down (Switch 2, 2026-12-15)
+int flip_winding = 0, flip_present = 1, swap_interval = 0;
+#else
 int flip_winding = 0, flip_present = 0, swap_interval = 0;  // sdmc:/3ds-nx/dkgl.txt can turn the first two round, if a convention here is wrong
+#endif
 u64 n_draws, n_skipped, n_submits, n_waits, n_barriers;       // for the log (dkgl_stats)
 u64 n_noimg, n_storage_failed;  // draws with a texture bound that has no image; images that couldn't be made
 u64 n_alpha_dst;                                              // blend states whose alpha destination factor deko3d doesn't take
@@ -88,7 +102,9 @@ std::vector<KnownBlock> known_blocks;  // every block made, for fault_scan
 void dk_error(void *, const char *context, DkResult result, const char *message) {
     if (const char *a = message ? strstr(message, "Address: ") : nullptr) fault_addr = strtoull(a + 9, nullptr, 16);
     static u32 said;
-    if (!said) trace_next_start();
+    // (a warning comes through here as well, with DkResult_Success: drako3d's at dkSwapchainCreate came at every start, and every
+    // second start then ran with the trace on, Switch 2, 2026-12-15. Only a refusal marks the next start)
+    if (result != DkResult_Success && !said) trace_next_start();
     if (said++ < 60) LOG("[dk] error %d in %s: %s\n", (int)result, context ? context : "?", message ? message : "");
 }
 
@@ -805,7 +821,7 @@ void pack_preload(u64 pack_size) {
 void game_pack_load() {
     if (!::dkgl_game_pack[0]) return;
     char path[128];
-    snprintf(path, sizeof path, "%s/shaders.idx", ::dkgl_game_pack);
+    snprintf(path, sizeof path, "%s/" DKGL_GAME_PACK ".idx", ::dkgl_game_pack);
     std::vector<PackEntry> ents;
     if (FILE *x = fopen(path, "rb")) {
         PackEntry e;
@@ -813,7 +829,7 @@ void game_pack_load() {
         fclose(x);
     }
     if (ents.empty()) return;
-    snprintf(path, sizeof path, "%s/shaders.bin", ::dkgl_game_pack);
+    snprintf(path, sizeof path, "%s/" DKGL_GAME_PACK ".bin", ::dkgl_game_pack);
     FILE *b = fopen(path, "rb");
     if (!b) return;
     fseek(b, 0, SEEK_END);
@@ -953,15 +969,27 @@ const DkglFixedShader *embedded_shader(u64 h, bool vertex) {
 // compiled while the game goes on, its draws meanwhile with the uber shader (a fragment state) or on the CPU (a vertex program), and
 // it's on the card for every start after (its own file, then the pack). Without it every shader a game meets had to be compiled on a
 // PC first: a card that had none ran game K at 5 fps, nearly every draw a stand-in (console, 2026-11-27).
+#ifdef DKGL_DRAKO
+// The Switch 2 has no compiler on the console yet (uam2's libuam2rt takes SPIR-V, not these GLSL texts): what the card lacks is drawn
+// with the stand-ins and its text left for the PC (text_for_pc), which compiles it at the next build. These answer "not compiled".
+extern "C" int uam_compile_file(int, const char *, const char *) { return 0; }
+extern "C" int uam_compile_mem(int, const char *, void **, unsigned *) { return 0; }
+extern "C" const char *uam_id(void) { return "uam2 (the PC's)"; }
+extern "C" void uam_set_test(int) {}
+#else
 extern "C" int uam_compile_file(int vertex, const char *glsl, const char *dksh_path);
 extern "C" int uam_compile_mem(int vertex, const char *glsl, void **data, unsigned *size);  // (the .dksh's bytes, malloc'd)
 extern "C" const char *uam_id(void);  // (uam_lib.cpp) what this compiler is
+#endif
 
 // The card's folder of shaders, made by this compiler: one another compiler filled (its uam_id.txt says another, or there is none) is
 // moved aside whole to sdmc:/3ds-nx/dksh-old-<n>, so neither its pack.bin nor a loose .dksh is read again. The uam before 2026-12-06
 // dual-issued, and some vertex programs it compiled lost a vertex's x, y or w on the GPU (a game's floor in blue stripes); the PC's
 // dk_shaders.py (card_folder) does the same to a card it writes to. Nothing is deleted.
 void own_compiler_folder() {
+#ifdef DKGL_DRAKO
+    return;  // (the PC's dk_shaders.py keeps the Switch 2's folder: card_folder, with uam2's id)
+#endif
     char mark[96], was[160] = "";
     snprintf(mark, sizeof mark, "%s/uam_id.txt", k_shader_dir);
     if (FILE *f = fopen(mark, "r")) {
@@ -1005,7 +1033,11 @@ void own_compiler_folder() {
 }
 }  // namespace
 extern "C" {
+#ifdef DKGL_DRAKO
+int dkgl_compile_here = 0;           // (the Switch 2: shaders only from the PC, no compiler here yet)
+#else
 int dkgl_compile_here = 1;           // (dkgl.txt: compile) 0: shaders only from the PC
+#endif
 int dkgl_compile_inline = 0;         // set by gl_backend.cpp while its loading bar makes the last sessions' shaders: compiled there and then
 unsigned dkgl_compiled_gen;           // grows when a shader the console compiled is ready: gl_backend.cpp tries what failed again
 }
@@ -2457,7 +2489,9 @@ extern "C" void *dkgl_vertex_storage(unsigned bytes) {
 extern "C" void dkgl_set_compile_inline(int on) { ::dkgl_compile_inline = on; }
 // (the vertex compare) switches of uam's Maxwell scheduling for the compiles until it's called with 0 (uam_lib.cpp's uam_set_test), set
 // under the compile lock; only once the console's compiler passed its check (the check compiles with none)
+#ifndef DKGL_DRAKO
 extern "C" void uam_set_test(int flags);
+#endif
 extern "C" int dkgl_uam_test(int flags) {
     std::lock_guard<std::mutex> lk(uam_mu);
     if (flags && uam_state != 1) return 0;

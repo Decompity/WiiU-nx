@@ -63,10 +63,19 @@ struct Renderer {
 constexpr Renderer k_renderers[] = {
     {"gl", false, "zink", "GPU  (OpenGL on Vulkan)",
      "OpenGL by Zink on the console's Vulkan: fast. New: a few glitches.", C_ACCENT},
+#ifdef RENDERER_BOTH
+    // (build_switch.py --target switch2 --backend both: the deko3d renderer over drako3d, the Switch 2's deko3d, in the same NRO)
+    {"dk", false, "drako3d", "GPU  (drako3d)",
+     "The deko3d renderer on drako3d: the GPU directly, shaders made on the PC. Experimental.", C_PRIMARY},
+#endif
     {"soft", true, "software", "CPU  (software)",
      "The 3DS's own rules on the CPU, at 1x: slower, no GPU driver.", C_GREEN},
 };
+#ifdef RENDERER_BOTH
+constexpr const char *k_saved_note = "zink: the GPU through Vulkan; drako3d: the GPU directly (experimental); software: the CPU, slower";
+#else
 constexpr const char *k_saved_note = "zink: the GPU, faster; software: the CPU, slower, no GPU driver";
+#endif
 #else
 constexpr Renderer k_renderers[] = {
     {"dk", false, "deko3d", "deko3d  (recommended)", "The fastest, and the best choice for every game.", C_ACCENT},
@@ -268,8 +277,11 @@ Saved read_saved(const char *game, Options &o) {
                 else if (!strcmp(key, "save_slot")) { if (v >= 1 && v <= 9) o.save_slot = v; }
                 else if (!strcmp(key, "local_play")) { if (v >= 0 && v <= 2) o.local_play = v; }
                 else if (!strcmp(key, "one_eye")) o.one_eye = v != 0;
+                else if (!strcmp(key, "second_core")) o.second_core = v == 0 || v == 1 ? v : -1;
+                else if (!strcmp(key, "fast_loads")) { if (v >= 0 && v <= 3) o.fast_loads = v; }
                 else if (!strcmp(key, "new_3ds")) o.new_3ds = v != 0;
                 else if (!strcmp(key, "start_view")) { if (v == 0 || v == 1) o.start_view = v; }
+                else if (!strcmp(key, "fps60")) o.fps60 = v != 0;
                 // (depth_clamp and far_margin, tests once: dropped)
             }
         fclose(f);
@@ -306,16 +318,22 @@ void write_saved(const char *game, const Saved &s, const Options &o) {
                    "# from the game's next start\nlocal_play = %d\n", o.local_play);
         fprintf(f, "# advanced: 1 draws the top screen once a frame in a game that draws it for both eyes (faster; the picture is the same)\n"
                    "one_eye = %d\n", o.one_eye);
+        fprintf(f, "# the threads of the 3DS's second core run beside the first's, as on a 3DS (objects missing for a moment at a change of\n"
+                   "# area): 1 on, 0 off, -1 the game's own choice (its render.txt)\nsecond_core = %d\n", o.second_core);
+        fprintf(f, "# loads: 0 as long as on a 3DS, 1 twice as fast, 2 four times, 3 the fastest (a game may misbehave with it)\n"
+                   "fast_loads = %d\n", o.fast_loads);
         fprintf(f, "# advanced: 1 tells the game the console is a New 3DS (for a game that reads the second stick only there);\n"
                    "# from the game's next start\nnew_3ds = %d\n", o.new_3ds);
         fprintf(f, "# advanced: what the screen before the game shows, 0 the game's 3D banner, 1 the game's icon\nstart_view = %d\n", o.start_view);
+        fprintf(f, "# 1: a game that runs at a steady 30 fps is shown at 60, a frame halfway between each two of its own (one frame later)\n"
+                   "fps60 = %d\n", (int)o.fps60);
         if (o.language_known)
             fprintf(f, "# the game's language: -1 the console's; 0 Japanese, 1 English, 2 French, 3 German, 4 Italian, 5 Spanish, 6 Chinese\n"
                        "# (simplified), 7 Korean, 8 Dutch, 9 Portuguese, 10 Russian, 11 Chinese (traditional)\nlanguage = %d\n", o.language);
         fclose(f);
     }
 }
-enum Row { R_RENDERER, R_SLOT, R_RES_HANDHELD, R_RES_DOCKED, R_LAYOUT, R_FPS, R_LANGUAGE, R_NEW3DS, R_VIEW, R_SHOW, R_COUNT };
+enum Row { R_RENDERER, R_SLOT, R_RES_HANDHELD, R_RES_DOCKED, R_LAYOUT, R_FPS, R_LANGUAGE, R_NEW3DS, R_LOADS, R_SECOND_CORE, R_VIEW, R_SHOW, R_FPS60, R_COUNT };
 const char *k_languages[] = {"Japanese", "English", "French", "German", "Italian", "Spanish", "Chinese (simplified)",
                              "Korean", "Dutch", "Portuguese", "Russian", "Chinese (traditional)"};
 // what the game is told with no choice of the player's (services/languages.h's pick_language): the console's, if the game has it;
@@ -915,8 +933,8 @@ Result run(const char *game, const char *game_dir, Options &o, int argc, char **
         std::vector<int> rows;
     };
     const std::vector<Section> sections = {
-        {"General", {R_SLOT, R_LANGUAGE, R_FPS}},
-        {"Graphics", {R_RENDERER, R_RES_HANDHELD, R_RES_DOCKED, R_LAYOUT}},
+        {"General", {R_SLOT, R_LANGUAGE, R_FPS, R_LOADS, R_SECOND_CORE}},
+        {"Graphics", {R_RENDERER, R_RES_HANDHELD, R_RES_DOCKED, R_LAYOUT, R_FPS60}},
         {"Controls", {R_NEW3DS}},
         {"Start screen", {R_VIEW, R_SHOW}},
     };
@@ -925,7 +943,7 @@ Result run(const char *game, const char *game_dir, Options &o, int argc, char **
     const int side_x = 48, side_w = 330, row_h = 56, pitch = 68, top = 124, px = 450, pw = 774, start_y = 672 - 24 - 64;
     bool in_rows = false;       // the rows on the right have the cursor (else the sections)
     static const char *k_label[R_COUNT] = {"Renderer", "Save slot", "Resolution (handheld)", "Resolution (docked)", "Screen layout", "Show FPS",
-                                          "Game language", "New 3DS mode", "This screen shows", "Show this screen"};
+                                          "Game language", "New 3DS mode", "Loads", "Second core", "This screen shows", "Show this screen", "60 fps"};
     auto change = [&](int row, int step) {
         switch (row) {
         case R_RENDERER:
@@ -936,6 +954,7 @@ Result run(const char *game, const char *game_dir, Options &o, int argc, char **
         case R_RES_DOCKED: o.res_docked = (o.res_docked + step + 4) % 5 + 1; break;
         case R_LAYOUT: o.layout = (o.layout + step + layouts::count()) % layouts::count(); break;
         case R_FPS: o.show_fps = !o.show_fps; break;
+        case R_FPS60: o.fps60 = !o.fps60; break;
         case R_SLOT: o.save_slot = (o.save_slot - 1 + step + 9) % 9 + 1; break;
         case R_LANGUAGE: {  // the console's, then each the game has, in turn (the game is told it as it starts: at once)
             int l = o.language_known ? o.language : -1;
@@ -949,6 +968,8 @@ Result run(const char *game, const char *game_dir, Options &o, int argc, char **
             break;
         }
         case R_NEW3DS: o.new_3ds = !o.new_3ds; break;  // (the game is told as it starts: at once)
+        case R_LOADS: o.fast_loads = (o.fast_loads + step + 4) % 4; break;
+        case R_SECOND_CORE: o.second_core = !(o.second_core < 0 ? o.second_core_game : o.second_core != 0); break;
         case R_VIEW: o.start_view = !o.start_view; break;
         case R_SHOW: saved.show = !saved.show; break;
         }
@@ -964,6 +985,7 @@ Result run(const char *game, const char *game_dir, Options &o, int argc, char **
         case R_RES_DOCKED: snprintf(v, size, "< %dx  %dx%d >", o.res_docked, 400 * o.res_docked, 240 * o.res_docked); break;
         case R_LAYOUT: snprintf(v, size, "< %s >", layouts::at(o.layout).name.c_str()); break;
         case R_FPS: snprintf(v, size, "%s", o.show_fps ? "On" : "Off"); break;
+        case R_FPS60: snprintf(v, size, "%s", o.fps60 ? "On" : "Off"); break;
         case R_SLOT:
             snprintf(v, size, "< %d >", o.save_slot);
             if (o.slots_used >> o.save_slot & 1) colour = C_GREEN;
@@ -977,6 +999,12 @@ Result run(const char *game, const char *game_dir, Options &o, int argc, char **
             snprintf(v, size, "%s", o.new_3ds ? "On" : "Off");
             if (o.new_3ds) colour = C_ACCENT;
             break;
+        case R_LOADS: {
+            static const char *k[] = {"As on a 3DS", "2x", "4x", "Fastest"};
+            snprintf(v, size, "< %s >", k[o.fast_loads & 3]);
+            break;
+        }
+        case R_SECOND_CORE: snprintf(v, size, "%s", (o.second_core < 0 ? o.second_core_game : o.second_core != 0) ? "On" : "Off"); break;
         case R_VIEW: snprintf(v, size, "< %s >", o.start_view ? "The game's icon" : "The 3D banner"); break;
         case R_SHOW: snprintf(v, size, "%s", saved.show ? "Yes" : "No"); break;
         }
@@ -989,6 +1017,10 @@ Result run(const char *game, const char *game_dir, Options &o, int argc, char **
         case R_LAYOUT: return "Where the 3DS's two screens go on this one. More layouts, and which of them R3 goes through, are in the game's menu "
                               "(+ and -).";
         case R_FPS: return "The frame rate, in a corner while the game plays.";
+        case R_FPS60:
+            return "A game that runs at 30 frames a second is shown at 60: a frame halfway between each two of its own, its models moved "
+                   "halfway. The picture comes one frame later, and the GPU draws the top screen twice. Only while the game holds a "
+                   "steady 30; parts it can't move show as the game drew them.";
         case R_SLOT:
             return std::string("Nine saves of the game, each on its own. Slot ") + (char)('0' + o.save_slot) +
                    (o.slots_used >> o.save_slot & 1 ? " has a save." : " is empty: the game starts new on it.");
@@ -997,6 +1029,12 @@ Result run(const char *game, const char *game_dir, Options &o, int argc, char **
             return "The game is told the console is a New 3DS. Turn it on only for a game that needs the second stick or the ZL and ZR "
                    "buttons and does not take them without it. A game may turn other New 3DS extras on too, which can change how it "
                    "looks or runs: leave it off everywhere else.";
+        case R_LOADS:
+            return "How long the game's loads take. As on a 3DS is how the game was made for. The faster ones cut the time each "
+                   "read waits; a game that loads in the background while it plays may then misbehave: go back to As on a 3DS.";
+        case R_SECOND_CORE:
+            return "The game's work for the 3DS's second core is done alongside the rest, as on a 3DS, instead of waiting its turn: "
+                   "without it, objects can vanish for a moment when the area changes. If a game runs worse or stops with it, turn it off.";
         case R_VIEW: return "What the screen before the game shows: the game's 3D banner, moving, or its icon.";
         case R_SHOW: return "No: the game starts at once. Hold B while it starts to see this screen again.";
         }
@@ -1192,6 +1230,8 @@ Result run(const char *game, const char *game_dir, Options &o, int argc, char **
     front.close();
     if (gpu) {
         nx_banner_dk_close();
+        // (the Switch 2: this screen drew through Zink; drako3d, chosen, needs the GPU let go, not kept for gl_backend.cpp)
+        if (nx_banner_gl_release && out != Result::Quit && !strcmp(k_renderers[saved.renderer].id, "dk")) nx_banner_gl_release();
         remove(k_trying);
     } else {
         framebufferClose(&fb);
@@ -1211,8 +1251,11 @@ Options defaults() {
     o.save_slot = 1, o.slots_used = 0;
     o.local_play = 1;
     o.one_eye = 1;
+    o.second_core = -1, o.second_core_game = true;
+    o.fast_loads = default_fast_loads >= 0 && default_fast_loads <= 3 ? default_fast_loads : 0;
     o.new_3ds = 0;
     o.start_view = default_start_view ? 1 : 0;
+    o.fps60 = default_fps60 != 0;
     return o;
 }
 void save_options(const char *game, const Options &o, bool reset_screen) {

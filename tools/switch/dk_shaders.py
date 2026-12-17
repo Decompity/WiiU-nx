@@ -41,10 +41,69 @@ DKP = (os.environ.get('DEVKITPRO') or ('C:/devkitPro' if os.name == 'nt' else '/
 if os.name == 'nt' and not os.path.isdir(DKP + '/tools') and os.path.isdir('C:/devkitPro'):  # (MSYS2's /opt/devkitpro, as Windows sees it)
     DKP = 'C:/devkitPro'
 EXE = '.exe' if os.name == 'nt' else ''
+STATIC = [] if sys.platform == 'darwin' else ['-static']  # (macOS links no static programs)
 UAM = None  # uam_tool(): third_party/uam built for this PC (tools/switch/uam_host.cpp), not devkitPro's uam.exe
 UAM_ID = None  # what it says it is (uam_id() in uam_lib.cpp)
 FIXED = f'{ROOT}/port/switch/dksh'
 CARD = '3ds-nx/dksh'
+PACK = 'shaders'  # the game's own pack on the card: 3ds-nx/cache/<title id>/<PACK>.bin and .idx
+TARGET = 'switch'
+
+
+def set_target(target):
+    """switch (the default): uam, deko3d's compiler, for the Switch's GPU. switch2: uam2 (github.com/ouncebrew/uam2), drako3d's, for the
+    Switch 2's: the same shader texts, other machine code, so its own folders everywhere: port/switch/dksh2 (the fixed ones), the card's
+    3ds-nx/dksh2 and the game's 3ds-nx/cache/<title id>/shaders2.bin (dkgl.cpp's DKGL_DRAKO), and its shared folder beside the build's"""
+    global TARGET, FIXED, CARD, PACK, UAM, UAM_ID
+    if target == TARGET:
+        return
+    if target not in ('switch', 'switch2'):
+        sys.exit(f'dk_shaders: no target {target}')
+    TARGET = target
+    UAM = UAM_ID = None
+    FIXED = f'{ROOT}/port/switch/' + ('dksh2' if target == 'switch2' else 'dksh')
+    CARD = '3ds-nx/' + ('dksh2' if target == 'switch2' else 'dksh')
+    PACK = 'shaders2' if target == 'switch2' else 'shaders'
+
+
+# uam2 is built on Linux (Mesa's NAK: meson, Rust; README-3ds-nx.md in third_party/drako3d). On Windows it runs in WSL: `wsl -e uam2`,
+# with the PC's paths as WSL sees them (C:/x is /mnt/c/x). THREEDS_NX_UAM2: its path (on Windows, inside WSL); THREEDS_NX_WSL: the
+# distribution (else WSL's default one).
+def uam2_command():
+    exe = os.environ.get('THREEDS_NX_UAM2') or 'uam2'
+    if os.name != 'nt':
+        found = shutil.which(exe) if '/' not in exe else exe
+        if not found:
+            sys.exit('no uam2 (the Switch 2 shader compiler, github.com/ouncebrew/uam2) on this PC: build it and put it on the path, '
+                     'or set THREEDS_NX_UAM2')
+        return [found]
+    distro = os.environ.get('THREEDS_NX_WSL')
+    return ['wsl'] + (['-d', distro] if distro else []) + ['-e', exe]
+
+
+def uam2_available():
+    """uam2's version line when it runs on this PC (in WSL on Windows), else None: the Switch 2's drako3d renderer needs it"""
+    cmd = uam2_command() if os.name == 'nt' or shutil.which(os.environ.get('THREEDS_NX_UAM2') or 'uam2') else None
+    if not cmd:
+        return None
+    if os.name == 'nt' and not shutil.which('wsl'):
+        return None
+    try:
+        r = subprocess.run(cmd + ['--version'], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace', timeout=60)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    line = next((l.strip() for l in r.stdout.replace('\0', '').splitlines() if l.strip()), '')
+    return line.split('. Built')[0] if r.returncode == 0 and line.lower().startswith('uam2') else None
+
+
+def host_path(p):
+    """a path of this PC as the compiler sees it: on Windows, uam2 runs in WSL"""
+    if TARGET != 'switch2':
+        return os.path.abspath(p)  # (uam: the path as before)
+    p = os.path.abspath(p).replace('\\', '/')
+    if os.name == 'nt' and len(p) > 2 and p[1] == ':':
+        return f'/mnt/{p[0].lower()}{p[2:]}'
+    return p
 
 
 def compile_one(glsl, dksh):
@@ -52,7 +111,9 @@ def compile_one(glsl, dksh):
     stage = {'v': 'vert', 'f': 'frag'}.get(os.path.basename(glsl)[0])
     if not stage:
         return f'{glsl}: the name says neither v_ (vertex) nor f_ (fragment)'
-    r = subprocess.run([uam_tool(), '-s', stage, '-o', dksh, glsl], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace')
+    tool = uam_tool()
+    cmd = [tool, '-s', stage, '-o', dksh, glsl] if not isinstance(tool, list) else tool + ['-s', stage, '-o', host_path(dksh), host_path(glsl)]
+    r = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace')
     if r.returncode or not os.path.exists(dksh) or os.path.getsize(dksh) < 0x30:
         if os.path.exists(dksh):
             os.remove(dksh)
@@ -101,9 +162,22 @@ def compile_folder(folder, jobs=4, shared=None):
         with os.fdopen(fd, 'w', encoding='utf-8', newline='\n') as f:
             for g in part:
                 stage = 'vert' if os.path.basename(g).startswith('v') else 'frag'
-                f.write(f"{stage}\t{os.path.abspath(g)}\t{os.path.abspath(g[:-5] + '.dksh')}\n")
+                f.write(f"{stage}\t{host_path(g)}\t{host_path(g[:-5] + '.dksh')}\n")
         try:
-            subprocess.run([uam_tool(), '--batch', lst], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace')
+            tool = uam_tool()
+            if isinstance(tool, list):
+                # uam2 has no --batch of its own: one shell where it runs (one WSL start for the whole folder) hands the lines to
+                # `jobs` uam2 at a time (xargs -P). 32 WSL starts, each a loop of its own, took twice as long (a large game's 7735 shaders,
+                # 2026-12-16). (tr and -0: the BSD xargs of macOS has no -d.)
+                each = ('st="${1%%"$T"*}"; r="${1#*"$T"}"; i="${r%%"$T"*}"; o="${r#*"$T"}"; '
+                        '"$exe" -s "$st" -o "$o" "$i" >/dev/null 2>&1; true')
+                loop = ('exe="$0"; T="$(printf \'\\t\')"; export exe T; '
+                        'tr \'\\n\' \'\\0\' < "$1" | xargs -0 -n 1 -P "$2" sh -c \'%s\' sh' % each.replace("'", "'\\''"))
+                exe = tool[-1]
+                subprocess.run(tool[:-1] + ['sh', '-c', loop, exe, host_path(lst), str(jobs)], stdout=subprocess.PIPE,
+                               stderr=subprocess.STDOUT, text=True, errors='replace')
+            else:
+                subprocess.run([tool, '--batch', lst], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace')
         finally:
             os.remove(lst)
         made = []
@@ -117,10 +191,13 @@ def compile_folder(folder, jobs=4, shared=None):
                     except OSError:
                         pass
         return made
-    n = max(1, min(len(todo), jobs * 4))
-    parts = [todo[i::n] for i in range(n)]
-    with concurrent.futures.ThreadPoolExecutor(jobs) as ex:
-        made = {g for part in ex.map(batch, parts) for g in part}
+    if isinstance(uam_tool(), list):  # (uam2: the one batch runs `jobs` at a time itself)
+        made = set(batch(todo))
+    else:
+        n = max(1, min(len(todo), jobs * 4))
+        parts = [todo[i::n] for i in range(n)]
+        with concurrent.futures.ThreadPoolExecutor(jobs) as ex:
+            made = {g for part in ex.map(batch, parts) for g in part}
     done = len(made)
     for g in todo:
         if g in made:
@@ -152,7 +229,7 @@ def own_compiler(folder):
     if old:
         print(f'  {len(old)} shaders in {folder} were made by another compiler ({was or "devkitPro uam"}): compiled again', flush=True)
     os.makedirs(folder, exist_ok=True)
-    with open(mark, 'w', encoding='utf-8') as f:
+    with open(mark, 'w', encoding='utf-8', newline='\r\n') as f:  # (CRLF, as Windows always wrote it: the same file on every PC)
         f.write(UAM_ID + '\n')
 
 
@@ -161,7 +238,8 @@ def card_folder(root):
     or there is none) is moved aside whole to 3ds-nx/dksh-old-<n>, as dkgl.cpp does at start, so neither its pack.bin nor a loose
     .dksh is read again (the console's shaders made by uam's dual issue lost vertices: 2026-12-06). Nothing on the card is deleted."""
     uam_tool()
-    folder = os.path.join(root, '3ds-nx', 'dksh')
+    folder = os.path.join(root, *CARD.split('/'))
+    sub = CARD.split('/')[-1]
     mark = os.path.join(folder, 'uam_id.txt')
     try:
         was = open(mark, encoding='utf-8').read().strip()
@@ -169,13 +247,13 @@ def card_folder(root):
         was = None
     if was != UAM_ID and os.path.isdir(folder) and any(n.endswith(('.dksh', '.bin')) for n in os.listdir(folder)):
         n = 1
-        while os.path.exists(os.path.join(root, '3ds-nx', f'dksh-old-{n}')):
+        while os.path.exists(os.path.join(root, '3ds-nx', f'{sub}-old-{n}')):
             n += 1
-        os.rename(folder, os.path.join(root, '3ds-nx', f'dksh-old-{n}'))
-        print(f'  the card\'s 3ds-nx/dksh was made by another compiler ({was or "devkitPro uam"}): moved to 3ds-nx/dksh-old-{n}', flush=True)
+        os.rename(folder, os.path.join(root, '3ds-nx', f'{sub}-old-{n}'))
+        print(f'  the card\'s {CARD} was made by another compiler ({was or "devkitPro uam"}): moved to 3ds-nx/{sub}-old-{n}', flush=True)
     os.makedirs(folder, exist_ok=True)
     if was != UAM_ID:
-        with open(mark, 'w', encoding='utf-8') as f:
+        with open(mark, 'w', encoding='utf-8', newline='\r\n') as f:
             f.write(UAM_ID + '\n')
     return folder
 
@@ -186,6 +264,17 @@ def uam_tool():
     uam_items) less what is the console's own, so both make the same bytes, which dkgl.cpp's compiler check needs."""
     global UAM, UAM_ID
     if UAM:
+        return UAM
+    if TARGET == 'switch2':  # uam2: a list, the command that runs it (uam2_command); its id from its version line
+        cmd = uam2_command()
+        try:
+            r = subprocess.run(cmd + ['--version'], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace', timeout=120)
+        except (OSError, subprocess.SubprocessError) as e:
+            sys.exit(f'uam2 did not start ({" ".join(cmd)}): {e}')
+        line = next((l.strip() for l in r.stdout.splitlines() if l.strip()), '')
+        if r.returncode or 'uam2' not in line.lower():
+            sys.exit(f'uam2 did not start ({" ".join(cmd)}): {r.stdout[-500:]}')
+        UAM, UAM_ID = cmd, line.split('. Built')[0]  # ("uam2 0.1.0 (Mesa 26.3.0 NAK)": not its build date, which changes nothing it makes)
         return UAM
     import hashlib
     base = f'{ROOT}/third_party/uam'
@@ -230,7 +319,7 @@ def uam_tool():
                 tmp = f'{work}/uam{EXE}'
                 with open(f'{work}/objs.rsp', 'w') as f:  # (about 170 objects: too long a line for MSYS2's bash)
                     f.write(' '.join(os.path.basename(o) for o, _ in res))
-                r = cc(['@objs.rsp', '-static', '-o', tmp], work)
+                r = cc(['@objs.rsp'] + STATIC + ['-o', tmp], work)
                 if r.returncode or not os.path.exists(tmp):
                     sys.exit('uam did not link for this PC:\n' + r.stdout[-3000:])
                 shutil.copy2(tmp, exe)
@@ -541,7 +630,7 @@ def build_vertex_tool(work):
     return cached_tool('vertex_shaders', ['-std=gnu++20', '-O1', '-w', '-include', 'algorithm', f'-I{ROOT}/port/wiiu', f'-I{ROOT}/port/switch',
                                           f'-I{ROOT}/port', f'-I{rt}', f'-I{rt}/gpu', f'{ROOT}/tools/switch/vertex_shaders.cpp',
                                           f'{ROOT}/port/wiiu/shadergen.cpp', f'{ROOT}/port/wiiu/shaderkeys.cpp', f'{rt}/gpu/shader.cpp',
-                                          f'{ROOT}/tools/win/shadergen_stubs.cpp', '-static', '-lpthread'], work)
+                                          f'{ROOT}/tools/win/shadergen_stubs.cpp'] + STATIC + ['-lpthread'], work)
 
 
 PREPARED = 'prepared.json'  # in a game's folder of compiled shaders: what they were made from (prepare_inputs) and how many they are
@@ -639,7 +728,11 @@ def prepare_inputs(game, tid, card, max_variants, programs):
         h.update(source_of(f))
     add('dk_shaders.py')
     h.update(source_of(os.path.abspath(__file__), NOT_PREPARE))
-    add('uam', uam_tool(), UAM_ID)
+    if TARGET == 'switch2':
+        uam_tool()
+        add('uam2', UAM_ID)
+    else:
+        add('uam', uam_tool(), UAM_ID)
     return h.hexdigest()
 
 
@@ -777,7 +870,7 @@ def write_game_pack(out, folder):
             fx.writelines(lines)
         os.replace(cache_b + '.new', cache_b)
         os.replace(cache_x + '.new', cache_x)
-    b_path, x_path = os.path.join(folder, 'shaders.bin'), os.path.join(folder, 'shaders.idx')
+    b_path, x_path = os.path.join(folder, PACK + '.bin'), os.path.join(folder, PACK + '.idx')
     at, index = 0, []
     for h, v, blob in entries:
         index.append(struct.pack('<QIIQ', h, v, len(blob), at))
@@ -1049,8 +1142,10 @@ def cmd_import(args):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('--target', default='switch', choices=('switch', 'switch2'),
+                    help='switch (uam, 3ds-nx/dksh) or switch2 (uam2, 3ds-nx/dksh2 and port/switch/dksh2)')
     sub = ap.add_subparsers(dest='cmd', required=True)
-    sub.add_parser('fixed', help='the shaders every game needs, into port/switch/dksh')
+    sub.add_parser('fixed', help='the shaders every game needs, into port/switch/dksh (dksh2 with --target switch2)')
     c = sub.add_parser('compile', help='every .glsl in a folder without a .dksh')
     c.add_argument('folder')
     s = sub.add_parser('sync', help="the console's own folder: compile what it wrote, put the results back")
@@ -1082,6 +1177,7 @@ def main():
     m.add_argument('file')
     m.add_argument('dest', help='I: (the card), ftp://host[:port] or ttx://host[:port]')
     args = ap.parse_args()
+    set_target(args.target)
     sys.exit({'export': cmd_export, 'import': cmd_import, 'prepare': cmd_prepare, 'fixed': cmd_fixed, 'compile': cmd_compile, 'sync': cmd_sync, 'pregen': cmd_pregen, 'pack': cmd_pack, 'install': cmd_install}[args.cmd](args) or 0)
 
 

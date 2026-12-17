@@ -32,7 +32,7 @@ import webbrowser
 import zipfile
 import zlib
 
-VERSION = '0.8.3'  # the tool's release (0.x.y: y for small updates, x for larger ones)
+VERSION = '0.8.5-rc1'  # the tool's release (0.x.y: y for small updates, x for larger ones)
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 HOME = os.path.join(os.path.expanduser('~'), '.3ds-nx')
@@ -109,6 +109,7 @@ LINKS = {
     'decrypt': 'https://github.com/xxmichibxx/Batch-CIA-3DS-Decryptor-Redux',
     'sysfiles': 'https://3ds.hacks.guide/godmode9-usage',
     'ounce': 'https://github.com/ouncebrew/ounce-devkit',
+    'uam2': 'https://github.com/ouncebrew/uam2',
     'ounce_install': 'https://raw.githubusercontent.com/ouncebrew/ounce-devkit/main/install.sh',
 }
 
@@ -159,7 +160,7 @@ def default_settings():
         'backend': 'OpenGL',  # the classic window's renderer
         # the Material window's (m_*: kept apart from the classic window's own)
         'm_source': '', 'm_name': '', 'm_update': '', 'm_dlc': '', 'm_mod': '', 'm_mods': [], 'm_dest': '',
-        'm_target': 'switch', 'm_backend': 'both', 'm_shaders': True, 'm_start_view': 'banner',
+        'm_target': 'switch', 'm_backend': 'both', 'm_shaders': True, 'm_start_view': 'banner', 'm_fast_loads': '0', 'm_fps60': False, 'm_a64': False,
         'm_jobs': os.cpu_count() or 4, 'm_gen': '', 'm_opt': '-O2', 'm_title': '', 'm_icon': '', 'm_version': '0.1.0',
         'm_work': '', 'm_no_gen': False, 'm_entries': False, 'm_reextract': False,
         'm_link': 'sd', 'm_sd': '', 'm_ttx_host': '192.168.1.2', 'm_ttx_port': str(TTX_PORT),
@@ -238,9 +239,15 @@ def check_items(s):
                   missing + ', '.join(os.path.relpath(m, ROOT).replace(os.sep, '/') for m in miss) +
                   tr(': download 3ds-nx again, whole', ': descarga 3ds-nx otra vez, completo') if miss else 'ok', []))
     cxx = host_compiler_path(s)
+    if WIN:
+        cxx_fix, cxx_none = pkg_fix, tr("none on the path nor in devkitPro's shell", 'ninguno en el path ni en la consola de devkitPro')
+    else:
+        hint = host_compiler_command()
+        cxx_fix = [(tr('Install g++', 'Instalar g++') if sys.platform != 'darwin' else tr('Install the command line tools', 'Instalar las herramientas de línea de comandos'),
+                    ('hostcxx',))] if hint else []
+        cxx_none = tr('none on the path', 'ninguno en el path') + (f' ({hint})' if hint else '')
     items.append((tr('C++ compiler for this PC (g++)', 'Compilador de C++ para esta PC (g++)'), tr("deko3d's shaders", 'los shaders de deko3d'),
-                  bool(cxx), cxx or tr("none on the path nor in devkitPro's shell", 'ninguno en el path ni en la consola de devkitPro'),
-                  pkg_fix if WIN else []))
+                  bool(cxx), cxx or cxx_none, cxx_fix))
     # the Switch 2's devkit, beside devkitPro's: libounce (libnx's place) and OunceVK (OpenGL)
     need2 = [dkp_path(s, 'libounce', 'lib', 'libnx.a'), dkp_path(s, 'libounce', 'switch2_rules'), dkp_path(s, 'portlibs', 'switch2', 'lib', 'libEGL.a')]
     miss2 = [p for p in need2 if not os.path.isfile(p)]
@@ -248,6 +255,18 @@ def check_items(s):
     items.append(('ounce-devkit' + opt, tr('the Switch 2 NRO', 'el NRO de Switch 2'), not miss2,
                   missing + ', '.join(os.path.basename(m) for m in miss2) if miss2 else 'ok',
                   [(tr('Install (libounce, OunceVK)', 'Instalar (libounce, OunceVK)'), ('ounce',)), (page, ('url', LINKS['ounce']))]))
+    # uam2, drako3d's shader compiler (dk_shaders.uam2_available): the Switch 2's drako3d renderer; without it its NRO is Zink's alone
+    try:
+        import dk_shaders
+        u2 = dk_shaders.uam2_available()
+    except (Exception, SystemExit):
+        u2 = None
+    items.append(('uam2' + opt, tr("the Switch 2's drako3d renderer", 'el renderer drako3d de Switch 2'), bool(u2),
+                  u2 or (tr('not found (on Windows it runs in WSL: third_party/drako3d/README-3ds-nx.md)',
+                            'no se encontró (en Windows corre en WSL: third_party/drako3d/README-3ds-nx.md)') if WIN else
+                         tr('not found on the path (or set THREEDS_NX_UAM2): third_party/drako3d/README-3ds-nx.md',
+                            'no se encontró en el path (o define THREEDS_NX_UAM2): third_party/drako3d/README-3ds-nx.md')),
+                  [(page, ('url', LINKS['uam2']))]))
     # FFmpeg's AAC decoder (build_switch.aac_decoder): sounds a game plays as AAC, such as some games' voices, are silent without it
     av = [l for l in ('libavcodec.a', 'libavutil.a') if not os.path.isfile(dkp_path(s, 'portlibs', 'switch', 'lib', l))]
     items.append(('switch-ffmpeg' + opt, tr('AAC sound (voices in some games)', 'el sonido AAC (voces en algunos juegos)'), not av,
@@ -319,16 +338,82 @@ def open_dkp_console(s, cmd):
         return tr(f'A console opened with: {cmd}\nWhen it finishes, press "Check again".\n',
                   f'Se abrió una consola con: {cmd}\nCuando termine, pulsa «Volver a revisar».\n')
     if not WIN:
-        return tr(f'In a terminal:  {cmd}\n', f'En una terminal:  {cmd}\n')
+        if dkp_console is not None and dkp_console.poll() is None:
+            return tr('The terminal with the last install is still open: wait for it to finish, close it, then press "Check again".\n',
+                      'La terminal de la última instalación sigue abierta: espera a que termine, ciérrala y pulsa «Volver a revisar».\n')
+        if cmd is None:
+            return None
+        env = f'export DEVKITPRO="{s["devkitpro"]}"; '
+        dkp_console = open_terminal(env + cmd)
+        if dkp_console is None:  # (no terminal program found: the command to type)
+            return tr(f'In a terminal:  {cmd}\n', f'En una terminal:  {cmd}\n')
+        return tr(f'A terminal opened with: {cmd}\nWhen it finishes, press "Check again".\n',
+                  f'Se abrió una terminal con: {cmd}\nCuando termine, pulsa «Volver a revisar».\n')
     return None  # no devkitPro yet: its installer brings the shell
 
 
+def open_terminal(cmd):
+    """Linux and macOS: cmd (sh) in a terminal window of its own, which waits for Enter at the end. Returns the process that
+    opened it (on macOS osascript, which ends at once: Terminal runs the command), or None when no terminal program is found."""
+    done = tr('Done. Press Enter to close', 'Listo. Enter para cerrar')
+    fd, script = tempfile.mkstemp(prefix='3ds-nx-', suffix='.sh')
+    with os.fdopen(fd, 'w', encoding='utf-8', newline='\n') as f:
+        f.write(f'#!/bin/sh\n{cmd}\necho\nprintf "%s" "{done}"\nread _\nrm -f "$0"\n')
+    os.chmod(script, 0o755)
+    if sys.platform == 'darwin':
+        return subprocess.Popen(['osascript', '-e', f'tell application "Terminal" to do script "sh \'{script}\'"',
+                                 '-e', 'tell application "Terminal" to activate'])
+    for argv in (['x-terminal-emulator', '-e', 'sh', script], ['gnome-terminal', '--wait', '--', 'sh', script],
+                 ['konsole', '-e', 'sh', script], ['xfce4-terminal', '-x', 'sh', script], ['mate-terminal', '-x', 'sh', script],
+                 ['kitty', 'sh', script], ['alacritty', '-e', 'sh', script], ['xterm', '-e', 'sh', script]):
+        if shutil.which(argv[0]):
+            return subprocess.Popen(argv, start_new_session=True)
+    os.remove(script)
+    return None
+
+
+def dkp_pacman():
+    """devkitPro's pacman off Windows: dkp-pacman (its Debian/Ubuntu and macOS packages), /opt/pacman/bin/pacman (its macOS
+    installer), or the system's pacman where devkitPro's repositories are added to it (Arch); None when there is none"""
+    p = shutil.which('dkp-pacman') or ('/opt/pacman/bin/pacman' if os.path.isfile('/opt/pacman/bin/pacman') else None)
+    if p:
+        return 'dkp-pacman' if shutil.which('dkp-pacman') else p
+    try:
+        if shutil.which('pacman') and 'dkp-libs' in open('/etc/pacman.conf', encoding='utf-8', errors='replace').read():
+            return 'pacman'
+    except OSError:
+        pass
+    return None
+
+
 def pacman_command():
-    return f'pacman -S --needed --noconfirm {DKP_PACKAGES}' if WIN else f'sudo dkp-pacman -S --needed {DKP_PACKAGES}'
+    if WIN:
+        return f'pacman -S --needed --noconfirm {DKP_PACKAGES}'
+    p = dkp_pacman()
+    return f'sudo {p} -S --needed {DKP_PACKAGES}' if p else None
+
+
+def host_compiler_command():
+    """off Windows: the command that installs a C++ compiler for this PC (for the programs that make deko3d's shaders), or None"""
+    if sys.platform == 'darwin':
+        return 'xcode-select --install'
+    for tool, cmd in (('apt-get', 'sudo apt-get install -y g++'), ('dnf', 'sudo dnf install -y gcc-c++'), ('zypper', 'sudo zypper install -y gcc-c++'),
+                      ('pacman', 'sudo pacman -S --needed gcc'), ('apk', 'sudo apk add g++')):
+        if shutil.which(tool):
+            return cmd
+    return None
+
+
+def pip_user():
+    """pip's --user, except in a virtual environment (3ds-nx.sh's), where pip refuses it"""
+    return [] if sys.prefix != getattr(sys, 'base_prefix', sys.prefix) else ['--user']
 
 
 def ounce_command():
-    return f'curl -fsSL {LINKS["ounce_install"]} -o /tmp/ounce-install.sh && sh /tmp/ounce-install.sh'
+    cmd = f'curl -fsSL {LINKS["ounce_install"]} -o /tmp/ounce-install.sh && sh /tmp/ounce-install.sh'
+    if not WIN and not os.access(find_devkitpro(), os.W_OK):  # (/opt/devkitpro belongs to root off Windows)
+        cmd = f'curl -fsSL {LINKS["ounce_install"]} -o /tmp/ounce-install.sh && sudo -E sh /tmp/ounce-install.sh'
+    return cmd
 
 
 # ---------------------------------------------------------------- downloads (each takes log(text) and status(text) callbacks)
@@ -603,10 +688,10 @@ OPTS = ('-O2', '-O3', '-Os', '-O1')
 
 
 def build_argv(game_dir, target='switch', backend='both', shaders=True, jobs=None, work=None, gen=None, opt=None, title=None, icon=None,
-               version=None, no_gen=False, python=None, start_view='banner'):
+               version=None, no_gen=False, python=None, start_view='banner', fast_loads=0, fps60=False, a64=False):
     """build_switch.py's command line: unbuffered (-u), so its lines arrive as they're printed"""
-    if target == 'switch2':
-        backend = 'gl'  # (the Switch 2 has no deko3d)
+    if target == 'switch2' and backend != 'gl':
+        backend = 'both'  # (the Switch 2's: Zink and drako3d in one NRO, Zink alone when the PC has no uam2: build_switch.py says which)
     argv = [python or sys.executable, '-u', BUILD_SWITCH, game_dir, '--backend', backend, '--target', target]
     if not shaders and backend != 'gl':
         argv.append('--no-shaders')
@@ -628,6 +713,12 @@ def build_argv(game_dir, target='switch', backend='both', shaders=True, jobs=Non
         argv.append('--no-gen')
     if start_view == 'icon':  # (what the screen before the game shows: the 3D banner unless told)
         argv += ['--start-view', 'icon']
+    if int(fast_loads or 0):  # (how long the game's loads take until the player chooses: as on a 3DS unless told)
+        argv += ['--fast-loads', str(int(fast_loads))]
+    if fps60:  # (the game starts with its 60 fps option on: off unless told)
+        argv.append('--fps60')
+    if a64:  # (the recompiler writes assembly where it can: a faster first build)
+        argv.append('--a64')
     return argv
 
 
@@ -722,10 +813,14 @@ class BuildProgress:
 
 
 # ---------------------------------------------------------------- the console's card
+CARD_FS = ('vfat', 'msdos', 'exfat', 'fat', 'fat32')  # (an SD card for a console is FAT32 or exFAT)
+
+
 def removable_drives():
-    """[(root 'I:\\', label)] for the removable drives (an SD card in a reader); [] off Windows"""
+    """[(root 'I:\\', label)] for the removable drives (an SD card in a reader). Off Windows, the FAT and exFAT volumes mounted
+    where the system mounts a card: /media/<user>, /run/media/<user> and /media (Linux), /Volumes (macOS); [(mount point + '/', label)]"""
     if not WIN:
-        return []
+        return mounted_cards()
     import ctypes
     k = ctypes.windll.kernel32
     out = []
@@ -745,6 +840,38 @@ def removable_drives():
                 out.append((root, label.value or ''))
     finally:
         k.SetErrorMode(old)
+    return out
+
+
+def mounted_cards():
+    out = []
+    if sys.platform == 'darwin':
+        try:
+            text = subprocess.run(['mount'], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, errors='replace').stdout
+        except OSError:
+            return []
+        for line in text.splitlines():  # "/dev/disk4s1 on /Volumes/SWITCH SD (msdos, local, nodev, nosuid, noowners)"
+            m = re.match(r'\S+ on (/Volumes/.+) \(([^,)]+)', line)
+            if m and m.group(2).strip().lower() in CARD_FS:
+                out.append((m.group(1) + '/', os.path.basename(m.group(1))))
+        return out
+    user = os.environ.get('USER') or os.path.basename(os.path.expanduser('~'))
+    places = (f'/media/{user}/', f'/run/media/{user}/', '/media/', '/mnt/')
+    try:
+        lines = open('/proc/mounts', encoding='utf-8', errors='replace').read().splitlines()
+    except OSError:
+        return []
+    for line in lines:
+        f = line.split()
+        if len(f) < 3:
+            continue
+        where = f[1].replace('\\040', ' ').replace('\\011', '\t').replace('\\134', '\\')  # (/proc/mounts writes these in octal)
+        fs = f[2].lower()
+        # (exFAT through FUSE says fuseblk, as NTFS does: taken only where cards are mounted, under the user's folder)
+        if (fs in CARD_FS or (fs == 'fuseblk' and where.startswith(places[:2]))) and where.startswith(places) and where.count('/') >= 2:
+            if where.rstrip('/') in ('/media', '/mnt', f'/media/{user}', f'/run/media/{user}') or where.startswith('/mnt/wsl'):
+                continue
+            out.append((where.rstrip('/') + '/', os.path.basename(where.rstrip('/'))))
     return out
 
 

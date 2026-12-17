@@ -294,6 +294,7 @@ int shader_outline_normal(const ShaderProgram *p, u32 entry) {
     return reg;
 }
 
+u32 g_shader_cache_flushes;  // times the cache below dropped programs (gl_backend.cpp's 60 fps keeps pointers to them)
 const ShaderProgram *shader_get_program(ShaderSetup &s) {
     static std::unordered_map<u64, std::unique_ptr<ShaderProgram>> cache;
     if (s.prog && !s.dirty) return s.prog;
@@ -308,6 +309,7 @@ const ShaderProgram *shader_get_program(ShaderSetup &s) {
                 if (kv.second.get() == g.vs.prog || kv.second.get() == g.gs.prog)
                     keep.emplace(kv.first, std::move(kv.second));
             cache.swap(keep);
+            g_shader_cache_flushes++;
         }
         it = cache.emplace(h, std::unique_ptr<ShaderProgram>(shader_decode(s.code, s.code_size, s.swizzle))).first;
         it->second->hash = h;

@@ -1,4 +1,5 @@
 // PICA200 command processing, register side effects, thread pool and shared helpers.
+#include <algorithm>
 #include <chrono>
 #include <condition_variable>
 #include <mutex>
@@ -19,7 +20,7 @@ namespace kernel {
 u64 real_ns();
 }
 namespace gpu {
-u32 g_skip_draws_color;
+u32 g_skip_draws_color, g_only_draws_color;
 u32 g_count_draws_color, g_color_draws, g_watch_tex_lo, g_watch_tex_hi;
 bool g_watch_tex_hit;
 u64 g_draw_ns;
@@ -529,6 +530,7 @@ void handle_special(u32 id, u32 value) {
                 if (a >= g_watch_tex_lo && a < g_watch_tex_hi) g_watch_tex_hit = true;
             }
         if (g_skip_draws_color && (regs[R::COLOR_ADDR] & 0x0fffffff) * 8 == g_skip_draws_color) break;
+        if (g_only_draws_color && (regs[R::COLOR_ADDR] & 0x0fffffff) * 8 != g_only_draws_color) break;
         {
             const u64 d0 = kernel::real_ns();
             vtx_draw(id == R::DRAW_INDEXED);
@@ -690,6 +692,22 @@ void cmd_run(u32 paddr, u32 size) {
 }
 
 // ---------------------------------------------------------------- public API
+// (gsp.cpp's One eye) the whole state a list leaves, 110 KB a copy, kept once a frame while a pass is left undrawn. Brought back, the
+// draw-state cache can't take an older version for the current one: the version goes past every one given so far
+static GpuState *kept[2];
+void keep_state(int slot) {
+    if (!kept[slot]) kept[slot] = new GpuState;
+    *kept[slot] = g;
+}
+void restore_state(int slot) {
+    if (!kept[slot]) return;
+    const u64 v = std::max(g.regs_version, kept[slot]->regs_version);
+    g = *kept[slot];
+    g.regs_version = v + 1;
+    g.ds = nullptr;
+    g.ds_version = 0;
+}
+
 static bool inited = false;
 
 void init() {

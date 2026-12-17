@@ -19,13 +19,16 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 sys.path.insert(0, ROOT + '/tools/switch')
 import build_switch  # noqa: E402  (names and icon from the game's SMDH)
 
-DKP_MSYS = 'C:/devkitPro/msys2/usr/bin/bash.exe'
+DKP_MSYS = build_switch.DKP + '/msys2/usr/bin/bash.exe'
 
 
 def msys(cmd, cwd):
-    """a command in devkitPro's MSYS2, with its make and devkitA64"""
-    r = subprocess.run([DKP_MSYS, '-lc', f'export DEVKITPRO=/opt/devkitpro; cd "{cwd}" && {cmd}'], stdout=subprocess.PIPE,
-                       stderr=subprocess.STDOUT, text=True, errors='replace')
+    """a command with devkitPro's make and devkitA64: in its MSYS2 on Windows, in the system's own shell elsewhere"""
+    if os.name == 'nt':
+        argv = [DKP_MSYS, '-lc', f'export DEVKITPRO=/opt/devkitpro; cd "{cwd}" && {cmd}']
+    else:
+        argv = ['/bin/sh', '-c', f'export DEVKITPRO="{build_switch.DKP}"; cd "{cwd}" && {cmd}']
+    r = subprocess.run(argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace')
     if r.returncode:
         sys.exit(r.stdout[-3000:])
     return r.stdout

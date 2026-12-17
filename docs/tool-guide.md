@@ -65,6 +65,10 @@ game, is much faster: everything already compiled is reused.
 
 Build time depends mostly on the CPU: more cores, faster builds (all cores are used by default).
 
+**Faster first build** (in the advanced options; off by default, `--a64` without the window) writes most of the game's code
+as assembly instead of passing it through the compiler, so a game's first build takes less. Changing it makes the game's
+code again from the start.
+
 **Crashed on the console?** If a game closes by itself while you play, it may have reached code the translation did not
 find. The game notes that address on the SD card. This button reads the note through the connection chosen in **Console**
 and adds it to the game; then **Build** (a few minutes: only what changed is compiled) and **Send port** again. With the

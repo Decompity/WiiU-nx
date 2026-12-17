@@ -25,6 +25,7 @@
 #include <sys/stat.h>
 
 #include <algorithm>
+#include <atomic>
 #include <condition_variable>
 #include <cstring>
 #include <deque>
@@ -35,6 +36,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "fps60_blend.h"
 #include "gpu/pica.h"
 #include "gpu/texpack.h"
 #include "loader.h"
@@ -1586,8 +1588,9 @@ struct Target {
     u32 dcol_scale = 0;
     u64 dcol_version = ~0ull;
     u32 syncs = 0;           // times brought from memory since the last log (ensure_synced)
+    u64 uid = 0;             // never the same for two targets (the 60 fps option's frames name targets by it)
 };
-u64 write_seq, target_uses;
+u64 write_seq, target_uses, target_uids;
 std::vector<std::unique_ptr<Target>> targets;
 std::unordered_map<u64, GLuint> fbos;  // by (colour target, depth target)
 std::vector<u32> pixels;               // staging for uploads and write-backs
@@ -2062,6 +2065,7 @@ Target *get_target(u32 addr, u32 w, u32 h, u32 fmt, bool depth) {
     }
     auto t = std::make_unique<Target>();
     t->last_use = ++target_uses;
+    t->uid = ++target_uids;
     t->addr = addr, t->w = w, t->h = h, t->fmt = fmt, t->depth = depth, t->bytes = bytes;
     glGenTextures(1, &t->tex);
     glBindTexture(GL_TEXTURE_2D, t->tex);
@@ -3285,6 +3289,165 @@ bool gl_target_as_texture(u32 addr, u32 w, u32 h, u32 tex_fmt) {
     return false;
 }
 
+// ---------------------------------------------------------------- 60 fps: an in-between frame for a game that runs at 30
+// The per-game option "60 fps" (off unless chosen). While it is on, each frame's draws with the vertex program on the GPU are kept as
+// they were made: the draw, its state, its vertex and index bytes, the vertex program's uniforms; with the clears and the display
+// transfers between them. A frame ends at each display transfer to the top screen. When the game holds a steady 30 (frontend_switch.cpp
+// decides), the top screen's last frame is drawn a second time into targets of our own (twins), at the VBlank where the game shows it:
+// each draw matched to the same draw of the frame before gets the rigid transforms in its uniforms halfway between the two
+// (fps60_blend.h), the rest as it was. That picture is shown first and the game's own a VBlank later: 60 pictures a second, one VBlank
+// later than without the option. Only what lies between the top screen's target's last clear and its transfer is drawn again; a frame
+// in which anything else wrote that target or its depth buffer (a draw the CPU shaded, a copy, memory: each Target's version tells) is
+// shown as the game made it, and so is the bottom screen.
+extern u32 g_texcache_erased, g_shader_cache_flushes;  // texture.cpp, shader.cpp: entries freed (a kept draw's pointers may be gone)
+std::atomic<bool> f60_want{false};  // the option (gl_fps60_set, any thread)
+namespace {
+bool f60_replaying;  // drawing a kept frame again: nothing recorded, logged or marked
+enum : u8 { F60_DRAW, F60_FILL, F60_XFER };
+struct F60Draw {
+    Gx2Draw d;
+    DrawState ds;
+    float f[96][4];
+    bool b[16];
+    u8 i[4][4];
+    V4 def[16];
+    float left[16][4];
+    u32 v_off, v_len, i_off;
+    u64 key;          // what it is matched by in the frame before (the program, the arrays, the target, the how-manyth such draw)
+    bool replayable;  // not a geometry shader's or an outline's (they read memory of their own)
+};
+struct F60Op {
+    u8 kind;
+    u64 c_uid, c_v0, c_v1;  // the colour target (a draw), the target (a fill), the source (a transfer); its version before and after
+    u64 d_uid, d_v0, d_v1;  // a draw's depth target
+    u32 w, h, fmt;          // the target's kind (a twin is made of it); a draw's depth target's format in dfmt
+    u32 dfmt;
+    bool depth;
+    u32 draw;               // a draw: in F60Frame::draws
+    u8 pat[12];             // a fill: its pixel, rows (row1 <= row0: the whole target)
+    u32 row0, row1;
+    u32 out_paddr, out_w0, out_h0, out_w, out_h;  // a transfer (row0: its first row in the source)
+    bool flip, linear;
+};
+struct F60Frame {
+    std::vector<F60Op> ops;
+    std::vector<F60Draw> draws;
+    std::vector<u8> bytes;  // the draws' vertex and index bytes
+    bool full = false;      // more than kept: not drawn again
+    u32 tex_gen = 0, prog_gen = 0, scale = 0, swaps = 0;
+    u64 seq = 0, closed_at = 0;  // its number; the VBlank its top-screen transfer came at
+};
+F60Frame f60_frames[3];
+int f60_cur = 0, f60_last = -1, f60_prev = -1;  // being recorded; the last one ended; the one before it
+u64 f60_seq, f60_stereo_until;
+std::unordered_map<u64, u32> f60_occ;  // the current frame's draws so far by key (the how-manyth)
+// the replay's inputs, read by gl_draw
+const F60Draw *f60_rep;
+const u8 *f60_rep_bytes;
+Target *f60_rep_c, *f60_rep_dt;
+// what gl_present shows on the top screen once: the in-between picture, for the display image at f60_show_out
+bool f60_show;
+u32 f60_show_out;
+GLuint f60_disp_tex;
+u32 f60_disp_w, f60_disp_h;
+// for the log
+u32 f60_made, f60_not[12], f60_draw_fail;
+u64 f60_draws, f60_matched, f60_blended;
+
+inline u64 f60_mix(u64 h, u64 v) { return (h ^ v) * 0x100000001b3ull + (h >> 29); }
+
+void f60_reset_frames() {
+    for (auto &f : f60_frames) {
+        f.ops.clear(), f.draws.clear(), f.bytes.clear();
+        f.full = false;
+    }
+    f60_cur = 0, f60_last = f60_prev = -1;
+    f60_occ.clear();
+    f60_show = false;
+}
+
+F60Frame &f60_frame() {
+    F60Frame &F = f60_frames[f60_cur];
+    if (F.ops.empty()) F.tex_gen = g_texcache_erased, F.prog_gen = g_shader_cache_flushes, F.scale = res_scale;
+    return F;
+}
+
+// gl_draw's, after the draw: c and dt as they were before it (versions cv, dv)
+void f60_record_draw(const Gx2Draw &d, const DrawState &ds, const u8 *ip, Target *c, u64 cv, Target *dt, u64 dv) {
+    F60Frame &F = f60_frame();
+    if (F.full) return;
+    const u32 ibytes = d.indexed ? d.count * (d.index_u16 ? 2 : 1) : 0;
+    if (F.draws.size() >= 6000 || F.bytes.size() + hw_vdata.size() + ibytes > (24u << 20)) {
+        F.full = true;
+        return;
+    }
+    F60Op op{};
+    op.kind = F60_DRAW;
+    op.c_uid = c->uid, op.c_v0 = cv, op.c_v1 = c->version;
+    if (dt) op.d_uid = dt->uid, op.d_v0 = dv, op.d_v1 = dt->version, op.dfmt = dt->fmt;
+    op.w = c->w, op.h = c->h, op.fmt = c->fmt;
+    op.draw = (u32)F.draws.size();
+    F.draws.emplace_back();
+    F60Draw &r = F.draws.back();
+    r.d = d;
+    r.d.check_n = 0;
+    r.d.ds = nullptr;
+    r.ds = ds;
+    r.replayable = !d.gs && !d.points && !d.outline_color && !d.outline_thick;
+    memcpy(r.f, g.vs.f, sizeof r.f);
+    memcpy(r.b, g.vs.b, sizeof r.b);
+    memcpy(r.i, g.vs.i, sizeof r.i);
+    memcpy(r.def, g.default_attr, sizeof r.def);
+    memcpy(r.left, shader_left, sizeof r.left);
+    r.v_off = (u32)F.bytes.size(), r.v_len = (u32)hw_vdata.size();
+    F.bytes.insert(F.bytes.end(), hw_vdata.begin(), hw_vdata.end());
+    r.i_off = (u32)F.bytes.size();
+    if (ibytes) F.bytes.insert(F.bytes.end(), ip, ip + ibytes);
+    u64 k = f60_mix(f60_mix(f60_mix(0xcbf29ce484222325ull, (u64)(uintptr_t)d.prog), d.entry), (u64)d.base << 32 | d.count);
+    k = f60_mix(f60_mix(f60_mix(k, (u64)d.first << 32 | d.index_addr), (u64)d.num_attr << 32 | d.attr[0].stride), c->uid);
+    r.key = f60_mix(k, f60_occ[k]++);
+    F.ops.push_back(op);
+}
+
+// clear_target_rows': v0, the target's version before the clear
+void f60_record_fill(const Target &t, const u8 *pat, u32 row0, u32 row1, u64 v0) {
+    F60Frame &F = f60_frame();
+    if (F.full) return;
+    F60Op op{};
+    op.kind = F60_FILL;
+    op.c_uid = t.uid, op.c_v0 = v0, op.c_v1 = t.version;
+    op.w = t.w, op.h = t.h, op.fmt = t.fmt, op.depth = t.depth;
+    memcpy(op.pat, pat, sizeof op.pat);
+    op.row0 = row0, op.row1 = row1;
+    F.ops.push_back(op);
+}
+
+// metal_defer_transfer's, a transfer to a screen done on the GPU. One to the top screen ends the frame.
+void f60_record_xfer(const Target &src, u32 row0, u32 out_paddr, u32 out_w0, u32 out_h0, u32 out_w, u32 out_h, bool flip, bool linear) {
+    F60Frame &F = f60_frame();
+    F60Op op{};
+    op.kind = F60_XFER;
+    op.c_uid = src.uid, op.c_v0 = op.c_v1 = src.version;
+    op.w = src.w, op.h = src.h, op.fmt = src.fmt;
+    op.row0 = row0, op.out_paddr = out_paddr, op.out_w0 = out_w0, op.out_h0 = out_h0, op.out_w = out_w, op.out_h = out_h;
+    op.flip = flip, op.linear = linear;
+    F.ops.push_back(op);
+    if (std::max(out_w, out_h) <= 340) return;  // (the bottom screen's 320x240: the frame goes on)
+    // Two top-screen transfers between two swaps: the game draws an image for each eye (one eye off), and a frame would be matched
+    // with the other eye's. Not drawn again while that lasts.
+    const u32 sw = kernel::gsp_swaps(0);
+    if (f60_last >= 0 && f60_frames[f60_last].swaps == sw) f60_stereo_until = g_frame + 120;
+    F.swaps = sw, F.seq = ++f60_seq, F.closed_at = g_frame;
+    f60_prev = f60_last, f60_last = f60_cur;
+    for (int i = 0; i < 3; i++)
+        if (i != f60_last && i != f60_prev) f60_cur = i;
+    F60Frame &n = f60_frames[f60_cur];
+    n.ops.clear(), n.draws.clear(), n.bytes.clear();
+    n.full = false;
+    f60_occ.clear();
+}
+}  // namespace
+
 bool gl_wants_check(const Gx2Draw &d) {
 #ifdef DKGL
     if (active && vs_compare && vs_compared.size() < 200)  // (the menu's compare: each program's first draw)
@@ -3393,7 +3556,7 @@ bool gl_draw(const Gx2Draw &d) {
         return false;
     }
     const u8 *ip = nullptr;
-    if (d.indexed && !(ip = pptr(d.index_addr))) {
+    if (d.indexed && !(ip = f60_rep ? f60_rep_bytes + f60_rep->i_off : pptr(d.index_addr))) {
         if (frame_log == 2) log_draw(ds0, "GPU-shaded", d.count, vk.key, "its indices aren't in memory");
         return true;
     }
@@ -3446,8 +3609,9 @@ bool gl_draw(const Gx2Draw &d) {
     for (u32 k = 0; k < n_arrays; k++) {
         const VertexArray &x = arrays[k];
         const u32 bytes = vertex_array_bytes(x, count);
-        const u8 *src = pptr(d.base + x.lo + x.stride * minv);
-        if (!src || !pptr(d.base + x.lo + x.stride * minv + bytes - 1)) return true;
+        // (a kept frame drawn again: the bytes as they were, in the same order)
+        const u8 *src = f60_rep ? f60_rep_bytes + f60_rep->v_off + hw_vdata.size() : pptr(d.base + x.lo + x.stride * minv);
+        if (f60_rep ? hw_vdata.size() + bytes > f60_rep->v_len : !src || !pptr(d.base + x.lo + x.stride * minv + bytes - 1)) return true;
         array_off[k] = (u32)hw_vdata.size();
         hw_vdata.insert(hw_vdata.end(), src, src + bytes);
         hw_vdata.resize((hw_vdata.size() + 3) & ~(size_t)3);
@@ -3535,11 +3699,14 @@ bool gl_draw(const Gx2Draw &d) {
     }
 #endif
     // the target, as for a batch
-    Target *c = get_target(ds.rt.color_addr, ds.rt.w, ds.rt.h, ds.rt.color_fmt & 7, false);
+    // (a kept frame drawn again: into the twins, which are always synced)
+    Target *c = f60_rep ? f60_rep_c : get_target(ds.rt.color_addr, ds.rt.w, ds.rt.h, ds.rt.color_fmt & 7, false);
     const bool uses_depth = ds.depth_test || ds.depth_write || ds.stencil;  // (as metal_flush: a draw without them leaves the depth buffer be)
-    Target *dt = uses_depth && ds.rt.depth_addr && pptr(ds.rt.depth_addr) ? get_target(ds.rt.depth_addr, ds.rt.w, ds.rt.h, ds.rt.depth_fmt, true) : nullptr;
+    Target *dt = f60_rep ? (uses_depth ? f60_rep_dt : nullptr)
+                         : uses_depth && ds.rt.depth_addr && pptr(ds.rt.depth_addr) ? get_target(ds.rt.depth_addr, ds.rt.w, ds.rt.h, ds.rt.depth_fmt, true) : nullptr;
     ensure_synced(c);
     if (dt) ensure_synced(dt);
+    const u64 f60_cv = c->version, f60_dv = dt ? dt->version : 0;  // (the 60 fps option's record: what this draw follows)
     {
         const u64 p0 = now_ns();
         prepare_depth_samples(ds);
@@ -3794,7 +3961,7 @@ bool gl_draw(const Gx2Draw &d) {
     if (d.check_n && !vp.checked && vp.sh) check_vertices(d, ds, vp, vk.key, minv);
     glBindVertexArray(vao);  // metal_flush's, as it expects
 
-    if (ds.color_write && ds.color_mask) {
+    if (ds.color_write && ds.color_mask && !f60_rep) {
         // render to texture: decoded again, after a write-back, when it's sampled. Once for each time the target goes ahead of memory,
         // not once a draw: texcache_invalidate walks every texture the runtime holds, 1000+ of them after 15 minutes of game Z3, and each
         // draw cost twice what it did at first (0.11 to 0.24 ms; log and audit, 2026-11-22). A write-back, which is what lets the
@@ -3803,7 +3970,8 @@ bool gl_draw(const Gx2Draw &d) {
         mark_drawn(c);
         if (!was_ahead) texcache_invalidate(c->addr, c->bytes);
     }
-    if (dt && (ds.depth_write || (ds.stencil && ds.st_mask_w))) mark_drawn(dt);
+    if (dt && (ds.depth_write || (ds.stencil && ds.st_mask_w)) && !f60_rep) mark_drawn(dt);
+    if (f60_want.load(std::memory_order_relaxed) && !f60_rep) f60_record_draw(d, ds, ip, c, f60_cv, dt, f60_dv);
     hw_draws++;
     hw_verts += count;
     st_draws++;
@@ -4185,7 +4353,7 @@ bool gl_memory_fill(u32 start, u32 end, u32 value, u32 control) {
 void clear_target(Target &tg, const u8 *pat) { clear_target_rows(tg, pat, 0, 0); }
 void clear_target_rows(Target &tg, const u8 *pat, u32 row0, u32 row1) {
     Target *hit = &tg;
-    hit->version++;
+    const u64 f60_v0 = hit->version++;
     static GLuint cfbo;
     if (!cfbo) glGenFramebuffers(1, &cfbo);
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, cfbo);
@@ -4219,6 +4387,7 @@ void clear_target_rows(Target &tg, const u8 *pat, u32 row0, u32 row1) {
         glClearBufferfi(GL_DEPTH_STENCIL, 0, depth, stencil);
     }
     glDisable(GL_SCISSOR_TEST);
+    if (f60_want.load(std::memory_order_relaxed) && !f60_replaying) f60_record_fill(*hit, pat, row0, row1, f60_v0);
 }
 
 // ---------------------------------------------------------------- display images: the screens, straight from the GPU
@@ -4433,6 +4602,329 @@ void depth_colour_update(Target &t) {
 
 }  // namespace
 
+// ---------------------------------------------------------------- 60 fps: the kept frame drawn again (f60_record_draw above)
+namespace {
+struct F60Twin {
+    std::unique_ptr<Target> t;
+    u32 scale = 0;
+    bool used = false;  // (in this replay)
+};
+std::vector<F60Twin> f60_twins;  // (each Target kept for good once made: fbos are keyed by its address)
+
+void f60_forget_fbos(const Target *t) {
+    for (auto it = fbos.begin(); it != fbos.end();) {
+        const u32 c = (u32)(it->first >> 32), d = (u32)it->first;
+        if (c == (u32)(uintptr_t)t || d == (u32)(uintptr_t)t) {
+            glDeleteFramebuffers(1, &it->second);
+            it = fbos.erase(it);
+        } else {
+            ++it;
+        }
+    }
+}
+
+// a target of our own of that kind for this replay, one for each target drawn again
+Target *f60_twin(u32 w, u32 h, u32 fmt, bool depth) {
+    for (auto &x : f60_twins)
+        if (!x.used && x.scale == res_scale && x.t->w == w && x.t->h == h && x.t->fmt == fmt && x.t->depth == depth) {
+            x.used = true;
+            return x.t.get();
+        }
+    F60Twin *slot = nullptr;
+    if (f60_twins.size() < 6) {
+        f60_twins.emplace_back();
+        slot = &f60_twins.back();
+        slot->t = std::make_unique<Target>();
+    } else {
+        for (auto &x : f60_twins)
+            if (!x.used) slot = &x;
+        if (!slot) return nullptr;
+    }
+    Target &t = *slot->t;
+    if (t.tex) {
+        f60_forget_fbos(&t);
+        glDeleteTextures(1, &t.tex);
+    }
+    t.addr = 0, t.w = w, t.h = h, t.fmt = fmt, t.depth = depth, t.bytes = w * h * (depth ? depth_bpp(fmt) : color_bpp(fmt));
+    t.synced = true;  // (ensure_synced leaves it be)
+    glGenTextures(1, &t.tex);
+    glBindTexture(GL_TEXTURE_2D, t.tex);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 0);
+    if (depth) glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH24_STENCIL8, w * res_scale, h * res_scale, 0, GL_DEPTH_STENCIL, GL_UNSIGNED_INT_24_8, nullptr);
+    else glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w * res_scale, h * res_scale, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    slot->scale = res_scale;
+    slot->used = true;
+    return &t;
+}
+
+// the option turned off, or the resolution changed: the twins, the picture and the kept frames let go
+void f60_drop_twins() {
+    for (auto &x : f60_twins) {
+        f60_forget_fbos(x.t.get());
+        if (x.t->tex) glDeleteTextures(1, &x.t->tex);
+    }
+    f60_twins.clear();
+    if (f60_disp_tex) glDeleteTextures(1, &f60_disp_tex);
+    f60_disp_tex = 0;
+    f60_reset_frames();
+}
+
+enum { F60_NO_FRAMES, F60_SEEN, F60_STEREO, F60_FULL, F60_CACHES, F60_DISPLAY, F60_NO_CLEAR, F60_OTHER_WRITES, F60_DEPTH, F60_ODD_DRAW,
+       F60_TWINS, F60_REASONS };
+const char *const k_f60_not[F60_REASONS] = {
+    "no two frames kept yet", "no new frame since the last one", "the game draws an image for each eye", "a frame with too many draws",
+    "textures or vertex programs freed meanwhile, or the resolution changed", "the top screen doesn't show the kept frame",
+    "the top screen's target drawn to again after its transfer", "something else wrote the top screen's target (a draw the CPU shaded, a copy)",
+    "its depth buffer can't be followed through the frame", "a geometry shader's or an outline's draw", "no targets of our own for it"};
+bool f60_fail(int why) {
+    f60_not[why]++;
+    static u32 told[F60_REASONS];
+    if (told[why] < 3) {
+        told[why]++;
+        LOG("[fps60] no in-between frame: %s\n", k_f60_not[why]);
+    }
+    return false;
+}
+
+bool f60_make(u32 top_vaddr) {
+    if (f60_last < 0 || f60_prev < 0) return f60_fail(F60_NO_FRAMES);
+    F60Frame &N = f60_frames[f60_last], &P = f60_frames[f60_prev];
+    static u64 done_seq;
+    if (N.seq == done_seq || g_frame > N.closed_at + 3) return f60_fail(F60_SEEN);
+    done_seq = N.seq;  // (one try a frame)
+    if (g_frame < f60_stereo_until) return f60_fail(F60_STEREO);
+    if (N.full || P.full) return f60_fail(F60_FULL);
+    if (N.scale != res_scale || P.scale != res_scale || N.tex_gen != g_texcache_erased || N.prog_gen != g_shader_cache_flushes)
+        return f60_fail(F60_CACHES);
+    const int nx = (int)N.ops.size() - 1;
+    const F60Op &X = N.ops[nx];  // the top screen's transfer
+    u32 l0, p0;
+    Display *dsp = display_at(top_vaddr, &l0, &p0);
+    if (!dsp || dsp->in_memory || dsp->out_addr != X.out_paddr || l0 || p0 || dsp->s != res_scale || dsp->out_w != X.out_w || dsp->out_h != X.out_h)
+        return f60_fail(F60_DISPLAY);
+    // its source target's last whole clear before the transfer, and from there only kept draws and fills, one after another
+    const u64 S = X.c_uid;
+    auto live = [&](u64 uid) -> Target * {
+        for (auto &t : targets)
+            if (t->uid == uid) return t.get();
+        return nullptr;
+    };
+    // Where the window starts: the source target's last whole clear before the transfer, or, in a game that clears nothing (it draws
+    // over the whole picture each frame), the frame's start, the twin then beginning as a copy of the target's own pixels (frame N's
+    // final picture: whatever the window's draws cover is drawn again, the rest is N's). From there only kept draws and fills, one after
+    // another.
+    int L = -1;
+    for (int i = nx - 1; i >= 0 && L < 0; i--)
+        if (N.ops[i].kind == F60_FILL && N.ops[i].c_uid == S && N.ops[i].row1 <= N.ops[i].row0) L = i;
+    Target *realS = nullptr;
+    if (L < 0) {
+        realS = live(S);
+        if (!realS || realS->version != X.c_v1 || !realS->tex) return f60_fail(F60_NO_CLEAR);  // (drawn to again since its transfer)
+    }
+    struct Dep {
+        u64 uid;
+        int first, init;  // init: its whole clear, or -1 (a copy of its own pixels)
+        u32 w, h, fmt;
+        Target *twin, *real;
+    } deps[4];
+    int nd = 0;
+    u64 v = 0;
+    bool have_v = L >= 0;
+    if (have_v) v = N.ops[L].c_v1;
+    for (int i = L + 1; i < nx; i++) {
+        const F60Op &o = N.ops[i];
+        if (o.kind == F60_XFER || o.c_uid != S) continue;
+        if (have_v && o.c_v0 != v) return f60_fail(F60_OTHER_WRITES);
+        have_v = true;
+        v = o.c_v1;
+        if (o.kind != F60_DRAW) continue;
+        if (!N.draws[o.draw].replayable) return f60_fail(F60_ODD_DRAW);
+        if (!o.d_uid) continue;
+        bool have = false;
+        for (int k = 0; k < nd; k++) have |= deps[k].uid == o.d_uid;
+        if (have) continue;
+        if (nd == 4) return f60_fail(F60_DEPTH);
+        deps[nd++] = {o.d_uid, i, -1, o.w, o.h, o.dfmt, nullptr, nullptr};
+    }
+    if (!have_v || v != X.c_v0) return f60_fail(F60_OTHER_WRITES);  // (nothing drawn, or written after its last kept draw)
+    // each depth buffer those draws use: from its last whole clear before the first of them (or, with none, from the frame's start
+    // as a copy of its own pixels), written only by them and by fills
+    for (int k = 0; k < nd; k++) {
+        const u64 D = deps[k].uid;
+        int j = deps[k].first - 1;
+        for (; j >= 0; j--) {
+            const F60Op &o = N.ops[j];
+            if (o.kind == F60_FILL && o.c_uid == D) {
+                if (o.row1 > o.row0) return f60_fail(F60_DEPTH);
+                break;
+            }
+            if (o.kind == F60_DRAW && o.d_uid == D && o.d_v1 != o.d_v0) return f60_fail(F60_DEPTH);
+        }
+        deps[k].init = j;
+        bool have_dv = j >= 0;
+        u64 dv = have_dv ? N.ops[j].c_v1 : 0;
+        for (int i = j + 1; i < nx; i++) {
+            const F60Op &o = N.ops[i];
+            if (o.kind == F60_FILL && o.c_uid == D) {
+                if (have_dv && o.c_v0 != dv) return f60_fail(F60_DEPTH);
+                have_dv = true, dv = o.c_v1;
+            } else if (o.kind == F60_DRAW && o.d_uid == D) {
+                if ((have_dv && o.d_v0 != dv) || ((o.c_uid != S || i <= L) && o.d_v1 != o.d_v0)) return f60_fail(F60_DEPTH);
+                have_dv = true, dv = o.d_v1;
+            }
+        }
+        if (j < 0) {
+            deps[k].real = live(D);
+            if (!deps[k].real || deps[k].real->version != dv || !deps[k].real->tex) return f60_fail(F60_DEPTH);
+        }
+    }
+    // what is done again, in order: the depth buffers' first clears, then the window
+    static std::vector<int> plan;
+    plan.clear();
+    for (int k = 0; k < nd; k++)
+        if (deps[k].init >= 0 && deps[k].init < L) plan.push_back(deps[k].init);
+    for (int i = std::max(L, 0); i < nx; i++) {
+        const F60Op &o = N.ops[i];
+        if (o.kind == F60_XFER) continue;
+        bool want = o.c_uid == S;
+        for (int k = 0; k < nd; k++) want |= o.kind == F60_FILL && o.c_uid == deps[k].uid && i > deps[k].init;
+        if (want) plan.push_back(i);
+    }
+    for (auto &x : f60_twins) x.used = false;
+    Target *tS = f60_twin(X.w, X.h, X.fmt, false);
+    if (!tS) return f60_fail(F60_TWINS);
+    for (int k = 0; k < nd; k++)
+        if (!(deps[k].twin = f60_twin(deps[k].w, deps[k].h, deps[k].fmt, true))) return f60_fail(F60_TWINS);
+    {  // the twins with no clear of their own begin as their target's pixels
+        const GLsizei Sc = (GLsizei)res_scale;
+        if (realS) glCopyImageSubData(realS->tex, GL_TEXTURE_2D, 0, 0, 0, 0, tS->tex, GL_TEXTURE_2D, 0, 0, 0, 0, X.w * Sc, X.h * Sc, 1);
+        for (int k = 0; k < nd; k++)
+            if (deps[k].real)
+                glCopyImageSubData(deps[k].real->tex, GL_TEXTURE_2D, 0, 0, 0, 0, deps[k].twin->tex, GL_TEXTURE_2D, 0, 0, 0, 0, deps[k].w * Sc,
+                                   deps[k].h * Sc, 1);
+    }
+    auto twin_of = [&](u64 uid) -> Target * {
+        if (uid == S) return tS;
+        for (int k = 0; k < nd; k++)
+            if (deps[k].uid == uid) return deps[k].twin;
+        return nullptr;
+    };
+    // the frame before's draws, to match
+    static std::unordered_map<u64, u32> before;
+    before.clear();
+    for (u32 i = 0; i < P.draws.size(); i++) before.emplace(P.draws[i].key, i);
+
+    if (raster_batch_nonempty()) raster_flush();  // (the next frame's, drawn first, as it came)
+    static V4 save_f[96], save_def[16];
+    static bool save_b[16];
+    static u8 save_i[4][4];
+    static float save_left[16][4], uf[96][4];
+    memcpy(save_f, g.vs.f, sizeof save_f), memcpy(save_def, g.default_attr, sizeof save_def);
+    memcpy(save_b, g.vs.b, sizeof save_b), memcpy(save_i, g.vs.i, sizeof save_i), memcpy(save_left, shader_left, sizeof save_left);
+    const int log_was = frame_log;
+    frame_log = 0;
+    f60_replaying = true;
+    f60_rep_bytes = N.bytes.data();
+    u32 draws = 0, matched = 0, blended = 0;
+    for (int i : plan) {
+        const F60Op &o = N.ops[i];
+        if (o.kind == F60_FILL) {
+            if (Target *t = twin_of(o.c_uid)) clear_target_rows(*t, o.pat, o.row0, o.row1);
+            continue;
+        }
+        const F60Draw &r = N.draws[o.draw];
+        draws++;
+        auto it = before.find(r.key);
+        if (it != before.end()) {
+            matched++;
+            if (fps60::blend_uniforms(P.draws[it->second].f, r.f, 0.5f, uf)) blended++;
+        } else {
+            memcpy(uf, r.f, sizeof uf);
+        }
+        memcpy(g.vs.f, uf, sizeof uf);
+        memcpy(g.vs.b, r.b, sizeof r.b), memcpy(g.vs.i, r.i, sizeof r.i);
+        memcpy(g.default_attr, r.def, sizeof r.def), memcpy(shader_left, r.left, sizeof r.left);
+        f60_rep = &r;
+        f60_rep_c = tS;
+        f60_rep_dt = o.d_uid ? twin_of(o.d_uid) : nullptr;
+        Gx2Draw d = r.d;
+        d.ds = &r.ds;
+        if (!gl_draw(d)) f60_draw_fail++;
+    }
+    f60_rep = nullptr;
+    f60_replaying = false;
+    frame_log = log_was;
+    memcpy(g.vs.f, save_f, sizeof save_f), memcpy(g.default_attr, save_def, sizeof save_def);
+    memcpy(g.vs.b, save_b, sizeof save_b), memcpy(g.vs.i, save_i, sizeof save_i), memcpy(shader_left, save_left, sizeof save_left);
+
+    // the transfer, from the twin, into a picture of our own of the display image's size
+    const GLint Sc = (GLint)res_scale;
+    if (!f60_disp_tex || f60_disp_w != X.out_w * res_scale || f60_disp_h != X.out_h * res_scale) {
+        if (f60_disp_tex) glDeleteTextures(1, &f60_disp_tex);
+        f60_disp_w = X.out_w * res_scale, f60_disp_h = X.out_h * res_scale;
+        glGenTextures(1, &f60_disp_tex);
+        glBindTexture(GL_TEXTURE_2D, f60_disp_tex);
+        glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, f60_disp_w, f60_disp_h);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    }
+    if (!src_fbo) glGenFramebuffers(1, &src_fbo);
+    if (!disp_fbo) glGenFramebuffers(1, &disp_fbo);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, src_fbo);
+    glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, tS->tex, 0);
+    glReadBuffer(GL_COLOR_ATTACHMENT0);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, disp_fbo);
+    glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, f60_disp_tex, 0);
+    glDisable(GL_SCISSOR_TEST);
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    const GLint y0 = (GLint)(tS->h - X.row0 - X.out_h0);
+    glBlitFramebuffer(0, y0 * Sc, X.out_w0 * Sc, (y0 + X.out_h0) * Sc, 0, 0, X.out_w * Sc, X.out_h * Sc, GL_COLOR_BUFFER_BIT,
+                      X.linear ? GL_LINEAR : GL_NEAREST);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, 0);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
+    state_valid = pipe_valid = false;
+    check_gl("the 60 fps option's in-between frame");
+    f60_show = true;
+    f60_show_out = dsp->out_addr;
+    f60_made++;
+    f60_draws += draws, f60_matched += matched, f60_blended += blended;
+    static u32 told;
+    if (told < 3) {
+        told++;
+        LOG("[fps60] an in-between frame: %u draws drawn again (of %zu kept, %zu operations), %u matched to the frame before, %u with a "
+            "transform blended\n", draws, N.draws.size(), N.ops.size(), matched, blended);
+    }
+    return true;
+}
+}  // namespace
+
+// (any thread) the per-game option
+void gl_fps60_set(bool on) { f60_want = on; }
+// (the GPU thread, before gl_present, at a VBlank where a steady 30 fps game shows a new frame) the in-between picture of the top
+// screen, which shows at top_vaddr: made, and gl_present shows it in place of the game's this once. False: not made (the log says why)
+bool gl_fps60_blend(u32 top_vaddr) {
+    if (!active || !gl_ready || !f60_want.load(std::memory_order_relaxed)) return false;
+    const bool made = f60_make(top_vaddr);
+    static u64 last_log;
+    if (g_frame >= last_log + 600) {
+        last_log = g_frame;
+        char why[400];
+        int n = 0;
+        why[0] = 0;
+        for (int i = 0; i < F60_REASONS; i++)
+            if (f60_not[i] && n < (int)sizeof why - 80) n += snprintf(why + n, sizeof why - n, "%s%u %s", n ? ", " : "", f60_not[i], k_f60_not[i]);
+        LOG("[fps60] last 10 s: %u in-between frames; draws drawn again %llu, matched %llu, with a transform blended %llu, failed %u%s%s\n",
+            f60_made, (unsigned long long)f60_draws, (unsigned long long)f60_matched, (unsigned long long)f60_blended, f60_draw_fail,
+            n ? "; not made: " : "", why);
+        f60_made = f60_draw_fail = 0;
+        f60_draws = f60_matched = f60_blended = 0;
+        memset(f60_not, 0, sizeof f60_not);
+    }
+    return made;
+}
+
 void materialize_displays(u32 paddr, u32 size) {
     for (auto &d : displays)
         if (!d.in_memory && overlaps(d.out_addr, d.out_size, paddr, size)) materialize(d);
@@ -4584,6 +5076,7 @@ bool metal_defer_transfer(u32 in_paddr, u32 out_paddr, u32 in_dims, u32 out_dims
     glBlitFramebuffer(0, y0 * S, out_w0 * S, (y0 + out_h0) * S, 0, 0, out_w * S, out_h * S, GL_COLOR_BUFFER_BIT, hs || vs ? GL_LINEAR : GL_NEAREST);
     glBindFramebuffer(GL_READ_FRAMEBUFFER, 0);
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
+    if (f60_want.load(std::memory_order_relaxed)) f60_record_xfer(*src, row0, out_paddr, out_w0, out_h0, out_w, out_h, flip, hs || vs);
     deferred_count++;
     check_gl("a display transfer");
     return true;
@@ -4675,6 +5168,7 @@ void rescale(u32 s) {
     targets.clear();
     for (auto &d : displays) glDeleteTextures(1, &d.tex);
     displays.clear();
+    f60_drop_twins();  // (and the 60 fps option's frames: their targets are gone)
     LOG("[gl] internal resolution %ux -> %ux (%s)\n", res_scale, s, appletGetOperationMode() == AppletOperationMode_Console ? "docked" : "handheld");
     res_scale = s;
 }
@@ -4883,7 +5377,8 @@ void gl_present(const kernel::FramebufferInfo *fb, const int (*rects)[7], int nr
         if (d && !d->in_memory) {
             glUseProgram(prog_gpu);
             present_uniforms((GLint)d->out_w, (GLint)d->out_h, d->flip ? 1 : 0, widths[s], (GLint)d->s, (GLint)pixel0, (GLint)line0);
-            glBindTexture(GL_TEXTURE_2D, d->tex);
+            // (the 60 fps option: the in-between picture of the top screen, once, in place of the game's)
+            glBindTexture(GL_TEXTURE_2D, s == 0 && f60_show && d->out_addr == f60_show_out ? f60_disp_tex : d->tex);
         } else {
             static std::vector<u32> px;
             px.resize(400 * 240);
@@ -4984,6 +5479,8 @@ void gl_present(const kernel::FramebufferInfo *fb, const int (*rects)[7], int nr
         glDisable(GL_BLEND);
         (void)ov_loc;
     }
+    f60_show = false;
+    if (!f60_want.load(std::memory_order_relaxed) && f60_last >= 0) f60_drop_twins();  // (turned off: its memory back)
     const u64 swap_t0 = now_ns();
     eglSwapBuffers(egl_display, egl_surface);
     const u64 swap_dt = now_ns() - swap_t0;

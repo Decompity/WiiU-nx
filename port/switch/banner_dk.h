@@ -30,4 +30,6 @@ bool nx_banner_dk_model(const banner3d::Model *model) NX_BANNER_DK_API;
 bool nx_banner_dk_frame(const std::uint32_t *canvas, const banner3d::Frame *frame, int x, int y, int w, int h) NX_BANNER_DK_API;
 // Everything closed, the window free again (the game's own renderer takes it next).
 void nx_banner_dk_close() NX_BANNER_DK_API;
+// (Switch 2, banner_gl.cpp) after nx_banner_dk_close: the EGL display terminated too, the GPU let go for a renderer that isn't OpenGL
+void nx_banner_gl_release() NX_BANNER_DK_API;
 }

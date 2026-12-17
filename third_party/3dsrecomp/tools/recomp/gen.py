@@ -25,6 +25,7 @@ def fname(key):
 
 
 _FUNCTION = re.compile(r'\b[ft]_[0-9a-f]{8}\b')  # (a name fname gives)
+A64_MARK = '\0a64\n'  # how a function's text that is AArch64 assembly (a64.py) starts, on its way to the files
 
 
 def code_head(names):
@@ -762,6 +763,8 @@ class Emitter:
         # tells the runtime (rt_probe, core.cpp), which logs the registers there the first times and then how often: which way a
         # game's or a mod's code goes, without a debugger (a mod's menu on the wrong screen, 2026-12-08). Not for a game's release.
         self.probes = {int(x, 16) & ~1 for x in os.environ.get('RECOMP_PROBE', '').replace(' ', ',').split(',') if x.strip()}
+        # RECOMP_A64=1 (experimental): every function the AArch64 backend (a64.py) can lower is written as assembly, the rest as C
+        self.a64 = os.environ.get('RECOMP_A64') == '1'
 
     def is_safe(self, addr):
         return any(lo <= (addr & ~1) < hi for lo, hi in self.safe_ranges)
@@ -797,6 +800,10 @@ class Emitter:
         addrs = sorted(insts)
         out_mask = self.custom_out.get(key, 0) if abi else 0
         self.override = {}
+        if self.a64 and abi and not th and self.flag_opt:
+            text = self.try_a64(key, insts, addrs, th, start, out_mask)
+            if text is not None:
+                return text
         fused = self.fuse_compares(insts, th, start) if self.flag_opt else {}
         try:
             return self._emit_function(key, insts, addrs, th, start, out_mask, fused)
@@ -867,39 +874,9 @@ class Emitter:
                 labels.add(a + i.size) if False else None
         resume = [] if abi else sorted(set(resume))
         labels |= set(resume)
-        regs = set()
-        vregs = set()
-        uses_flags = False
-        uses_q = uses_ge = uses_fpsr = False
-        for i in insts.values():
-            regs |= i.regs()
-            vregs |= i.vregs()
-            txt = ' '.join(i.code)
-            if not uses_flags and (i.cond != 14 or 'nf' in txt or 'zf' in txt or 'cf' in txt or 'vf' in txt):
-                uses_flags = True
-            if not uses_q and 'qf' in txt:
-                uses_q = True
-            if not uses_ge and 'ge' in txt.replace('ge(', ''):
-                uses_ge = True
-            if not uses_fpsr and 'fpsr' in txt:
-                uses_fpsr = True
-        regs.discard(15)
-        # A piece that leaves by a branch into another one hands its registers on through c->r (SO before the tail call), so
-        # what its first instruction pushes isn't only its own: a code patch's hook (the game branches into it mid-function: push
-        # everything, call, pop everything, the instruction it replaced, branch back) loaded them as 0 and gave the rest of the
-        # game's function zeros in r4-r11. one code mod's characters stood still and the pad did nothing (2026-12-07).
-        leaves = abi and any((i.kind == B and ((i.target | th) in self.an.funcs) and i.target != start) or
-                             (i.falls_through and i.addr + i.size not in insts) for i in insts.values())  # (falls into the next one)
-        if abi and any(i.kind in (CALL, ICALL) for i in insts.values()):
-            # Callees leave c->r stale for what the ABI lets them change, so anything that calls keeps its own sp. A piece
-            # of a split function (no prologue of its own) must also carry every callee-saved register on to the next piece.
-            regs.add(13)
-            if leaves or not self.prologue_saved(start, th):
-                regs |= set(range(4, 12))
-        regs |= mask_regs(out_mask)  # kept in locals, so whatever it calls can't disturb them on the way back
-        vregs |= mask_vregs(out_mask)
-        regs = sorted(regs)
-        vregs = sorted(vregs)
+        fr = self.frame_facts(key, insts, th, start, out_mask)
+        regs, vregs, uses_flags, uses_q, uses_ge, uses_fpsr, leaves, unloaded = (
+            fr[k] for k in ('regs', 'vregs', 'uses_flags', 'uses_q', 'uses_ge', 'uses_fpsr', 'leaves', 'unloaded'))
         self.cur_regs, self.cur_vregs = regs, vregs
         fn = fname(key)
         out = []
@@ -922,7 +899,6 @@ class Emitter:
             si.append('S%d = c->s[%d];' % (v, v))
         out.append('void %s(CPU *c, u32 entry) {' % fn)
         decl = []
-        unloaded = self.prologue_saved(start, th) - mask_regs(self.custom_in.get(key, 0) | out_mask) if abi and not leaves else set()
         if regs:
             decl.append('u32 ' + ', '.join(('r%d = 0' % r) if r in unloaded else 'r%d = c->r[%d]' % (r, r) for r in regs) + ';')
         if uses_flags and abi and key not in self.flag_returning and key not in self.flag_reading_entries:
@@ -1008,6 +984,61 @@ class Emitter:
         self.stats['functions'] += 1
         self.stats['instructions'] += len(insts)
         return '\n'.join(out)
+
+    def frame_facts(self, key, insts, th, start, out_mask):
+        """what a function keeps where, for the C and the asm backends alike: the registers it holds (in C locals / host registers),
+        the state it uses, whether it leaves into another function, the callee-saved registers it starts with as 0"""
+        abi = self.cur_abi
+        regs = set()
+        vregs = set()
+        uses_flags = False
+        uses_q = uses_ge = uses_fpsr = False
+        for i in insts.values():
+            regs |= i.regs()
+            vregs |= i.vregs()
+            txt = ' '.join(i.code)
+            if not uses_flags and (i.cond != 14 or 'nf' in txt or 'zf' in txt or 'cf' in txt or 'vf' in txt):
+                uses_flags = True
+            if not uses_q and 'qf' in txt:
+                uses_q = True
+            if not uses_ge and 'ge' in txt.replace('ge(', ''):
+                uses_ge = True
+            if not uses_fpsr and 'fpsr' in txt:
+                uses_fpsr = True
+        regs.discard(15)
+        # A piece that leaves by a branch into another one hands its registers on through c->r (SO before the tail call), so
+        # what its first instruction pushes isn't only its own: a code patch's hook (the game branches into it mid-function: push
+        # everything, call, pop everything, the instruction it replaced, branch back) loaded them as 0 and gave the rest of the
+        # game's function zeros in r4-r11. one code mod's characters stood still and the pad did nothing (2026-12-07).
+        leaves = abi and any((i.kind == B and ((i.target | th) in self.an.funcs) and i.target != start) or
+                             (i.falls_through and i.addr + i.size not in insts) for i in insts.values())  # (falls into the next one)
+        if abi and any(i.kind in (CALL, ICALL) for i in insts.values()):
+            # Callees leave c->r stale for what the ABI lets them change, so anything that calls keeps its own sp. A piece
+            # of a split function (no prologue of its own) must also carry every callee-saved register on to the next piece.
+            regs.add(13)
+            if leaves or not self.prologue_saved(start, th):
+                regs |= set(range(4, 12))
+        regs |= mask_regs(out_mask)  # kept in locals, so whatever it calls can't disturb them on the way back
+        vregs |= mask_vregs(out_mask)
+        unloaded = self.prologue_saved(start, th) - mask_regs(self.custom_in.get(key, 0) | out_mask) if abi and not leaves else set()
+        return {'regs': sorted(regs), 'vregs': sorted(vregs), 'uses_flags': uses_flags, 'uses_q': uses_q, 'uses_ge': uses_ge,
+                'uses_fpsr': uses_fpsr, 'leaves': leaves, 'unloaded': unloaded, 'out_mask': out_mask}
+
+    def try_a64(self, key, insts, addrs, th, start, out_mask):
+        """the function as AArch64 assembly (a64.py), or None when it uses something not lowered there (it is then C, as ever)"""
+        from . import a64
+        fr = self.frame_facts(key, insts, th, start, out_mask)
+        try:
+            fn = a64.Fn(self, key, insts, addrs, fr)
+            text = fn.emit()
+        except a64.Unsupported as ex:
+            self.stats['a64_no: ' + re.sub(r'\b[0-9a-f]{8}\b', '', str(ex)).strip()] += 1
+            return None
+        for k, v in fn.stats.items():
+            self.stats[k] += v
+        self.undefined += fn.undefined
+        self.entries.append((key, fname(key), 0))
+        return A64_MARK + text
 
     def emit_ins(self, i, key, insts):
         th = key & 1
@@ -1393,7 +1424,7 @@ class Emitter:
         the files together to take in"""
         self.entries, self.stats, self.undefined = [], defaultdict(int), []
         srcs = [self.emit_function(k) for k in keys]
-        return '\n\n'.join(srcs), [len(s) for s in srcs], [self.named(s) for s in srcs], self.entries, dict(self.stats), self.undefined
+        return '\n\n'.join(srcs), [len(s) for s in srcs], [[] if s.startswith(A64_MARK) else self.named(s) for s in srcs], self.entries, dict(self.stats), self.undefined
 
     BATCH = 48  # functions a process takes at a time
 
@@ -1415,28 +1446,42 @@ class Emitter:
                 print('functions outside the calling convention: %d take registers, %d hand them back' % (len(cin), len(cout)))
             print('flag-returning functions: %d, entries reading flags: %d' % (len(fr), len(fre)))
             del facts
+            if self.a64:  # (for a64's differential test: whose flags mean something at a call or a return)
+                os.makedirs(self.outdir, exist_ok=True)
+                with open(os.path.join(self.outdir, 'a64_marks.txt'), 'w') as f:
+                    f.write(''.join('fr %x\n' % k for k in sorted(fr)) + ''.join('fre %x\n' % k for k in sorted(fre)))
             self.do_marks((fr, fre, cin, cout))
             pool.tell('marks', (fr, fre, cin, cout))
         os.makedirs(self.outdir, exist_ok=True)
         for f in os.listdir(self.outdir):
-            if f.startswith('code_') and f.endswith('.c'):
+            if f.startswith('code_') and (f.endswith('.c') or f.endswith('.s')):
                 os.remove(os.path.join(self.outdir, f))
         files = []
         chunk = []
+        chunk_s = []  # the file's functions that are assembly (a64.py): its code_NNN.s
         uses = set()  # the functions the file being put together names
         n = 0
         def flush():
-            nonlocal chunk, n
-            if not chunk:
+            nonlocal chunk, chunk_s, n
+            if not chunk and not chunk_s:
                 return
-            path = os.path.join(self.outdir, 'code_%03d.c' % n)
-            with open(path, 'w') as f:
-                f.write(code_head(uses))
-                f.write('\n\n'.join(chunk))
-                f.write('\n')
-            files.append(path)
+            if chunk:
+                path = os.path.join(self.outdir, 'code_%03d.c' % n)
+                with open(path, 'w') as f:
+                    f.write(code_head(uses))
+                    f.write('\n\n'.join(chunk))
+                    f.write('\n')
+                files.append(path)
+            if chunk_s:
+                path = os.path.join(self.outdir, 'code_%03d.s' % n)
+                with open(path, 'w') as f:
+                    f.write('\t.text\n')
+                    f.write('\n\n'.join(chunk_s))
+                    f.write('\n')
+                files.append(path)
             n += 1
             chunk = []
+            chunk_s = []
             uses.clear()
         size = 0
         entries, stats, undefined = [], defaultdict(int), []
@@ -1445,23 +1490,20 @@ class Emitter:
             undefined += part_undefined
             for name, count in part_stats.items():
                 stats[name] += count
-            # a file ends after the function that takes it past 1.5 MB: the batch's text is cut there, and only there.
-            # (So a function that appears or goes moves the ends of the files after it, until one falls where it was: with a large
-            # program's real lengths, 1 file changed in half the cases, 5 on average, 17 of 556 or fewer in 95%. Ends tied to
-            # address lines would make that 1, but put every function in other company, so every file would compile again once.)
-            start = at = 0
+            # a file ends after the function that takes it past 1.5 MB (C and assembly counted together)
+            at = 0
             for length, named in zip(lengths, names):
-                at += length
+                src = text[at:at + length]
+                at += length + 2  # (the empty line between two functions)
                 size += length
-                uses.update(named)
+                if src.startswith(A64_MARK):
+                    chunk_s.append(src[len(A64_MARK):])
+                else:
+                    chunk.append(src)
+                    uses.update(named)
                 if size > 1_500_000:
-                    chunk.append(text[start:at])
                     flush()
                     size = 0
-                    start = at + 2
-                at += 2  # (the empty line between two functions)
-            if start < len(text):
-                chunk.append(text[start:])
         flush()
         self.entries, self.stats, self.undefined = entries, stats, undefined
         # every function's prototype, for table.c, which names them all (the code files have their own: code_head)
@@ -1537,17 +1579,51 @@ def whole_pieces(an, keys, ranges, log=print):
     on with a stack pointer 32 bytes low. The game ended at "jump to 00000000" when a chest's item was taken (2026-12-09)."""
     starts = sorted(set(k & ~1 for k in keys))
     out = []
+    memo = {}
+
+    def pops(key):
+        insts, _ = an.explore(key)
+        if key & 1:
+            return any((i.word & 0xFE00) == 0xBC00 for i in insts.values())
+        return any((i.word & 0x0FFF0000) == 0x08BD0000 for i in insts.values())
+
+    def pushes_first(key):
+        i = an.decode(key & ~1, key & 1)
+        return i is not None and ((i.word & 0xFE00) == 0xB400 if key & 1 else (i.word & 0x0FFF0000) == 0x092D0000)
+
+    def goes_on(key):
+        """the pieces the code at key runs on into: past its end, or by a jump"""
+        insts, _ = an.explore(key)
+        start, th = key & ~1, key & 1
+        for a, i in insts.items():
+            nxt = a + i.size
+            if i.falls_through and nxt not in insts and (nxt | th) in an.funcs:
+                yield nxt | th
+            if i.kind == B and i.target is not None and i.target != start and (i.target | th) in an.funcs:
+                yield i.target | th
 
     def unframed(key):
         # A piece of the function before it, not a function of its own that happens to follow a call that never returns: it
         # saves no lr at its start, yet takes registers off the stack (ldm sp!, {...}; Thumb pop). Without this test game K's
         # range grew by 360 KB of functions that end in such calls.
+        # The piece that takes them off may come later: a game's function in fourteen pieces was cut two before its last one, the
+        # range stayed as it was, and its caller's stack pointer was 112 bytes low from there on: "jump to 0000002e" (2026-12-16).
+        if key in memo:
+            return memo[key]
+        memo[key] = False
         if an.saves_lr(key):
             return False
-        insts, _ = an.explore(key)
-        if key & 1:
-            return any((i.word & 0xFE00) == 0xBC00 for i in insts.values())
-        return any((i.word & 0x0FFF0000) == 0x08BD0000 for i in insts.values())
+        seen, todo = {key}, [key]
+        while todo:
+            k = todo.pop()
+            if pops(k):
+                memo[key] = True
+                return True
+            for n in goes_on(k):
+                if n not in seen and not an.saves_lr(n) and not pushes_first(n):
+                    seen.add(n)
+                    todo.append(n)
+        return False
     for lo, hi in ranges:
         while True:
             more = hi
@@ -1576,11 +1652,9 @@ def whole_pieces(an, keys, ranges, log=print):
             start, th = k & ~1, k & 1
             if not any(lo <= start < hi for lo, hi in out):
                 continue
-            insts, _ = an.explore(k)
-            for a, i in insts.items():
-                nxt = a + i.size
-                if (i.falls_through and nxt not in insts and (nxt | th) in an.funcs
-                        and not any(lo <= nxt < hi for lo, hi in out) and unframed(nxt | th)):
+            for n in goes_on(k):
+                nxt = n & ~1
+                if not any(lo <= nxt < hi for lo, hi in out) and not pushes_first(n) and unframed(n):
                     j = bisect.bisect_right(starts, nxt)
                     new.add((nxt, starts[j] if j < len(starts) else nxt + 4))
         if not new:

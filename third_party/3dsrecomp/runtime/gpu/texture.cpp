@@ -140,6 +140,7 @@ u32 g_tex_decodes = 0;
 double g_tex_hash_ms = 0;  // checking textures for changes (the Switch build logs these)
 u64 g_tex_hash_bytes = 0;
 
+u32 g_texcache_erased;  // entries freed (texcache_trim): a pointer kept to one may be gone (gl_backend.cpp's 60 fps)
 static bool trust_invalidations = false;
 static u64 use_counter = 1;
 
@@ -204,6 +205,7 @@ void texcache_trim() {
         if (it->second->last_use + keep < use_counter) {
             for (auto &l : it->second->lv) total_bytes -= l.data.size() * 4;
             it = cache.erase(it);
+            g_texcache_erased++;
         } else {
             ++it;
         }
