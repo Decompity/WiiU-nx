@@ -407,6 +407,7 @@ struct Tex {
     int desc = 0, desc_stencil = 0, sampler = 0;
     GLenum min_filter = GL_NEAREST_MIPMAP_LINEAR, mag_filter = GL_LINEAR;
     bool stencil_mode = false;  // GL_DEPTH_STENCIL_TEXTURE_MODE is GL_STENCIL_INDEX
+    bool alpha_one = false;     // GL_TEXTURE_SWIZZLE_A is GL_ONE: sampled, its alpha is 1 (a 3DS colour buffer that has none)
 };
 struct Sampler {
     bool alive = false, dirty = true;
@@ -578,6 +579,7 @@ void tex_storage(Tex &t, bool ds, u32 w, u32 h, u32 levels) {
     t.has_img = true;
     if (sync_tex && (u64)w * h >= 256 * 1024) submit(true);
     DkImageView v = view_of(t);
+    if (t.alpha_one && !ds) v.swizzle[3] = DkImageSwizzle_One;  // (only the view shaders sample through: a target's own is view_of)
     dkImageDescriptorInitialize(&image_desc[t.desc], &v, false, false);
     if (ds) {
         v = view_of(t, 0, true);
@@ -705,9 +707,16 @@ void loose_list() {
 }
 void pack_preload(u64 pack_size);  // below
 void game_pack_load();  // below
+int no_inline = 0;  // (dkgl.txt, a test: inline = 0) nothing compiled behind the loading bar: every shader the card lacks to the compile thread
+int cj_core = 0, cj_prio = 0;  // (dkgl.txt, tests: compile_core, compile_prio) the compile thread's core and priority; 0 and 0: core 0, the lowest
+int no_packs = 0;  // (dkgl.txt, a test: packs = 0) no pack is read and nothing compiled here is kept: a card with no shaders, each start
 void pack_open() {
     if (pack_read) return;
     pack_read = true;
+    if (no_packs) {
+        LOG("[dk] packs = 0 (a test): no shader pack read, nothing compiled here kept on the card\n");
+        return;
+    }
     char path[96];
     snprintf(path, sizeof path, "%s/pack.bin", k_shader_dir);
     // one handle for reading and for adding: a second open of the file for writing, while this one read it, failed every time (the
@@ -924,6 +933,7 @@ void *pack_writer(void *) {
     return nullptr;
 }
 void pack_add(u64 hash, bool vertex, const void *control, u32 control_size, const void *code, u32 code_size) {
+    if (no_packs) return;
     PackWrite w{hash, vertex, std::string((const char *)control, control_size)};
     w.bytes.append((const char *)code, code_size);
     std::lock_guard<std::mutex> lk(pw_mu);
@@ -969,9 +979,54 @@ const DkglFixedShader *embedded_shader(u64 h, bool vertex) {
 // compiled while the game goes on, its draws meanwhile with the uber shader (a fragment state) or on the CPU (a vertex program), and
 // it's on the card for every start after (its own file, then the pack). Without it every shader a game meets had to be compiled on a
 // PC first: a card that had none ran game K at 5 fps, nearly every draw a stand-in (console, 2026-11-27).
-#ifdef DKGL_DRAKO
-// The Switch 2 has no compiler on the console yet (uam2's libuam2rt takes SPIR-V, not these GLSL texts): what the card lacks is drawn
-// with the stand-ins and its text left for the PC (text_for_pc), which compiles it at the next build. These answer "not compiled".
+#if defined(DKGL_DRAKO) && defined(DKGL_UAM2RT)
+// The Switch 2's: uam2's runtime library (libuam2rt, github.com/ouncebrew/uam2: Mesa's NAK for its GPU), built with Mesa's GLSL
+// compiler in it as the PC's uam2 has (third_party/uam2rt/README-3ds-nx.md): the same texts in, the same .dksh out, behind the names
+// uam has on the Switch. Each compile on a thread of its own, at the caller's priority and on its core, with 8 MB of stack: Mesa's
+// GLSL compiler and NAK recurse, and the callers' stacks (the compile thread's 1 MB, the GPU thread's behind the loading bar) were
+// sized for uam.
+extern "C" {
+bool uam2rt_init(void);
+void *uam2rt_compile_glsl(const char *source, int stage, size_t *out_size, char **out_log);  // (stage: 0 vertex, 4 fragment)
+}
+namespace uam2 {
+struct Job {
+    int vertex;
+    const char *glsl;
+    void *data;
+    size_t size;
+};
+char said[400];  // what the compiler said of the last shader it refused
+void run(void *p) {
+    Job &j = *(Job *)p;
+    static const bool up = uam2rt_init();
+    if (!up) return;
+    char *log = nullptr;
+    j.data = uam2rt_compile_glsl(j.glsl, j.vertex ? 0 : 4, &j.size, &log);
+    if (!j.data) snprintf(said, sizeof said, "%s", log ? log : "nothing");
+    free(log);
+}
+}  // namespace uam2
+extern "C" int uam_compile_mem(int vertex, const char *glsl, void **data, unsigned *size) {
+    uam2::Job j{vertex, glsl, nullptr, 0};
+    Thread t;
+    s32 prio = 0x3b;
+    svcGetThreadPriority(&prio, CUR_THREAD_HANDLE);
+    if (R_SUCCEEDED(threadCreate(&t, uam2::run, &j, nullptr, 8u << 20, prio, (int)svcGetCurrentProcessorNumber()))) {
+        if (R_SUCCEEDED(threadStart(&t))) threadWaitForExit(&t);
+        threadClose(&t);
+    }
+    if (!j.data) return 0;
+    *data = j.data;
+    *size = (unsigned)j.size;
+    return 1;
+}
+extern "C" int uam_compile_file(int, const char *, const char *) { return 0; }  // (nothing here compiles into a file)
+extern "C" const char *uam_id(void) { return "uam2 (libuam2rt)"; }
+extern "C" void uam_set_test(int) {}
+#elif defined(DKGL_DRAKO)
+// A Switch 2 build with no compiler for the console (no libuam2rt when it was built): what the card lacks is drawn with the stand-ins
+// and its text left for the PC (text_for_pc), which compiles it (dk_shaders.py sync). These answer "not compiled".
 extern "C" int uam_compile_file(int, const char *, const char *) { return 0; }
 extern "C" int uam_compile_mem(int, const char *, void **, unsigned *) { return 0; }
 extern "C" const char *uam_id(void) { return "uam2 (the PC's)"; }
@@ -1033,8 +1088,8 @@ void own_compiler_folder() {
 }
 }  // namespace
 extern "C" {
-#ifdef DKGL_DRAKO
-int dkgl_compile_here = 0;           // (the Switch 2: shaders only from the PC, no compiler here yet)
+#if defined(DKGL_DRAKO) && !defined(DKGL_UAM2RT)
+int dkgl_compile_here = 0;           // (a Switch 2 build without libuam2rt: shaders only from the PC)
 #else
 int dkgl_compile_here = 1;           // (dkgl.txt: compile) 0: shaders only from the PC
 #endif
@@ -1205,6 +1260,9 @@ void compile_main(void *) {
         if (said++ < 40 || !ok)
             LOG("[dk] compiled here: %c_%016llx in %llu ms%s\n", j.vertex ? 'v' : 'f', (unsigned long long)j.hash,
                 (unsigned long long)(ns / 1000000), ok ? "" : " - FAILED (uam refused it: its text is in the card's folder for the PC)");
+#if defined(DKGL_DRAKO) && defined(DKGL_UAM2RT)
+        if (!ok && said < 60) LOG("[dk] the compiler said: %.380s\n", uam2::said);
+#endif
     }
 }
 
@@ -1245,12 +1303,12 @@ void compile_later(u64 key, u64 hash, bool vertex, const char *src, size_t len) 
         // core 0 at the lowest priority (0x3f, or the lowest this process may use: low_prio): what the others there leave of it. At 0x3b, libnx's default, it took turns with the GPU
         // worker on that core, about 80 ms a shader, and the frames that waited for that worker's vertices dropped (game K, Switch 1,
         // 2026-12-08: no shader_wait method helped). 1 MB of stack: Mesa's compiler recurses.
-        int prio = low_prio(0x3f);
-        Result rc = threadCreate(&cj_thread, compile_main, nullptr, nullptr, 1u << 20, prio, 0);
-        if (R_FAILED(rc) && prio != 0x3b) rc = threadCreate(&cj_thread, compile_main, nullptr, nullptr, 1u << 20, prio = 0x3b, 0);
+        int prio = cj_prio ? cj_prio : low_prio(0x3f);
+        Result rc = threadCreate(&cj_thread, compile_main, nullptr, nullptr, 1u << 20, prio, cj_core);
+        if (R_FAILED(rc) && prio != 0x3b) rc = threadCreate(&cj_thread, compile_main, nullptr, nullptr, 1u << 20, prio = 0x3b, cj_core);
         if (R_SUCCEEDED(rc)) {
             threadStart(&cj_thread);
-            LOG("[dk] compile thread made at priority %#x\n", prio);
+            LOG("[dk] compile thread made at priority %#x, core %d\n", prio, cj_core);
         } else
             LOG("[dk] no compile thread (%#x): shaders only from the PC\n", rc);
     }
@@ -1318,7 +1376,7 @@ const ShaderEnt *find_shader(bool vertex, const char *src, size_t len) {
         f = fmemopen((void *)e->data, e->size, "rb"), packed = true;
         snprintf(path, sizeof path, "%c_%016llx in the build", vertex ? 'v' : 'f', (unsigned long long)h);
         if (!f) f = fopen(path, "rb"), packed = false;
-    } else if (take_compiled(key, made) || (::dkgl_compile_inline && !by_name && compile_inline(key, vertex, src, len, made))) {
+    } else if (take_compiled(key, made) || (::dkgl_compile_inline && !no_inline && !by_name && compile_inline(key, vertex, src, len, made))) {
         f = fmemopen(made.data(), made.size(), "rb");
         snprintf(path, sizeof path, "%c_%016llx compiled here", vertex ? 'v' : 'f', (unsigned long long)h);
     } else if (loose_dksh.count(key)) {  // (only one the card has: see loose_list)
@@ -1734,15 +1792,35 @@ struct Pass {
 };
 
 // the block this file's shaders read (binding 3 of the fragment stage): a scale, a mode and a stencil bit
-u32 zblit_block(float sx, float sy, int mode, int bit) {
+u32 zblit_block(float sx, float sy, int mode, int bit, float ox = 0, float oy = 0) {
     struct {
         float scale[4];
         s32 mode[4];
-    } b = {{sx, sy, 0, 0}, {mode, bit, 0, 0}};
+    } b = {{sx, sy, ox, oy}, {mode, bit, 0, 0}};
     const u32 off = scratch.take(DK_UNIFORM_BUF_ALIGNMENT, DK_UNIFORM_BUF_ALIGNMENT);
     memcpy(scratch.cpu + off, &b, sizeof b);
     dkCmdBufBindUniformBuffer(cmd, DkStage_Fragment, 3, scratch.gpu + off, DK_UNIFORM_BUF_ALIGNMENT);
     return off;
+}
+
+// A rectangle of a depth image from one of another, at any size. Its stencil is left as it is.
+struct ZRect {
+    s32 x, y, w, h;
+};
+void fill_depth_rect(Tex &dst, const ZRect &d, Tex &src, const ZRect &s) {
+    Pass p;
+    p.begin(nullptr, &dst, dst.w, dst.h);
+    const DkScissor sc{(u32)d.x, (u32)d.y, (u32)d.w, (u32)d.h};
+    dkCmdBufSetScissors(cmd, 0, &sc, 1);
+    const float sx = (float)s.w / d.w, sy = (float)s.h / d.h;
+    if (p.shaders(shader_text::zdepth_fs)) {
+        zblit_block(sx, sy, 0, 0, s.x - d.x * sx, s.y - d.y * sy);
+        p.texture(src, false);
+        p.depth_stencil(true, 0);
+        p.draw();
+    }
+    dkCmdBufBarrier(cmd, DkBarrier_None, DkInvalidateFlags_Zcull);  // (as below)
+    p.end();
 }
 
 // A depth and stencil image filled from another, at any size, or from a colour image holding the same as bytes (stencil, then the
@@ -1946,6 +2024,18 @@ void APIENTRY dk_TexParameteri(GLenum, GLenum pname, GLint v) {
         t->stencil_mode = v == GL_STENCIL_INDEX;
         gs.dirty |= D_TEX;
         break;
+    case GL_TEXTURE_SWIZZLE_A:
+        if (t->alpha_one != (v == GL_ONE)) {
+            t->alpha_one = v == GL_ONE;
+            if (t->has_img && !t->ds && t->desc) {
+                DkImageView iv = view_of(*t);
+                if (t->alpha_one) iv.swizzle[3] = DkImageSwizzle_One;
+                dkImageDescriptorInitialize(&image_desc[t->desc], &iv, false, false);
+                desc_written = true;
+                gs.dirty |= D_TEX;
+            }
+        }
+        break;
     }
 }
 void APIENTRY dk_TexStorage2D(GLenum, GLsizei levels, GLenum internal, GLsizei w, GLsizei h) {
@@ -2072,9 +2162,13 @@ void APIENTRY dk_BlitFramebuffer(GLint sx0, GLint sy0, GLint sx1, GLint sy1, GLi
             trace_check();
         }
     }
-    if (mask & (GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT)) {  // (whole images, as gl_backend.cpp blits them)
+    if (mask & (GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT)) {  // (with the stencil: whole images, as gl_backend.cpp blits them)
         Tex *s = fbo_depth(gs.read_fbo), *d = fbo_depth(gs.draw_fbo);
-        if (s && d && s->has_img && d->has_img && s != d) {
+        if (s && d && s->has_img && d->has_img && s != d && !(mask & GL_STENCIL_BUFFER_BIT)) {
+            trace_op("a depth blit, %ux%u to %ux%u", s->w, s->h, d->w, d->h);
+            fill_depth_rect(*d, {dx0, dy0, dx1 - dx0, dy1 - dy0}, *s, {sx0, sy0, sx1 - sx0, sy1 - sy0});
+            trace_check();
+        } else if (s && d && s->has_img && d->has_img && s != d) {
             trace_op("a depth and stencil blit, %ux%u to %ux%u (ten draws)", s->w, s->h, d->w, d->h);
             fill_depth_stencil(*d, *s, false);
             trace_check();
@@ -2221,9 +2315,13 @@ void APIENTRY dk_GetShaderiv(GLuint id, GLenum, GLint *out) {
     ShaderObj *s = shader_objs.get(id);
     *out = s && s->ent;
 }
-const char *const k_not_compiled = "not among the shaders compiled on the PC (its text is in sdmc:/3ds-nx/dksh: run tools/switch/dk_shaders.py)";
+// what a shader that isn't there yet is said to be (gl_backend.cpp's log): with the compile thread, or left for the PC
+const char *not_compiled() {
+    return ::dkgl_compile_here ? "not on the card yet: the console is compiling it (a stand-in draws meanwhile)"
+                               : "not among the shaders compiled on the PC (its text is in the card's shader folder: run tools/switch/dk_shaders.py)";
+}
 void APIENTRY dk_GetShaderInfoLog(GLuint, GLsizei max, GLsizei *len, GLchar *out) {
-    snprintf(out, max, "%s", k_not_compiled);
+    snprintf(out, max, "%s", not_compiled());
     if (len) *len = (GLsizei)strlen(out);
 }
 void APIENTRY dk_DeleteShader(GLuint id) {
@@ -2253,7 +2351,7 @@ void APIENTRY dk_GetProgramiv(GLuint id, GLenum pname, GLint *out) {
     *out = pname == GL_LINK_STATUS ? (p && p->linked) : 0;
 }
 void APIENTRY dk_GetProgramInfoLog(GLuint, GLsizei max, GLsizei *len, GLchar *out) {
-    snprintf(out, max, "%s", k_not_compiled);
+    snprintf(out, max, "%s", not_compiled());
     if (len) *len = (GLsizei)strlen(out);
 }
 void APIENTRY dk_DeleteProgram(GLuint id) {
@@ -2592,6 +2690,10 @@ void read_knobs() {
             else if (!strcmp(key, "test")) ::dkgl_test = v;
             else if (!strcmp(key, "cpu_floats")) ::dkgl_cpu_floats = v;
             else if (!strcmp(key, "compile")) ::dkgl_compile_here = v;
+            else if (!strcmp(key, "packs")) no_packs = !v;
+            else if (!strcmp(key, "inline")) no_inline = !v;
+            else if (!strcmp(key, "compile_core")) cj_core = v;
+            else if (!strcmp(key, "compile_prio")) cj_prio = v;
             else if (!strcmp(key, "ev_from")) ev_from = v;
             else if (!strcmp(key, "sync_pool")) sync_pool = v;
             else if (!strcmp(key, "sync_lo")) sync_lo = v;

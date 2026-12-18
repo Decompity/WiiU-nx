@@ -12,6 +12,12 @@ The two fixes (marked `SwitchWakerHD patch N` in the source):
 2. `CmdBuf::clear` lost every control memory chunk but the newest: memory that grows with each frame that needs
    more than one chunk.
 
+A third one, ours (marked `3ds-nx patch 3`; `third_party/drako3d` has it too):
+
+3. `dkImageLayoutInitialize` gave an image 6 to 8 rows tall blocks of two gobs. The texture unit shrinks them to one, the copy engine
+   doesn't, so all but the first 64 bytes of each row were written past where they are read from: a 32x8 texture kept what its memory
+   held before in its right half.
+
 Built by `tools/switch/build_switch.py --backend deko3d` (`deko3d_items`), its debug variant unless `DK_RELEASE=1`,
 in place of devkitPro's `libdeko3dd.a` / `libdeko3d.a`.
 

@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "kernel.h"
+#include "patch.h"
 #include "settings.h"
 
 #ifdef __SWITCH__
@@ -139,6 +140,57 @@ u32 smdh_regions(const std::string &path) {
     return (d[0x2018] | d[0x2019] << 8 | d[0x201A] << 16 | (u32)d[0x201B] << 24) & 0x7F;
 }
 
+static bool code_number(const u8 *text, size_t size, size_t at) {
+    if (at & 3 || at + 4 > size) return false;
+    auto word = [&](size_t o) { u32 v; memcpy(&v, text + o, 4); return le32(v); };
+    bool number = false;
+    for (size_t pc = at > 4096 + 8 ? at - 4096 - 8 : 0; pc + 4 <= size && pc < at + 4096; pc += 4) {
+        const u32 w = word(pc);
+        const s64 up = w >> 23 & 1 ? 1 : -1;
+        if ((w & 0x0F3F0E00) == 0x0D1F0A00) {  // vldr s or d, [pc, #n]
+            const s64 to = (s64)pc + 8 + up * (s64)((w & 0xFF) * 4);
+            number |= to == (s64)at || ((w & 0x100) && to + 4 == (s64)at);
+        } else if ((w & 0x0F7F0000) == 0x051F0000 && (w >> 28) != 15 && (s64)pc + 8 + up * (s64)(w & 0xFFF) == (s64)at) {
+            return false;  // ldr r, [pc, #n]: a word the recompiler put in the program as it was
+        }
+    }
+    return number;
+}
+bool code_number(u32 addr) {
+    return addr >= g_game.text_addr && addr < g_game.text_addr + g_game.text_size &&
+           code_number(gptr(g_game.text_addr), g_game.text_size, addr - g_game.text_addr);
+}
+
+// A code.ips or code.bps on the card (RECOMP_MODS_DIR's <title id>/exefs/, or <title id>/ itself). The game's instructions were compiled
+// into this program, so a patch to them has to go in with the build; one that changes only the game's data (its tables and text) and the
+// numbers with decimals its instructions load (a camera's angle or proportions) is applied here.
+static void apply_code_patch(std::vector<u8> &code, u32 text_pages) {
+    const char *md = getenv("RECOMP_MODS_DIR");
+    if (!md || !*md) return;
+    char tid[17];
+    snprintf(tid, sizeof tid, "%016llX", (unsigned long long)g_game.program_id);
+    for (const char *name : {"/exefs/code.ips", "/exefs/code.bps", "/code.ips", "/code.bps"}) {
+        const std::string path = std::string(md) + "/" + tid + name;
+        std::ifstream f(path, std::ios::binary);
+        if (!f) continue;
+        const std::vector<u8> p((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+        std::vector<u8> now = code;
+        std::string why = patch::apply(now, p);
+        if (why.empty() && now.size() > code.size()) why = "it makes the code longer: add the mod in the tool and build the port again";
+        bool instructions = false;
+        for (size_t at = 0; why.empty() && at + 4 <= std::min<size_t>(text_pages, now.size()) && !instructions; at += 4)
+            instructions = memcmp(&now[at], &code[at], 4) && !code_number(code.data(), g_game.text_size, at);
+        if (instructions)
+            why = "it changes the game's instructions, which are compiled into the port: add the mod in the tool and build the port again";
+        if (why.empty()) {
+            now.resize(code.size());
+            code.swap(now);
+        }
+        g_game.code_patch = path + (why.empty() ? ": applied" : ": not applied, " + why);
+        return;
+    }
+}
+
 void load_game(const std::string &dir) {
     g_game.dir = dir;
     auto ex = read_file(dir + "/exheader.bin");
@@ -167,6 +219,7 @@ void load_game(const std::string &dir) {
     g_game.system_mode = mode >= 2 && mode <= 5 ? mode : 0;
     g_game.app_memory = k_app_memory[g_game.system_mode];
     u32 base = g_game.text_addr;
+    apply_code_patch(code, g_game.ro_addr - g_game.text_addr);
     // code.bin is the three segments at their page-aligned offsets
     auto copy = [&](u32 addr, u32 size) {
         u32 off = addr - base;

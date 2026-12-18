@@ -2,8 +2,8 @@
 
 Open it with **`3ds-nx.bat`**. The sections are on the left; the bottom bar always shows what is running, with
 **Cancel** and **Show log**. During a build it shows the step (**Step 3 of 5**, say), the time so far and, when the step
-can tell, the time left in it, and whether this is the game's **first build** (the longest: often 20 minutes to over an
-hour) or one **again** (only what changed: much quicker). The log, with every detail, opens by itself only if something
+can tell, the time left in it, and whether this is the game's **first build** (the longest: several
+minutes, most of them its shaders') or one **again** (only what changed: much quicker). The log, with every detail, opens by itself only if something
 fails. The language (English or Spanish) is in **Settings**.
 
 ## 1. Home: requirements
@@ -11,9 +11,13 @@ fails. The language (English or Spanish) is in **Settings**.
 ![Home](images/en-home.png)
 
 The list shows what is ready and what is missing: Python, devkitPro (devkitA64), libnx and switch-tools, switch-mesa
-(OpenGL), deko3d and uam (they come with 3ds-nx as sources), a C++ compiler for this PC (g++, which makes the deko3d
+(OpenGL), deko3d and uam (they come with 3ds-nx as sources), a C++ compiler for this PC (g++, which the *Fast* build method needs and which makes the deko3d
 shaders; **Install the Switch packages** adds it to devkitPro's shell), and the optional items (hacBrewPack and `prod.keys` for the NSP forwarder, your 3DS keys for encrypted
-dumps). Optional items are only needed for what their row says. Use the button on a row to fix it, then
+dumps). Each row says **Required**, **Recommended** or **Optional**, by what **Game** has chosen. A build goes on without a
+recommended item, but a game can lose something: switch-ffmpeg gives a Switch port its AAC sound (some games' voices are
+silent without it), and the 3DS system files are what a game that uses the shared font or Miis needs to build and start. Of the rest: ounce-devkit is required only for a
+Switch 2 port, deko3d and uam only for a Switch port with deko3d, and the PC's g++ for the *Fast* method or deko3d. uam2 is
+always optional: without it a Switch 2 console compiles the game's shaders while you play. Optional items are only needed for what their row says. Use the button on a row to fix it, then
 **Check again**.
 
 ### 3DS system files
@@ -65,9 +69,9 @@ game, is much faster: everything already compiled is reused.
 
 Build time depends mostly on the CPU: more cores, faster builds (all cores are used by default).
 
-**Faster first build** (in the advanced options; off by default, `--a64` without the window) writes most of the game's code
-as assembly instead of passing it through the compiler, so a game's first build takes less. Changing it makes the game's
-code again from the start.
+**Build method:** *Fast*, the default, makes the game's code in seconds. The two earlier ones, *Direct AArch64* (`--a64` without the
+window) and *gcc* (`--gcc`), stay as options and are much slower: minutes the first time for a small game, an hour or more for the
+largest ones with *gcc*. Choose one only if a game crashes or does not build with *Fast*.
 
 **Crashed on the console?** If a game closes by itself while you play, it may have reached code the translation did not
 find. The game notes that address on the SD card. This button reads the note through the connection chosen in **Console**
@@ -89,6 +93,16 @@ game appears in the Homebrew Menu. Open it in application mode (hold R while ope
 this PC, restore a backup, copy one slot into another, or delete one. Replacing or deleting backs the slot up first.
 Close the game on the console before you do: a running game writes its save again.
 
+## SD games
+
+![SD games](images/en-card.png)
+
+The games on a console's card, or on the card in this PC: the ones built here and the ones Toronja Loader plays straight from their
+`.3ds` or `.cia`. **Find games** lists them with what each has. On each one: add cheats, mods, texture packs or a `layouts.txt`
+(**Add file…**, **Add folder…**), send your layouts, turn the included 16:9 on or off, and turn a mod on or off. A Toronja Loader
+game also has **Shaders**, which compiles on this PC the shaders its files show. Nothing is built. See
+[Mods and texture packs](mods-and-textures.md).
+
 ## 4. Layouts: your own screen layouts
 
 ![Layouts](images/en-layouts.png)
@@ -96,7 +110,7 @@ Close the game on the console before you do: a running game writes its save agai
 Every game has eight layouts, among them Stacked (the top above the bottom) and two for the console held upright. Here you draw more: add top and bottom screens (a screen can be there more than once), drag
 them, drag a corner to change the size, or use **In a row**, **In a column**, **In a grid** and the centre buttons. The
 ticked layouts go with every game you build; **Send layouts** puts them into the games already on the console, with no
-build. More in [Screen layouts](layouts.md).
+build. More in [Screen layouts](layouts.md), also on the **16:9** switch and the patches it is for.
 
 ## 5. Textures: texture packs
 
@@ -105,12 +119,12 @@ build. More in [Screen layouts](layouts.md).
 Send texture packs to the console and turn them on or off per game, without rebuilding. Details in
 [Mods and texture packs](mods-and-textures.md#texture-packs-no-rebuild).
 
-## 6. Shaders: share them between your consoles (deko3d only)
+## 6. Shaders: share them between your consoles
 
 ![Shaders](images/en-shaders.png)
 
-Export the shaders a console compiled while you played with deko3d, and import them into your other console so it
-doesn't compile them again. Details in [Sharing shaders](shaders.md).
+Export a game's shaders from a console, and import them into your other console of the same kind; or compile here the
+ones a game asked for and didn't have yet. Details in [Sharing shaders](shaders.md).
 
 ## 7. Settings
 

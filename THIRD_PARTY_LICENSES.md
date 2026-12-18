@@ -33,6 +33,7 @@ How each part reaches you decides what its licence asks of whoever distributes i
 | [FFmpeg](https://ffmpeg.org/) libavcodec, libavutil (AAC decoder only) | 4.4 | the FFmpeg developers | LGPL-2.1-or-later (built without `--enable-gpl`, by `tools/aac_build.sh`) | yes (weak) | app (`engine/toolchain/aac_ppc`); games with AAC music |
 | [stb_image](https://github.com/nothings/stb) (PNG only) | 2.19 | Sean Barrett and contributors | public domain (Unlicense) or MIT, at your choice | no | repository (`third_party/3dsrecomp/runtime/ext/stb_image.h`); games (texture packs' pictures, `runtime/gpu/texpack.cpp`) |
 | [CityHash](https://github.com/google/cityhash) (CityHash64 only) | 1.1 | Google, Inc. (Geoff Pike, Jyrki Alakuijala) | MIT | no | repository (`third_party/3dsrecomp/runtime/ext/cityhash64.h`); games (texture packs' hashes) |
+| [FidelityFX Super Resolution 1](https://github.com/GPUOpen-Effects/FidelityFX-FSR) (EASU and RCAS, written again in GLSL after `ffx_fsr1.h`) | 1.0 | Advanced Micro Devices, Inc. | MIT | no | repository (`port/switch/shader_text.h`); Switch games |
 | [makerom](https://github.com/3DSGuy/Project_CTR) (Project_CTR) | 0.19.0 | 3DSGuy, applestash, Jakcron | MIT; contains Mbed TLS (Apache-2.0) and libyaml (MIT) | no | app (`bin/makerom.exe`, downloaded, not in git) |
 | [pyctr](https://github.com/ihaveamac/pyctr) | 0.7.6 | Ian Burgwin (ihaveamac) | MIT | no | app; builder source |
 | [PyCryptodome / PyCryptodomex](https://www.pycryptodome.org/) | 4.3.0 / 3.24.1 | Helder Eijs (Legrandin) and contributors | BSD-2-Clause and public domain | no | app |
@@ -113,6 +114,10 @@ Public domain (or MIT), by Sean Barrett and contributors; its licence text is at
 ### CityHash
 
 Copyright (c) 2011 Google, Inc. MIT licence; the full notice is at the top of `third_party/3dsrecomp/runtime/ext/cityhash64.h`, which carries CityHash64 alone, made to read little-endian words on any host.
+
+### FidelityFX Super Resolution 1
+
+Copyright (c) 2021 Advanced Micro Devices, Inc. All rights reserved. Licensed under the [MIT License](#mit-license).
 
 ### makerom (Project_CTR)
 

@@ -54,6 +54,7 @@ void gsp_process_gx();                         // (GPU/host thread) run queued G
 // Set before the game starts; apt, cfg and ptm answer from it. A game may turn its New 3DS extras on with it.
 void set_new_3ds(bool on);
 bool new_3ds();
+int gsp_eye_of(u32 out_paddr, u32 size);      // (any thread) a transfer's output to the top screen: 1 the buffer shown, 2 one never shown, 0 not known yet
 void gsp_set_one_eye(bool on);                 // the top screen's second (right eye) pass left undrawn: see gsp.cpp
 void fs_set_fast_loads(int level);             // RomFS reads: 0 as long as on a 3DS, 1 and 2 faster, 3 the least: see fs.cpp
 void fs_romfs_stats(u64 &bytes, u64 &waited_ns);  // RomFS bytes read, and the time reads were held to a 3DS's pace, since the start
@@ -67,6 +68,7 @@ struct GxStats { u64 cmdlists, gpu_ns, transfers; };
 extern GxStats gx_stats;
 // hid
 void hid_update(u32 buttons, s16 cx, s16 cy, bool touch, u16 tx, u16 ty);  // (host thread, lock not held)
+u32 hid_buttons();  // the buttons the game last got
 void hid_motion(const s16 *accel, const s16 *gyro);                        // (the thread that calls hid_update) x, y, z in the 3DS's units
 // ir (misc.cpp): the Circle Pad Pro a New 3DS answers with, from the host's second stick (-1..1, up positive) and ZL, ZR, R
 void hid_extra_pad(float x, float y, bool zl, bool zr, bool r);  // (host thread)

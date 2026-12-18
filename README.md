@@ -1,7 +1,7 @@
 # 3ds-nx
 
 Turns **your own** 3DS games into native Nintendo Switch homebrew (NRO) by static recompilation: the game's ARM code
-is translated to C and compiled for the Switch, and the 3DS GPU, audio and services are reimplemented. It is not an
+is translated to the Switch's own machine code, and the 3DS GPU, audio and services are reimplemented. It is not an
 emulator: each game becomes a program of its own.
 
 > [!WARNING]
@@ -16,12 +16,17 @@ emulator: each game becomes a program of its own.
 
 - **One window for everything** (Windows and Linux; macOS experimental): checks the requirements, reads your dump with its update, DLC and mods,
   builds the port and sends it to the console.
-- **Switch and Switch 2.** Switch: deko3d (the fastest, the default) and OpenGL in one NRO. Switch 2: GPU (OpenGL
-  over Vulkan, and drako3d when uam2 is installed) or CPU.
+- **Builds in seconds:** a game's code is translated straight to machine code. The two earlier, much slower methods stay as
+  options.
+- **Switch and Switch 2.** Switch: deko3d (the fastest, the default) and OpenGL in one NRO. Switch 2: drako3d
+  (the default), OpenGL over Vulkan, or CPU.
 - **Texture packs** in the Citra/Azahar format, managed from the window, with no rebuild.
 - **Screen layouts:** eight in every game, plus your own, drawn in the window and sent with no rebuild.
-- **Code mods** (code.ips/.bps, exheader, RomFS) built into the port.
-- **Shaders ready from the first start**, and shareable between your consoles (deko3d).
+- **16:9 top screen:** a wider camera in the games 3ds-nx has a patch for, or with your own patch. It can show graphical glitches.
+- **Code mods** (code.ips/.bps, exheader, RomFS) built into the port; RomFS files, IPS/BPS patches and **cheats** from the SD card.
+- **Shaders ready from the first start**, and shareable between your consoles. A shader the card lacks is compiled by the
+  console while you play, on both.
+- **Games on the card, with no build:** cheats, mods, texture packs, layouts and shaders for any game a card has.
 - **Sending to the console** through the SD card in your PC, FTP, Toronja Transfer, or a local folder.
 - **On the console:** a start screen with the game's 3D banner and jingle and its settings (save slot, resolution,
   layout, language, New 3DS mode for games that use the C-stick and ZL/ZR), buttons you can touch, and an in-game menu
@@ -137,7 +142,7 @@ Details in [When something goes wrong](docs/troubleshooting.md).
 - [When something goes wrong](docs/troubleshooting.md): a game that closes (missing code), looks wrong or runs slow, and
   how to report it
 - [Sending to the console](docs/sending.md): SD card, FTP, Toronja Transfer, local folder
-- [Sharing shaders](docs/shaders.md) between your consoles (deko3d only)
+- [Sharing shaders](docs/shaders.md) between your consoles
 - [Switch port reference](port/switch/README.md) (Spanish): `switch.txt`, command line, forwarder, deko3d, Switch 2
 - [Architecture](ARCHITECTURE.md) and [the Wii U port](docs/wiiu.md) this project comes from
 

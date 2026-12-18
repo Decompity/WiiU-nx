@@ -35,6 +35,9 @@ struct Options {
     int local_play;
     // The top screen drawn once a frame when the game draws it for each eye (gsp.cpp's one eye): 0 as the game does, 1 one eye.
     int one_eye;
+    // What a click of each stick does while playing: 0 nothing, 1 the pointer for the bottom screen on and off, 2 the next screen
+    // layout, 3 the menu. And the stick that moves the pointer while it is on: 0 the right one, 1 the left one.
+    int l3_action, r3_action, pointer_stick;
     // The threads of the 3DS's second core run beside the first's, as on a 3DS (kernel.cpp's beside): -1 the game's own choice, 0 off,
     // 1 on. Applies at once. in: second_core_game, the game's own choice (its render.txt).
     int second_core;
@@ -49,14 +52,87 @@ struct Options {
     // Either way the banner's jingle plays.
     int start_view;
     // 60 fps: a game at a steady 30 gets a frame halfway between each two of its own (gl_backend.cpp's fps60). Off unless chosen.
-    bool fps60;
+    // 2: a 60 fps game's drops are filled too (always one frame later). 3 (Switch 2): up to 120 a second where the display has them.
+    // 4: a 30 fps game's drops filled, up to 30 and no more. 5: 30 pictures a second whatever the game makes, as many in between as it takes.
+    int fps60;
+    int fsr;      // the screens enlarged by FSR 1 (gl_backend.cpp's gl_set_fsr): 0 off, 1 on, 2 on and sharper, 3 the lighter one
+    bool cheats;  // the cheats the player turned on are done (cheats.cpp); false: none is, and each keeps its choice
 };
 // The start_view of a game that never chose: the builder's choice for this game (build_switch.py --start-view; frontend_switch.cpp
 // has it, the one file compiled for each game)
 extern int default_start_view;
 // The fps60 of a game that never chose: the builder's choice (build_switch.py --fps60), off unless asked for
-extern int default_fps60;
+extern int default_fps60;  // (a mode: Options::fps60)
+extern int default_fsr;    // (Options::fsr)
 extern int default_fast_loads;  // Options::fast_loads for a game whose file doesn't say: the builder's choice (--fast-loads)
+// The in-between frames' modes (Options::fps60) as both menus show them: in this order, with these names and texts
+#ifdef __SWITCH2__
+inline constexpr int k_fps60_order[] = {0, 4, 5, 1, 2, 3};
+#else
+inline constexpr int k_fps60_order[] = {0, 4, 5, 1, 2};  // (a display at 120 Hz is the Switch 2's)
+#endif
+inline bool fps60_mode(int v) {
+    for (int m : k_fps60_order)
+        if (m == v) return true;
+    return false;
+}
+inline int fps60_step(int mode, int step) {  // the mode after it (step 1) or before it (-1)
+    constexpr int n = (int)(sizeof k_fps60_order / sizeof *k_fps60_order);
+    int at = 0;
+    for (int i = 0; i < n; i++)
+        if (k_fps60_order[i] == mode) at = i;
+    return k_fps60_order[(at + step % n + n) % n];
+}
+inline const char *fps60_name(int mode) {
+    switch (mode) {
+    case 1: return "60 fps, from 30";
+    case 2: return "60 fps, drops filled";
+    case 3: return "Up to 120 fps";
+    case 4: return "30 fps, drops filled";
+    case 5: return "30 fps, forced";
+    default: return "Off";
+    }
+}
+inline const char *fps60_about(int mode) {
+    switch (mode) {
+    case 1:
+        return "For a game that runs at 30: while it holds them, a frame halfway between each two of its own is shown, 60 a second. The "
+               "picture comes one frame later and the GPU draws the top screen twice.";
+    case 2:
+        return "For a game that runs at 60 and misses some: each gap gets a frame halfway. A game at a steady 30 is shown at 60 too. The "
+               "picture is always 17 ms later. It stops where the console itself is what falls behind.";
+    case 3: return "Frames in between up to 120 a second, where the console's screen runs at 120 Hz (handheld). At 60 Hz it is \"60 fps, drops filled\".";
+    case 4:
+        return "For a game that runs at 30 and misses some: each gap gets a frame in between, up to 30 and no more. The picture is 33 ms "
+               "later. It stops where the console itself is what falls behind.";
+    case 5:
+        return "30 pictures a second whatever the game makes, down to about 8: up to three made frames for each of its own, even where the "
+               "console is at its limit, which can slow the game more. The game's own speed doesn't change, and buttons feel later.";
+    default: return "Each frame as the game shows it. The other choices make frames in between, their models moved part of the way, up to 30 or 60 a second.";
+    }
+}
+inline constexpr const char *k_fps60_warning = "Made frames can show graphical glitches: flicker, or parts out of place.";
+// FSR 1's choices (Options::fsr) as both menus show them, the cheapest first
+inline constexpr int k_fsr_order[] = {0, 3, 1, 2};
+inline int fsr_step(int mode, int step) {
+    int at = 0;
+    for (int i = 0; i < 4; i++)
+        if (k_fsr_order[i] == mode) at = i;
+    return k_fsr_order[(at + step % 4 + 4) % 4];
+}
+inline const char *fsr_name(int mode) { return mode == 3 ? "Light" : mode == 1 ? "Full" : mode == 2 ? "Full, sharper" : "Off"; }
+inline const char *fsr_about(int mode) {
+    switch (mode) {
+    case 3:
+        return "A lighter form of AMD's FidelityFX Super Resolution 1, in one pass that works only where there are edges: close to the full one "
+               "for a good part less of the GPU's time. The one to try first on a Switch 1.";
+    case 1:
+    case 2:
+        return "AMD's FidelityFX Super Resolution 1 whole: the screens are enlarged with their edges kept clean, then sharpened. It costs the "
+               "GPU time at each frame: if the game slows down, choose Light or a resolution a step lower.";
+    default: return "The screens are enlarged as they are. The other choices keep their edges clean with AMD's FidelityFX Super Resolution 1.";
+    }
+}
 // the options of a game that never changed one: what "Restore default options" sets
 Options defaults();
 enum class Result {

@@ -23,9 +23,12 @@ right half of its value for the one before or after), **Start the game**, and **
 | **General** | **Save slot** | 1 to 9: each slot is a separate save for this game. |
 | | **Game language** | The game's language, from the ones its region has. |
 | | **Show FPS** | In a corner. Off unless you turn it on; kept per game. |
-| **Graphics** | **Renderer** | Switch: **deko3d**, the fastest and the best choice for every game, or **OpenGL**, slower, for a game that has problems or won't start with deko3d; both are in the same NRO. Switch 2: **GPU** (OpenGL over Vulkan) or **CPU**. |
-| | **Resolution (handheld / docked)** | 1x to 5x the 3DS resolution. |
+| | **Cheats** | On by default: the game's [cheat codes](mods-and-textures.md#cheats) that you turned on work. Off stops them all, and each keeps its own choice. |
+| **Graphics** | **Renderer** | Switch: **deko3d**, the fastest and the best choice for every game, or **OpenGL**, slower, for a game that has problems or won't start with deko3d; both are in the same NRO. Switch 2: **drako3d**, the fastest and the one it starts with, **OpenGL** (over Vulkan) for a game that has problems with it, or **CPU**. |
+| | **Resolution (handheld / docked)** | 1x to 5x the 3DS resolution. A game's first start has 2x handheld and 3x docked on a Switch, 3x and 4x on a Switch 2. |
 | | **Screen layout** | Screens side by side, large top, large bottom, top only, bottom only, or [one of your own](layouts.md). |
+| | **FSR 1 upscaling** | **Off** by default. The GPU enlarges the game's picture to the screen's with AMD's filter: cleaner edges than the plain one. **Light** looks close to the full one for a good part less of the GPU's time: try it first on a Switch 1. **Full** is the whole filter, and **Full, sharper** also sharpens more. It does something only where the picture is enlarged, so mostly at 1x and 2x. |
+| | **Frames in between** | Frames made between the game's own, up to 30, 60 or 120 a second: see [Frames in between](#frames-in-between). They can show graphical glitches. Off by default. |
 | **Controls** | **New 3DS mode** | Off by default. On, the game is told the console is a New 3DS. **Turn it on only for a game that needs the second stick or ZL and ZR and does not take them without it** (one that never took the Circle Pad Pro). A game may also turn its other New 3DS extras on, which can change how it looks or runs. |
 | **Start screen** | **This screen shows** | **The 3D banner**, or **the game's icon** on a plate of glass. The jingle plays with either. The tool sets which one a port starts with; a game without a banner shows its icon. |
 | | **Show this screen** | Turn it off to go straight into the game. |
@@ -41,11 +44,13 @@ If you hid the screen, **hold B while opening the game** to see it again. Choice
 | + / − | Start / Select |
 | Left / right stick | Circle Pad / C-stick |
 | Touch screen | Bottom screen |
-| **L3** | Toggles a **pointer** for the bottom screen: left stick moves it, **ZR** touches |
+| **L3** | Toggles a **pointer** for the bottom screen: the right stick moves it, **ZR** touches |
 | **+ and − together** | **Menu**: resolution, FPS, layout, language, advanced options, close the game |
 | **R3** | Next screen layout (the menu's **Layouts on R3** chooses which ones take part) |
 | Hold + and − for 6 s | Close the game cleanly |
 | Joy-Con 2 in mouse mode (Switch 2) | Moves the pointer |
+
+The in-game menu's **Controls** changes what L3 and R3 do, and which stick moves the pointer.
 
 ## Saves
 
@@ -56,20 +61,58 @@ share the same saves.
 
 ## In-game menu (+ and −)
 
+It looks and works as the start screen's options do: the sections on the left, the chosen one's options on the right and what
+the chosen option does under them, with the controller or by touch. **General**, **Graphics**, **Screens**, **Controls**,
+**Cheats**, **Multiplayer** and **Advanced options**, then **Back to the game** and **Close the game** (press A twice).
+
 The menu never changes the console's clocks. While it is open, a line at the top left (Switch 1) says the clocks recommended
 for that game, from what was measured while you played it, or that no change is recommended: set them with a clock tool such
 as sys-clk. The official maximums are CPU 1785, GPU 460 handheld and 768 docked, memory 1600 MHz.
 
 Every option is kept per game. **Restore default options** (press A twice) puts them all back.
-**60 fps** is for a game that runs at 30: a frame halfway between each two of its own is shown, its models moved halfway.
-The picture comes one frame later and the GPU draws the top screen twice. It is off by default and works only while the
-game holds a steady 30.
 
-**Advanced options** holds what only helps a game that looks or runs wrong:
+For its first seconds a game shows which buttons open this menu, at the bottom of the screen; pressing them takes the note
+away. Switching layouts with R3 shows the new layout's name in a corner for a moment.
+
+**General** has, beside the frame rate:
 
 - **Show resolution**: the resolution the game is drawn at, under the frame rate.
 - **Show clocks and load**: three short lines under the frame rate, the CPU, GPU and memory clocks in MHz and how busy
   each is (the GPU's load is Switch 1 only).
+**Controls** has what a click of each stick does while playing (**Left stick click** and **Right stick click**:
+the pointer for the bottom screen, the next screen layout, this menu, or nothing) and **Pointer moved with**: the right
+stick, which leaves the Circle Pad to the game, or the left one.
+
+**Cheats** lists the game's codes to turn on and off, and searches the game's memory to make your own: see
+[Cheats](mods-and-textures.md#cheats).
+
+### Frames in between
+
+**Frames in between** shows frames the console makes between the game's own, its models moved part of the way:
+
+- **30 fps, drops filled**: for a game that runs at 30 and slows down at times: the frames it misses are made from the two
+  around them, up to 30 and no more.
+- **30 fps, forced**: 30 pictures a second whatever the game makes, with up to three made frames for each of its own (so from
+  about 8 a second). It goes on even where the console is at its limit, which can slow the game more.
+- **60 fps, from 30**: for a game that runs at 30: a frame halfway between each two of its own. It works only while the game
+  holds a steady 30.
+- **60 fps, drops filled**: also for a game that runs at 60 and slows down at times: the frames it misses are made too.
+- **Up to 120 fps** (Switch 2): made frames up to 120 a second, only where the screen runs at 120 Hz. Elsewhere it works as
+  the one before.
+
+**Made frames can show graphical glitches**: flicker, or parts out of place. If a game shows them, turn the option off.
+
+It helps when the game's own work is what takes too long. When the GPU is what can't keep up, making more frames would slow it
+further, so (but for **30 fps, forced**) none are made: lower the resolution instead. The game's own speed doesn't change. The
+picture comes one or two frames later, and the GPU draws the top screen again for each made frame.
+
+With the option on, the frame rate in the corner counts the pictures shown; the game's menu shows the game's own beside it, as
+**60 FPS (game 30)**.
+
+### Advanced options
+
+**Advanced options** holds what only helps a game that looks or runs wrong:
+
 - **Log**:
   - **Normal** (the default): start-up, problems, and the game's speed every 10 s.
   - **Detailed**: everything. Use it when reporting a problem.

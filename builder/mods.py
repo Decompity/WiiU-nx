@@ -4,6 +4,8 @@ A mod is a folder, a .zip, a .7z or a .rar holding luma/titles/<title id>/ (or j
   romfs/        files that replace or add to the game's RomFS, as Luma's LayeredFS does (names match without regard to case, as on the SD card)
   code.bin      the whole code, decompressed; or code.ips / code.bps, a patch to it
   exheader.bin  the extended header, for a mod that changes the code's layout
+or an emulator's (load/mods/<title id>/), where those two are in exefs/ and there may be too:
+  romfs_ext/    patches to files of the RomFS: <path>.ips or <path>.bps
 Luma's plugins (luma/plugins/<id>/*.3gx, how CTGP-7 runs) patch the game in memory while it plays, which recompiled code never reads: refused.
 Several mods go on in the order given, each over the last."""
 import json
@@ -21,6 +23,7 @@ import dumps
 CODE = ('code.bin', 'code.ips', 'code.bps')
 TID = re.compile(r'^[0-9a-f]{16}$')
 ARCHIVES = ('.7z', '.rar')  # read with libarchive's tar (Windows 10's own tar.exe, or bsdtar)
+PATCHES = ('.ips', '.bps')
 TEXTURE = re.compile(r'^(tex1_.*\.png|pack\.json)$')  # a Citra/Azahar texture pack's files
 
 
@@ -69,7 +72,7 @@ def probe(path):
         tids.update(x for x in low[:-1] if TID.match(x))
         if TEXTURE.match(low[-1]):
             tex += 1
-        elif low[-1] in CODE + ('exheader.bin',) or 'romfs' in low[:-1]:
+        elif low[-1] in CODE + ('exheader.bin',) or 'romfs' in low[:-1] or 'romfs_ext' in low[:-1]:
             built = True
     return {'tids': sorted(tids), 'textures': tex, 'built': built}
 
@@ -116,10 +119,13 @@ class Mod:
         for n in rest:
             parts = n.split('/')
             low = [x.lower() for x in parts]
-            if low[-1] in CODE + ('exheader.bin',):
-                found.add('/'.join(parts[:-1]))
-            if 'romfs' in low[:-1]:
-                found.add('/'.join(parts[:low.index('romfs')]))
+            for d in ('romfs', 'romfs_ext'):
+                if d in low[:-1]:
+                    found.add('/'.join(parts[:low.index(d)]))
+                    break
+            else:
+                if low[-1] in CODE + ('exheader.bin',):
+                    found.add('/'.join(parts[:-2 if low[-2:-1] == ['exefs'] else -1]))
         # several roots, none inside another: versions of the same mod (v100/, v110/...); else the shallowest is the mod
         tops = sorted(found, key=len)
         if tops and not any(b.startswith(a + '/') or not a for i, a in enumerate(tops) for b in tops[i + 1:]) and len(tops) > 1:
@@ -132,7 +138,7 @@ class Mod:
                                'never reads, so it can\'t be built in.')
             if other_tex:
                 raise ModError(f'This texture pack is for {", ".join(sorted(other_tex))}, not this game ({tid.upper()}).')
-            raise ModError('No mod files in there: a mod has a romfs folder, code.bin, code.ips or code.bps (luma/titles/<title id>/), '
+            raise ModError('No mod files in there: a mod has a romfs or romfs_ext folder, code.bin, code.ips or code.bps (luma/titles/<title id>/), '
                            'or a texture pack\'s tex1_*.png files.')
         self.names = rest
         self.use(self.variants[0] if self.variants else None)
@@ -141,13 +147,16 @@ class Mod:
         """the built-in part from one of the mod's versions (root: its folder in the mod; None: none)"""
         self.root = root
         if root is None:
-            self.files, self.romfs, self.code, self.exheader = {}, {}, None, None
+            self.files, self.romfs, self.patches, self.code, self.exheader = {}, {}, {}, None, None
             return
         prefix = (root + '/') if root else ''
         self.files = {n[len(prefix):]: n for n in self.names if n.startswith(prefix)}
         self.romfs = {k[len('romfs/'):]: v for k, v in self.files.items() if k.lower().startswith('romfs/')}
-        self.code = next((v for k, v in self.files.items() if k.lower() in CODE), None)  # member names, as open() takes them
-        self.exheader = next((v for k, v in self.files.items() if k.lower() == 'exheader.bin'), None)
+        # a RomFS file's path -> the patch to it
+        self.patches = {k[len('romfs_ext/'):-4]: v for k, v in self.files.items() if k.lower().startswith('romfs_ext/') and k.lower().endswith(PATCHES)}
+        own = lambda k: k.lower().removeprefix('exefs/')
+        self.code = next((v for k, v in self.files.items() if own(k) in CODE), None)  # member names, as open() takes them
+        self.exheader = next((v for k, v in self.files.items() if own(k) == 'exheader.bin'), None)
 
     def pick(self, code):
         """of several versions, the one made for this code (a code.bps says which code it patches; a folder named for Citra is
@@ -174,7 +183,8 @@ class Mod:
 
     def kinds(self):
         """what the mod holds, in words: ([built in], [to the card])"""
-        built = ([f'RomFS: {len(self.romfs)} files'] if self.romfs else []) + ([self.code.rsplit('/', 1)[-1]] if self.code else []) + \
+        built = ([f'RomFS: {len(self.romfs)} files'] if self.romfs else []) + \
+                ([f'RomFS: {len(self.patches)} patches'] if self.patches else []) + ([self.code.rsplit('/', 1)[-1]] if self.code else []) + \
                 (['exheader'] if self.exheader else [])
         if len(self.variants) > 1:
             built.append(f'{len(self.variants)} versions, the one for the game\'s code is chosen')
@@ -213,7 +223,7 @@ class Mod:
 
     def changes_code(self):
         """code, or CRO modules (the code most of some games is in): either way the code finders must look again"""
-        return bool(self.code or self.exheader or any(n.lower().endswith(('.cro', '.crs')) for n in self.romfs))
+        return bool(self.code or self.exheader or any(n.lower().endswith(('.cro', '.crs')) for n in [*self.romfs, *self.patches]))
 
 
 def code_ranges(code, base, lo, hi):
@@ -246,16 +256,16 @@ def code_ranges(code, base, lo, hi):
 
 
 # ---------------------------------------------------------------- code patches
-def apply_ips(data, patch):
+def apply_ips(data, patch, what='code.ips'):
     """IPS, and IPS32 (4-byte offsets)"""
     wide = patch[:5] == b'IPS32'
     if not (wide or patch[:5] == b'PATCH'):
-        raise ModError('code.ips isn\'t an IPS patch.')
+        raise ModError(f'{what} isn\'t an IPS patch.')
     out, at, w = bytearray(data), 5, 4 if wide else 3
     end = b'EEOF' if wide else b'EOF'
     while patch[at:at + len(end)] != end:
         if at + w + 2 > len(patch):
-            raise ModError('code.ips ends early.')
+            raise ModError(f'{what} ends early.')
         off = int.from_bytes(patch[at:at + w], 'big')
         size = int.from_bytes(patch[at + w:at + w + 2], 'big')
         at += w + 2
@@ -272,15 +282,15 @@ def apply_ips(data, patch):
     return bytes(out)
 
 
-def apply_bps(data, patch):
+def apply_bps(data, patch, what='code.bps', of='this game\'s code (an update, or another region)'):
     """BPS (beat), checked against its source's CRC so a patch for another version of the game says so"""
     if patch[:4] != b'BPS1':
-        raise ModError('code.bps isn\'t a BPS patch.')
+        raise ModError(f'{what} isn\'t a BPS patch.')
     src_crc, dst_crc, own_crc = struct.unpack('<III', patch[-12:])
     if zlib.crc32(patch[:-4]) != own_crc:
-        raise ModError('code.bps is damaged (its checksum is wrong).')
+        raise ModError(f'{what} is damaged (its checksum is wrong).')
     if zlib.crc32(data) != src_crc:
-        raise ModError('code.bps was made for a different version of this game\'s code (an update, or another region).')
+        raise ModError(f'{what} was made for a different version of {of}.')
     at = 4
 
     def num():
@@ -322,7 +332,7 @@ def apply_bps(data, patch):
                 dst_rel += n
         o += n
     if zlib.crc32(out) != dst_crc:
-        raise ModError('code.bps didn\'t produce the code it should have.')
+        raise ModError(f'{what} didn\'t produce what it should have.')
     return bytes(out)
 
 
@@ -404,7 +414,7 @@ def name_hash(parent, name):
 
 
 def write_romfs(root, src, out, mod_files=None):
-    """root's tree as a level 3 image in out (a path); a source is (offset, size) in src, or ('mod', mod, name)"""
+    """root's tree as a level 3 image in out (a path); a source is (offset, size) in src, ('mod', mod, name) or ('bytes', data)"""
     # Nintendo's order, so an image with nothing changed comes out byte for byte the same: a directory's children together, then each child's
     # in turn; files depth first, each directory's together
     dirs, files, kids = [(root, 0)], [], [[]]  # (node, parent index); (entry, parent dir index); each directory's child directories
@@ -437,7 +447,7 @@ def write_romfs(root, src, out, mod_files=None):
     sizes = []
     for e, _ in files:
         s = e[1]
-        sizes.append(s[1] if s[0] != 'mod' else s[1].size(s[2]))
+        sizes.append(s[1].size(s[2]) if s[0] == 'mod' else len(s[1]) if s[0] == 'bytes' else s[1])
     data_rel, at = [], 0
     for n in sizes:
         at = (at + 15) & ~15
@@ -482,6 +492,8 @@ def write_romfs(root, src, out, mod_files=None):
             if s[0] == 'mod':
                 with s[1].open(s[2]) as i:
                     shutil.copyfileobj(i, o, 8 << 20)
+            elif s[0] == 'bytes':
+                o.write(s[1])
             else:
                 src.seek(s[0])
                 left = s[1]
@@ -500,7 +512,7 @@ def apply(mods, game_dir, log=print):
     """Every mod over the game's unpacked files, in order. A file an update has goes into the update's RomFS, which the game reads first."""
     code_path = os.path.join(game_dir, 'code.bin')
     ex_path = os.path.join(game_dir, 'exheader.bin')
-    replaced = {}
+    replaced, patched = {}, []
     # what goes to the card rather than into the build (texture packs): <game>/card/, laid out on the card by build_switch.py
     card = os.path.join(game_dir, 'card')
     shutil.rmtree(card, ignore_errors=True)
@@ -537,6 +549,8 @@ def apply(mods, game_dir, log=print):
             log(f'mod {os.path.basename(mod.path)}: {kind} applied')
         for name, member in mod.romfs.items():
             replaced[name.lower()] = (name, mod, member)
+            patched = [p for p in patched if p[0].lower() != name.lower()]  # (an earlier mod's patch, to a file that is another now)
+        patched += [(name, mod, member) for name, member in mod.patches.items()]
     if mods and any(m.code for m in mods):
         # a mod made for emulators (load/mods/<title id>/exefs/code.ips) may write its own code past the data, into the bss, which
         # an emulator loads the patched code over; the console's version of such a mod has an exheader whose data takes in that bss
@@ -579,7 +593,7 @@ def apply(mods, game_dir, log=print):
                 log('mods: code added in the data segment, recompiled with the game: ' +
                     ', '.join(f'{a:08x}..{a + n:08x}' for a, n in found))
         json.dump(info, open(os.path.join(game_dir, 'info.json'), 'w'), indent=1)
-    if not replaced:
+    if not replaced and not patched:
         return 0
     images = [p for p in (os.path.join(game_dir, 'update_romfs.bin'), os.path.join(game_dir, 'romfs.bin')) if os.path.exists(p)]
     if not images:
@@ -599,9 +613,27 @@ def apply(mods, game_dir, log=print):
         else:  # a new file: the base RomFS gets it
             add_file(trees[-1], name, ('mod', mod, member))
             touched.add(len(trees) - 1)
+    for name, mod, member in patched:
+        i, e = next(((i, e) for i, e in ((i, find_file(t, name)) for i, t in enumerate(trees)) if e), (None, None))
+        if e is None:
+            raise ModError(f'{os.path.basename(mod.path)} patches {name}, which this game\'s RomFS doesn\'t have.')
+        s = e[1]
+        if s[0] == 'mod':
+            data = s[1].read(s[2])
+        elif s[0] == 'bytes':
+            data = s[1]
+        else:
+            with open(images[i], 'rb') as f:
+                f.seek(s[0])
+                data = f.read(s[1])
+        what, patch = member.rsplit('/', 1)[-1], mod.read(member)
+        e[1] = ('bytes', apply_ips(data, patch, what) if what.lower().endswith('.ips') else apply_bps(data, patch, what, 'that file'))
+        touched.add(i)
+    if patched:
+        log(f'mods: {len(patched)} RomFS files patched')
     for i in touched:
         with open(images[i], 'rb') as src:
             write_romfs(trees[i], src, images[i] + '.new')
         os.replace(images[i] + '.new', images[i])
     log(f'mods: {len(replaced)} RomFS files')
-    return len(replaced)
+    return len(replaced) + len(patched)

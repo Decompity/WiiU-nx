@@ -49,6 +49,42 @@ Then:
 
 Your layouts come after the eight in the game's menu and on R3.
 
+## 16:9 for the top screen
+
+The top screen is 5:3, so alone on the console it leaves a thin band at each side. A patch can make the game's own camera
+wider: the picture then fills 16:9 and shows more at the sides. In **Game → 16:9 for the top screen**:
+
+| Choice | What it does |
+|---|---|
+| **Off** | The game as it is |
+| **Included patch** | The one 3ds-nx has for this game, if it has one; the card says so |
+| **Your own patch** | A code `.ips` or `.bps`, or the mod (folder or archive) that has one |
+| **The game already does it** | No patch: for a game, or a mod of it, with 16:9 in its own options |
+
+A game 3ds-nx has a patch for starts with **Included patch** on, and a switch at the top of the card turns it off: the
+patch only adds the two 16:9 layouts and leaves the others as they were. That holds for the *Fast* build method and a patch
+that can follow the layout; otherwise it starts off. It is built in, so build the game again after changing it. On the command line it is `--wide off|included|layouts|<patch>`.
+
+In a game with the included patch on:
+
+- there are two layouts over the whole picture: **16:9 top only**, the top screen alone, and **16:9 with touch screen**,
+  with the bottom one small in a corner, see-through;
+- the picture is wider only in those two and in the layouts of yours that have a 16:9 top screen. Every other layout, **Top
+  only** too, shows the game as it was made: a wider picture can show glitches, so it is there only where you chose it. The
+  game follows as you change layout while you play.
+
+With **Your own patch** and **The game already does it** the game draws wide all the time, so the top screen is 16:9 in
+**every** layout, the eight and yours, fitted into the place it had, and the same two layouts are added. So it is with an
+included patch that can't be turned on and off while the game runs, and in a game built with `--a64` or `--gcc`.
+
+In your own layouts, the **16:9** switch beside a top screen's numbers gives it that shape while you draw, and makes that
+layout one of those the included patch is on in. In a game without the patch that screen keeps its own 5:3 inside the same
+space, so one layout serves all your games.
+
+> A wider picture can show graphical glitches, mostly at the sides, where the game never expected to be seen: things that
+> appear late or are missing. The window and the game's menus say so in amber. Menus and 2D scenes drawn for 5:3 are stretched
+> a little.
+
 > Three screens or more cost nothing with a GPU renderer. The software renderer draws each one on the CPU, so a game that
 > is already slow there may lose a little speed.
 
@@ -68,5 +104,10 @@ Screens are drawn in the order written, so a later one covers an earlier one (or
 A sixth number turns the screen clockwise: 90, 180 or 270 degrees, as in `top = 0 0 432 720 100 90`. Width and height are
 then those of the turned screen (a top screen turned a quarter is 240 by 400 in proportion), and touch on a turned bottom
 screen is turned back for the game.
+After the turn, the word `wide` marks a top screen drawn at 16:9, as in `top = 0 0 1280 720 100 0 wide`. The line
+`wide = 1`, on its own, says the game's picture is 16:9 all the time; `wide = 2`, that it is only in the layouts with such
+a top screen (the included patch). The window writes the line, with the two layouts that go with it, between two `# 16:9`
+lines, and takes it out when you turn the patch off.
+A mod may bring its own in `3ds-nx/mods/<TITLE ID>/layouts.txt`: they come after yours.
 Delete the file to go back to the eight. Ports built before these options read the line and ignore the extra numbers (an
 older port shows a turned screen unturned, squeezed into its box).

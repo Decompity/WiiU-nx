@@ -17,6 +17,7 @@
 #include "audio_iface.h"
 #include "frontend.h"
 #include "gpu_iface.h"
+#include "cheats.h"
 #include "kernel.h"
 #include "loader.h"
 #include "service.h"
@@ -460,6 +461,8 @@ int main(int argc, char **argv) {
     load_game(dir);
     std::filesystem::create_directories(kernel::save_root());
     rt_log_open(kernel::save_root() + "/log.txt");
+    // RECOMP_CHEATS=<file>: its cheats, those named in <file>.on
+    if (const char *v = getenv("RECOMP_CHEATS")) cheats::open({v}, std::string(v) + ".on");
     settings_load();
     kernel::init_services();
     frontend_init();

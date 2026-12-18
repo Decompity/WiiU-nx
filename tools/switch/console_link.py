@@ -51,6 +51,12 @@ class CardLink:
     def get(self, remote, local):
         shutil.copy2(self._p(remote), local)
 
+    def read_at(self, remote, at, size):
+        """up to size bytes of a file from a place in it"""
+        with open(self._p(remote), 'rb') as f:
+            f.seek(at)
+            return f.read(size)
+
     def close(self):
         pass
 
@@ -141,6 +147,20 @@ class FtpLink:
                 self._reconnect()
         raise error
 
+    def read_at(self, remote, at, size):
+        """up to size bytes of a file from a place in it: the transfer is dropped there, and the connection made again"""
+        out, s = bytearray(), self.ftp.transfercmd('RETR ' + remote, rest=at or None)
+        try:
+            while len(out) < size:
+                b = s.recv(min(size - len(out), 1 << 16))
+                if not b:
+                    break
+                out += b
+        finally:
+            s.close()
+            self._reconnect()
+        return bytes(out)
+
     def close(self):
         try:
             self.ftp.quit()
@@ -224,6 +244,18 @@ class TtxLink:
                 left -= len(b)
         if struct.unpack('<I', self._take(4))[0] != crc:
             raise OSError(f'Toronja Transfer: {remote} came back damaged (CRC differs)')
+
+    def read_at(self, remote, at, size):
+        """up to size bytes of a file from a place in it, on a connection of its own that is dropped there (1.2.0 and later)"""
+        if not self.has_ops():
+            raise OSError('Toronja Transfer 1.2.0 or later is needed to look inside a file')
+        one = TtxLink(f'{self.addr[0]}:{self.addr[1]}')
+        try:
+            one._ask(11, remote, struct.pack('<Q', at))
+            one._status()
+            return one._take(min(size, struct.unpack('<Q', one._take(8))[0]))
+        finally:
+            one.close()
 
     def version(self):
         """the app's version from PING, as a tuple ((1, 2, 0)); (0,) if it doesn't say"""

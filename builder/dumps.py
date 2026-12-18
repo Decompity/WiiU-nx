@@ -120,10 +120,10 @@ def ncch(src):
 
 
 class Dump:
-    """A 3DS dump: what it is, read from its headers"""
-    def __init__(self, path):
+    """A 3DS dump: what it is, read from its headers. file: where its bytes are read, if path isn't one of this PC's"""
+    def __init__(self, path, file=None):
         self.path = path
-        self.f = open(path, 'rb')
+        self.f = file or open(path, 'rb')
         head = self.f.read(0x200)
         self.cia = None
         self.version = 0

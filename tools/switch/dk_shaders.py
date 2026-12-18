@@ -30,6 +30,7 @@ import ftplib
 import glob
 import io
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -88,12 +89,15 @@ def uam2_available():
         return None
     if os.name == 'nt' and not shutil.which('wsl'):
         return None
-    try:
-        r = subprocess.run(cmd + ['--version'], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace', timeout=60)
-    except (OSError, subprocess.SubprocessError):
-        return None
-    line = next((l.strip() for l in r.stdout.replace('\0', '').splitlines() if l.strip()), '')
-    return line.split('. Built')[0] if r.returncode == 0 and line.lower().startswith('uam2') else None
+    for attempt in range(2):  # (WSL's first start can fail on a busy PC: once more before saying there is none)
+        try:
+            r = subprocess.run(cmd + ['--version'], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace', timeout=60)
+        except (OSError, subprocess.SubprocessError):
+            continue
+        line = next((l.strip() for l in r.stdout.replace('\0', '').splitlines() if l.strip()), '')
+        if r.returncode == 0 and line.lower().startswith('uam2'):
+            return line.split('. Built')[0]
+    return None
 
 
 def host_path(p):
@@ -658,7 +662,7 @@ def precise_position(game):
 
 NOT_SHADER_INPUTS = ('functions.txt', 'version.txt', 'icon.bin', 'update_title.bin')  # code entries, and the Homebrew Menu's version, title and icon
 NOT_PREPARE = ('write_game_pack', 'game_tid', 'install', 'card_folder', 'write_pack', 'default_out', 'read_pack', 'write_pack_files',
-               'export_shaders', 'import_shaders', 'main', 'STUTTER_NOTE', 'SHARE_EXT')  # this file's parts that make no shader text
+               'export_shaders', 'import_shaders', 'share_info', 'console_packs', 'cmd_sync', 'sync_one', 'sync_ftp', 'main', 'STUTTER_NOTE', 'SHARE_EXT', 'SHARE_PACKS')  # this file's parts that make no shader text
 
 
 def source_of(path, leave_out=()):
@@ -937,6 +941,95 @@ def cmd_compile(args):
 
 
 def cmd_sync(args):
+    """one console's (--target), or without it both: a card the two consoles share, or either one's, with nothing to choose"""
+    if args.target:
+        return sync_one(args)
+    if not args.sd and not args.ftp:
+        sys.exit('sync: --sd <drive> or --ftp <host[:port]>')
+    result = found = 0
+    for target, what in (('switch', 'Switch'), ('switch2', 'Switch 2')):
+        set_target(target)
+        if args.sd:
+            there = os.path.isdir(os.path.join(args.sd.rstrip('/\\') + os.sep, CARD.replace('/', os.sep)))
+        else:
+            ftp = sync_ftp(args.ftp)
+            try:
+                ftp.cwd('/' + CARD)
+                there = True
+            except ftplib.error_perm:
+                there = False
+            finally:
+                ftp.close()
+        if not there:
+            continue
+        found += 1
+        if target == 'switch2' and not uam2_available():
+            print('Switch 2: not done, uam2 (its shader compiler) is not on this PC')
+            result = 1
+            continue
+        print(f'{what}:', flush=True)
+        result |= sync_one(args)
+    if not found:
+        sys.exit('no shaders folder on that card yet: play a game there with deko3d or drako3d first')
+    return result
+
+
+def sync_ftp(where):
+    host, _, port = where.partition(':')
+    ftp = ftplib.FTP()
+    ftp.connect(host, int(port or 5000), timeout=30)
+    ftp.login()
+    return ftp
+
+
+def ftp_join(ftp, work, names, packed):
+    """the compiled shaders in `work` added to the console's pack.bin and pack.idx over FTP (the folder is the current one), as
+    write_pack does on a card: appended, so the pack is never fetched, and nothing it has is touched. Then the files the pack makes
+    needless are removed there: each compiled shader's own file and the text the console left for it. A file of a few KB takes a
+    whole block of the card (256 KB each on a 256 GB card, measured 2026-12-17: 1500 of them held 370 MB), and opening each took the
+    console 10 to 30 ms. Returns (joined, files removed), or (None, 0) when the pack can't be added to."""
+    import struct
+    blobs = []
+    for f in sorted(glob.glob(os.path.join(work, '[vf]_*.dksh'))):
+        name = os.path.basename(f)
+        if name in packed:
+            continue
+        try:
+            h = int(name[2:18], 16)
+        except ValueError:
+            continue
+        blob = open(f, 'rb').read()
+        if len(blob) >= 0x30 and blob[:4] == b'DKSH':
+            blobs.append((name, h, 1 if name[0] == 'v' else 0, blob))
+    held = set(packed)
+    if blobs:
+        try:
+            base = ftp.size('pack.bin') if 'pack.bin' in names else 0
+            if base is None or ('pack.bin' in names) != ('pack.idx' in names):
+                return None, 0
+            ftp.storbinary('APPE pack.bin', io.BytesIO(b''.join(b for _n, _h, _v, b in blobs)))
+            if ftp.size('pack.bin') != base + sum(len(b) for _n, _h, _v, b in blobs):
+                return None, 0  # (what was added has no record: the pack reads as before)
+            idx, at = b'', base
+            for _n, h, v, blob in blobs:
+                idx += struct.pack('<QIIQ', h, v, len(blob), at)
+                at += len(blob)
+            ftp.storbinary('APPE pack.idx', io.BytesIO(idx))
+        except ftplib.all_errors:
+            return None, 0
+        held |= {n for n, _h, _v, _b in blobs}
+    gone = 0
+    for n in sorted(names):
+        if n[:2] in ('v_', 'f_') and n.endswith(('.dksh', '.glsl')) and n.rsplit('.', 1)[0] + '.dksh' in held:
+            try:
+                ftp.delete(n)
+                gone += 1
+            except ftplib.all_errors:
+                pass
+    return len(blobs), gone
+
+
+def sync_one(args):
     if args.sd:
         folder = os.path.join(args.sd.rstrip('/\\') + os.sep, CARD.replace('/', os.sep))
         if not os.path.isdir(folder):
@@ -948,26 +1041,41 @@ def cmd_sync(args):
         return 1 if failed else 0
     if not args.ftp:
         sys.exit('sync: --sd <drive> or --ftp <host[:port]>')
-    host, _, port = args.ftp.partition(':')
-    ftp = ftplib.FTP()
-    ftp.connect(host, int(port or 5000), timeout=30)
-    ftp.login()
+    ftp = sync_ftp(args.ftp)
     ftp.cwd('/' + CARD)
     names = set(ftp.nlst())
     names = {os.path.basename(n) for n in names}
-    todo = sorted(n for n in names if n[:2] in ('v_', 'f_') and n.endswith('.glsl') and n[:-5] + '.dksh' not in names)
     work = tempfile.mkdtemp(prefix='dksh_')
     try:
+        if 'pack.idx' in names:  # (what the console already joined into its pack has no file of its own any more)
+            with open(os.path.join(work, 'pack.idx'), 'wb') as f:
+                ftp.retrbinary('RETR pack.idx', f.write)
+        packed = pack_names(work)
+        todo = sorted(n for n in names if n[:2] in ('v_', 'f_') and n.endswith('.glsl') and n[:-5] + '.dksh' not in names | set(packed))
         for n in todo:
             with open(os.path.join(work, n), 'wb') as f:
                 ftp.retrbinary('RETR ' + n, f.write)
         done, failed = compile_folder(work)
-        sent = 0
-        for d in sorted(glob.glob(os.path.join(work, '*.dksh'))):
-            with open(d, 'rb') as f:
-                ftp.storbinary('STOR ' + os.path.basename(d), io.BytesIO(f.read()))
-            sent += 1
-        print(f'{len(todo)} new shader texts on the console; {done} compiled and {sent} sent back, {failed} failed')
+        # the compiled files the card still has one by one (an earlier sync's, that no game has loaded yet) go into the pack with them
+        loose = sorted(n for n in names if n[:2] in ('v_', 'f_') and n.endswith('.dksh') and n not in packed)
+        for n in loose:
+            if not os.path.exists(os.path.join(work, n)):
+                with open(os.path.join(work, n), 'wb') as f:
+                    ftp.retrbinary('RETR ' + n, f.write)
+        joined, gone = ftp_join(ftp, work, names, packed)
+        if joined is None:  # (the pack couldn't be added to: a game has it open, or this server has no append)
+            sent = 0
+            for d in sorted(glob.glob(os.path.join(work, '*.dksh'))):
+                if os.path.basename(d) in names:
+                    continue
+                with open(d, 'rb') as f:
+                    ftp.storbinary('STOR ' + os.path.basename(d), io.BytesIO(f.read()))
+                sent += 1
+            print(f'{len(todo)} new shader texts on the console; {done} compiled and {sent} sent back, {failed} failed '
+                  f'(as files of their own: the console\'s pack is in use, close the game and sync again to join them)')
+        else:
+            print(f'{len(todo)} new shader texts on the console; {done} compiled, {failed} failed; {joined} joined into the console\'s pack, '
+                  f'{gone} files of their own removed')
     finally:
         shutil.rmtree(work, ignore_errors=True)
         ftp.quit()
@@ -1009,8 +1117,13 @@ def write_pack_files(entries, bin_path, idx_path):
     return at
 
 
+# a game's own packs on a card, the Switch's and the Switch 2's, and the card's folder where each console's own compiles are
+SHARE_PACKS = (('shaders', 'dksh'), ('shaders2', 'dksh2'))
+
+
 def export_shaders(link, tid, out_file, log=print):
-    """a console's shaders for one game (its title id) into out_file. Returns how many"""
+    """a console's shaders for one game (its title id) into out_file: the Switch's, the Switch 2's, or both when the card has them.
+    Returns how many"""
     import zipfile
     tid = tid.lower()
     work = tempfile.mkdtemp(prefix='dksh_export_')
@@ -1022,13 +1135,8 @@ def export_shaders(link, tid, out_file, log=print):
             except Exception:  # (not on this card: a game never played there, or played only with OpenGL)
                 return False
         game = f'/3ds-nx/cache/{tid}'
-        have = {}
-        if fetch(f'{game}/shaders.bin', f'{work}/g.bin') and fetch(f'{game}/shaders.idx', f'{work}/g.idx'):
-            have.update(read_pack(f'{work}/g.bin', f'{work}/g.idx'))
-        from_pack = 0
-        if fetch(f'{game}/dkmap.txt', f'{work}/dkmap.txt') and fetch('/3ds-nx/dksh/pack.bin', f'{work}/p.bin') and \
-                fetch('/3ds-nx/dksh/pack.idx', f'{work}/p.idx'):
-            names = set()
+        names = set()
+        if fetch(f'{game}/dkmap.txt', f'{work}/dkmap.txt'):
             for line in open(f'{work}/dkmap.txt', errors='replace'):
                 parts = line.split()
                 if len(parts) == 3:
@@ -1036,21 +1144,32 @@ def export_shaders(link, tid, out_file, log=print):
                         names.add((int(parts[2], 16), 0 if parts[0] == 'f' else 1))
                     except ValueError:
                         pass
-            for key, blob in read_pack(f'{work}/p.bin', f'{work}/p.idx').items():
-                if key in names and key not in have:
-                    have[key] = blob
-                    from_pack += 1
-        if not have:
-            raise RuntimeError(f'no shaders of {tid} on {link.name}: the game has to be prepared or played there with deko3d first')
-        write_pack_files(have, f'{work}/shaders.bin', f'{work}/shaders.idx')
+        count = from_pack = 0
+        packs = []
+        for pack, folder in SHARE_PACKS:
+            have = {}
+            if fetch(f'{game}/{pack}.bin', f'{work}/g.bin') and fetch(f'{game}/{pack}.idx', f'{work}/g.idx'):
+                have.update(read_pack(f'{work}/g.bin', f'{work}/g.idx'))
+            if names and fetch(f'/3ds-nx/{folder}/pack.bin', f'{work}/p.bin') and fetch(f'/3ds-nx/{folder}/pack.idx', f'{work}/p.idx'):
+                for key, blob in read_pack(f'{work}/p.bin', f'{work}/p.idx').items():
+                    if key in names and key not in have:
+                        have[key] = blob
+                        from_pack += 1
+            if have:
+                write_pack_files(have, f'{work}/{pack}.bin', f'{work}/{pack}.idx')
+                packs.append(pack)
+                count += len(have)
+        if not packs:
+            raise RuntimeError(f'no shaders of {tid} on {link.name}: the game has to be prepared or played there with deko3d or drako3d first')
         with zipfile.ZipFile(out_file, 'w', zipfile.ZIP_DEFLATED) as z:
-            z.writestr('info.txt', f'title_id = {tid}\nshaders = {len(have)}\n')
-            z.write(f'{work}/shaders.bin', 'shaders.bin')
-            z.write(f'{work}/shaders.idx', 'shaders.idx')
+            z.writestr('info.txt', f'title_id = {tid}\nshaders = {count}\n')
+            for pack in packs:
+                z.write(f'{work}/{pack}.bin', f'{pack}.bin')
+                z.write(f'{work}/{pack}.idx', f'{pack}.idx')
             if fetch(f'{game}/fs_keys.bin', f'{work}/fs_keys.bin'):
                 z.write(f'{work}/fs_keys.bin', 'fs_keys.bin')
-        log(f'{len(have)} shaders of {tid} ({from_pack} compiled by the console itself) into {out_file}')
-        return len(have)
+        log(f'{count} shaders of {tid} ({from_pack} compiled by the console itself) into {out_file}')
+        return count
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
@@ -1061,17 +1180,17 @@ def share_info(in_file):
     try:
         with zipfile.ZipFile(in_file) as z:
             info = dict(l.split(' = ', 1) for l in z.read('info.txt').decode().splitlines() if ' = ' in l)
-            idx = z.getinfo('shaders.idx').file_size
+            sizes = [z.getinfo(f'{pack}.idx').file_size for pack, _folder in SHARE_PACKS if f'{pack}.idx' in z.namelist()]
     except (zipfile.BadZipFile, KeyError, OSError) as e:
         raise ValueError(f'not a shader pack: {e}')
     tid = info.get('title_id', '').strip().lower()
-    if not re.fullmatch(r'[0-9a-f]{16}', tid):
-        raise ValueError('not a shader pack: no title id in it')
-    return tid, idx // 24
+    if not sizes or not re.fullmatch(r'[0-9a-f]{16}', tid):
+        raise ValueError('not a shader pack: no title id or no shaders in it')
+    return tid, sum(sizes) // 24
 
 
 def console_packs(link):
-    """{title id (16 hex lower): shaders in its pack} for every game with a deko3d shader pack on a console's card"""
+    """{title id (16 hex lower): shaders in its packs} for every game with a deko3d or drako3d shader pack on a console's card"""
     import gui_core
     out = {}
     work = tempfile.mkdtemp(prefix='dksh_list_')
@@ -1079,43 +1198,49 @@ def console_packs(link):
         for name, is_dir in gui_core.list_dir(link, '/3ds-nx/cache'):
             if not is_dir or not re.fullmatch(r'[0-9a-fA-F]{16}', name):
                 continue
-            try:
-                link.get(f'/3ds-nx/cache/{name}/shaders.idx', f'{work}/i')
-                out[name.lower()] = os.path.getsize(f'{work}/i') // 24
-            except Exception:  # (a folder with only OpenGL's files, or none yet)
-                pass
+            for pack, _folder in SHARE_PACKS:
+                try:
+                    link.get(f'/3ds-nx/cache/{name}/{pack}.idx', f'{work}/i')
+                    out[name.lower()] = out.get(name.lower(), 0) + os.path.getsize(f'{work}/i') // 24
+                except Exception:  # (a folder with only OpenGL's files, only the other console's, or none yet)
+                    pass
     finally:
         shutil.rmtree(work, ignore_errors=True)
     return out
 
 
 def import_shaders(link, in_file, log=print, tid=None):
-    """a file export_shaders wrote, added to the game's own pack on a console (what that pack had stays). Returns how many it has now.
+    """a file export_shaders wrote, added to the game's own packs on a console (what each had stays). Returns how many there are now.
     tid: the game to add them to, when not the one the file names (another region of the same game)"""
     import zipfile
     work = tempfile.mkdtemp(prefix='dksh_import_')
     try:
+        total = added = 0
         with zipfile.ZipFile(in_file) as z:
             info = dict(l.split(' = ', 1) for l in z.read('info.txt').decode().splitlines() if ' = ' in l)
             tid = (tid or info['title_id']).strip().lower()
-            z.extract('shaders.bin', work)
-            z.extract('shaders.idx', work)
-        entries = read_pack(f'{work}/shaders.bin', f'{work}/shaders.idx')
+            packs = [pack for pack, _folder in SHARE_PACKS if f'{pack}.idx' in z.namelist()]
+            for pack in packs:
+                z.extract(f'{pack}.bin', work)
+                z.extract(f'{pack}.idx', work)
         game = f'/3ds-nx/cache/{tid}'
-        try:
-            link.get(f'{game}/shaders.bin', f'{work}/old.bin')
-            link.get(f'{game}/shaders.idx', f'{work}/old.idx')
-            old = read_pack(f'{work}/old.bin', f'{work}/old.idx')
-        except Exception:
-            old = {}
-        added = len(set(entries) - set(old))
-        old.update(entries)
-        write_pack_files(old, f'{work}/new.bin', f'{work}/new.idx')
-        # (the game reads its pack only at its start: import while it isn't running)
-        link.put(f'{work}/new.bin', f'{game}/shaders.bin')
-        link.put(f'{work}/new.idx', f'{game}/shaders.idx')
-        log(f'{added} new shaders for {tid} on {link.name}: {len(old)} in its pack now')
-        return len(old)
+        for pack in packs:
+            entries = read_pack(f'{work}/{pack}.bin', f'{work}/{pack}.idx')
+            try:
+                link.get(f'{game}/{pack}.bin', f'{work}/old.bin')
+                link.get(f'{game}/{pack}.idx', f'{work}/old.idx')
+                old = read_pack(f'{work}/old.bin', f'{work}/old.idx')
+            except Exception:
+                old = {}
+            added += len(set(entries) - set(old))
+            old.update(entries)
+            total += len(old)
+            write_pack_files(old, f'{work}/new.bin', f'{work}/new.idx')
+            # (the game reads its pack only at its start: import while it isn't running)
+            link.put(f'{work}/new.bin', f'{game}/{pack}.bin')
+            link.put(f'{work}/new.idx', f'{game}/{pack}.idx')
+        log(f'{added} new shaders for {tid} on {link.name}: {total} in its packs now')
+        return total
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
@@ -1142,8 +1267,8 @@ def cmd_import(args):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('--target', default='switch', choices=('switch', 'switch2'),
-                    help='switch (uam, 3ds-nx/dksh) or switch2 (uam2, 3ds-nx/dksh2 and port/switch/dksh2)')
+    ap.add_argument('--target', choices=('switch', 'switch2'),
+                    help='switch (uam, 3ds-nx/dksh; the default, but sync does both) or switch2 (uam2, 3ds-nx/dksh2 and port/switch/dksh2)')
     sub = ap.add_subparsers(dest='cmd', required=True)
     sub.add_parser('fixed', help='the shaders every game needs, into port/switch/dksh (dksh2 with --target switch2)')
     c = sub.add_parser('compile', help='every .glsl in a folder without a .dksh')
@@ -1177,7 +1302,7 @@ def main():
     m.add_argument('file')
     m.add_argument('dest', help='I: (the card), ftp://host[:port] or ttx://host[:port]')
     args = ap.parse_args()
-    set_target(args.target)
+    set_target(args.target or 'switch')
     sys.exit({'export': cmd_export, 'import': cmd_import, 'prepare': cmd_prepare, 'fixed': cmd_fixed, 'compile': cmd_compile, 'sync': cmd_sync, 'pregen': cmd_pregen, 'pack': cmd_pack, 'install': cmd_install}[args.cmd](args) or 0)
 
 

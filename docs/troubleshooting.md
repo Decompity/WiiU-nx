@@ -41,7 +41,8 @@ code in the port. Only an address that isn't the game's code at all (a jump to n
 With the SD card in the PC, **Build** reads the list by itself: you can skip step 1.
 
 Each missing address costs one such round. If the tool says **nothing new** and the game still closes at the same place,
-it is a different problem: see [Reporting a problem](#reporting-a-problem).
+try another **Build method** (*Direct AArch64*, then *gcc*, in **Game**) once. If it still closes, see
+[Reporting a problem](#reporting-a-problem).
 
 From the command line: `python tools/switch/build_switch.py games/<name> --sd <card>` does the same.
 
@@ -73,7 +74,7 @@ From the command line: `python tools/switch/build_switch.py games/<name> --sd <c
   or the render thread) and what helps, the recommended option first.
 - On Switch 1, a line at the top left says the clocks recommended for that game. 3ds-nx never changes the console's
   clocks; set them with a clock tool such as sys-clk, at your own risk past the official maximums.
-- **Advanced options > Show resolution** and **Show clocks and load** put small readings under the frame rate while you
+- **General > Show resolution** and **Show clocks and load** put small readings under the frame rate while you
   play.
 
 ## Reporting a problem

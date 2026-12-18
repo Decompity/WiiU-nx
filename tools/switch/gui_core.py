@@ -32,7 +32,7 @@ import webbrowser
 import zipfile
 import zlib
 
-VERSION = '0.8.5-rc1'  # the tool's release (0.x.y: y for small updates, x for larger ones)
+VERSION = '0.9.0'  # the tool's release (0.x.y: y for small updates, x for larger ones)
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 HOME = os.path.join(os.path.expanduser('~'), '.3ds-nx')
@@ -160,7 +160,7 @@ def default_settings():
         'backend': 'OpenGL',  # the classic window's renderer
         # the Material window's (m_*: kept apart from the classic window's own)
         'm_source': '', 'm_name': '', 'm_update': '', 'm_dlc': '', 'm_mod': '', 'm_mods': [], 'm_dest': '',
-        'm_target': 'switch', 'm_backend': 'both', 'm_shaders': True, 'm_start_view': 'banner', 'm_fast_loads': '0', 'm_fps60': False, 'm_a64': False,
+        'm_target': 'switch', 'm_backend': 'both', 'm_shaders': True, 'm_start_view': 'banner', 'm_fast_loads': '0', 'm_fps60': '0', 'm_fsr': '0', 'm_wide': 'off', 'm_wide_patch': '', 'm_build': 'fast',
         'm_jobs': os.cpu_count() or 4, 'm_gen': '', 'm_opt': '-O2', 'm_title': '', 'm_icon': '', 'm_version': '0.1.0',
         'm_work': '', 'm_no_gen': False, 'm_entries': False, 'm_reextract': False,
         'm_link': 'sd', 'm_sd': '', 'm_ttx_host': '192.168.1.2', 'm_ttx_port': str(TTX_PORT),
@@ -178,6 +178,8 @@ def load_settings():
     except (OSError, ValueError):
         pass
     s['devkitpro'] = find_devkitpro(s.get('devkitpro'))  # (a saved /opt/devkitpro, or a folder devkitPro is no longer in)
+    if isinstance(s.get('m_fps60'), bool):  # (a switch before it had modes)
+        s['m_fps60'] = '1' if s['m_fps60'] else '0'
     if not s.get('m_lang_picked'):  # (every save wrote m_lang 'es' with the rest before the window had a language choice: not a choice)
         s['m_lang'] = 'en'
     return s
@@ -210,9 +212,15 @@ def dkp_path(s, *p):
 
 
 def check_items(s):
-    """(name, needed for, ok, detail, [(button, action)]) for each requirement"""
+    """(name, needed for, ok, detail, [(button, action)]) for each requirement. A name ending in " (optional)" isn't needed to build:
+    which ones are goes by what Game has chosen, the console (m_target), the renderer (m_backend) and the build method (m_build)"""
     exe = '.exe' if WIN else ''
     items = []
+    target, method = s.get('m_target') or 'switch', s.get('m_build') or 'fast'
+    dk = target == 'switch' and (s.get('m_backend') or 'both') != 'gl'  # (the Switch's deko3d renderer is in the build)
+    optional = tr(' (optional)', ' (opcional)')
+    # (recommended: a build goes on without it, but something of the game is lost: is_recommended)
+    recommended = tr(' (recommended)', ' (recomendado)')
     py_ok = sys.version_info >= (3, 10)
     items.append((tr('Python 3.10 or newer', 'Python 3.10 o más nuevo'), tr('everything', 'todo'), py_ok, sys.version.split()[0],
                   [(tr('Download Python', 'Descargar Python'), ('url', LINKS['python']))]))
@@ -235,7 +243,8 @@ def check_items(s):
     need = [os.path.join(ROOT, 'third_party', 'deko3d', 'source'), os.path.join(ROOT, 'third_party', 'deko3d', 'include', 'deko3d.h'),
             os.path.join(ROOT, 'third_party', 'uam', 'sources.txt'), os.path.join(ROOT, 'third_party', 'uam', 'source')]
     miss = [p for p in need if not os.path.exists(p)]
-    items.append((tr('deko3d and uam (come with 3ds-nx)', 'deko3d y uam (vienen con 3ds-nx)'), tr('the deko3d renderer', 'el renderer deko3d'), not miss,
+    items.append((tr('deko3d and uam (come with 3ds-nx)', 'deko3d y uam (vienen con 3ds-nx)') + ('' if dk else optional),
+                  tr("the Switch's deko3d renderer", 'el renderer deko3d de Switch'), not miss,
                   missing + ', '.join(os.path.relpath(m, ROOT).replace(os.sep, '/') for m in miss) +
                   tr(': download 3ds-nx again, whole', ': descarga 3ds-nx otra vez, completo') if miss else 'ok', []))
     cxx = host_compiler_path(s)
@@ -246,30 +255,36 @@ def check_items(s):
         cxx_fix = [(tr('Install g++', 'Instalar g++') if sys.platform != 'darwin' else tr('Install the command line tools', 'Instalar las herramientas de línea de comandos'),
                     ('hostcxx',))] if hint else []
         cxx_none = tr('none on the path', 'ninguno en el path') + (f' ({hint})' if hint else '')
-    items.append((tr('C++ compiler for this PC (g++)', 'Compilador de C++ para esta PC (g++)'), tr("deko3d's shaders", 'los shaders de deko3d'),
+    # (the Fast method's translator is a program of this PC, compiled here once; so are the tools that make deko3d's shaders)
+    items.append((tr('C++ compiler for this PC (g++)', 'Compilador de C++ para esta PC (g++)') + ('' if method == 'fast' or dk else optional),
+                  tr("the Fast build method, and deko3d's shaders", 'el método de compilación Rápido, y los shaders de deko3d'),
                   bool(cxx), cxx or cxx_none, cxx_fix))
     # the Switch 2's devkit, beside devkitPro's: libounce (libnx's place) and OunceVK (OpenGL)
     need2 = [dkp_path(s, 'libounce', 'lib', 'libnx.a'), dkp_path(s, 'libounce', 'switch2_rules'), dkp_path(s, 'portlibs', 'switch2', 'lib', 'libEGL.a')]
     miss2 = [p for p in need2 if not os.path.isfile(p)]
     opt, page, pick_file = tr(' (optional)', ' (opcional)'), tr('Page', 'Página'), tr('Choose file…', 'Elegir archivo…')
-    items.append(('ounce-devkit' + opt, tr('the Switch 2 NRO', 'el NRO de Switch 2'), not miss2,
+    items.append(('ounce-devkit' + ('' if target == 'switch2' else opt), tr('the Switch 2 NRO', 'el NRO de Switch 2'), not miss2,
                   missing + ', '.join(os.path.basename(m) for m in miss2) if miss2 else 'ok',
                   [(tr('Install (libounce, OunceVK)', 'Instalar (libounce, OunceVK)'), ('ounce',)), (page, ('url', LINKS['ounce']))]))
-    # uam2, drako3d's shader compiler (dk_shaders.uam2_available): the Switch 2's drako3d renderer; without it its NRO is Zink's alone
+    # uam2, drako3d's shader compiler (dk_shaders.uam2_available): a Switch 2 game's shaders compiled on this PC; without it the
+    # console compiles them as they first appear
     try:
         import dk_shaders
         u2 = dk_shaders.uam2_available()
     except (Exception, SystemExit):
         u2 = None
-    items.append(('uam2' + opt, tr("the Switch 2's drako3d renderer", 'el renderer drako3d de Switch 2'), bool(u2),
-                  u2 or (tr('not found (on Windows it runs in WSL: third_party/drako3d/README-3ds-nx.md)',
-                            'no se encontró (en Windows corre en WSL: third_party/drako3d/README-3ds-nx.md)') if WIN else
-                         tr('not found on the path (or set THREEDS_NX_UAM2): third_party/drako3d/README-3ds-nx.md',
-                            'no se encontró en el path (o define THREEDS_NX_UAM2): third_party/drako3d/README-3ds-nx.md')),
+    items.append(('uam2' + opt, tr("a Switch 2 game's shaders compiled on this PC", 'compilar en esta PC los shaders de un juego de Switch 2'), bool(u2),
+                  u2 or (tr('not found: the console compiles them while you play (on Windows it runs in WSL: third_party/drako3d/README-3ds-nx.md)',
+                            'no se encontró: la consola los compila mientras juegas (en Windows corre en WSL: third_party/drako3d/README-3ds-nx.md)') if WIN else
+                         tr('not found on the path (or set THREEDS_NX_UAM2): the console compiles them while you play. third_party/drako3d/README-3ds-nx.md',
+                            'no se encontró en el path (o define THREEDS_NX_UAM2): la consola los compila mientras juegas. third_party/drako3d/README-3ds-nx.md')),
                   [(page, ('url', LINKS['uam2']))]))
     # FFmpeg's AAC decoder (build_switch.aac_decoder): sounds a game plays as AAC, such as some games' voices, are silent without it
     av = [l for l in ('libavcodec.a', 'libavutil.a') if not os.path.isfile(dkp_path(s, 'portlibs', 'switch', 'lib', l))]
-    items.append(('switch-ffmpeg' + opt, tr('AAC sound (voices in some games)', 'el sonido AAC (voces en algunos juegos)'), not av,
+    # (a Switch 2 port has no AAC decoder yet, with or without it: build_switch.aac_decoder)
+    items.append(('switch-ffmpeg' + (opt if target == 'switch2' else recommended),
+                  tr('AAC sound, such as the voices of some games: silent without it (Switch ports)',
+                     'el sonido AAC, como las voces de algunos juegos: sin él quedan en silencio (ports de Switch)'), not av,
                   missing + ', '.join(av) if av else 'ok', pkg_fix))
     try:
         import PIL  # noqa: F401
@@ -291,8 +306,9 @@ def check_items(s):
                   [(tr('Get from the console by FTP', 'Traer de la consola por FTP'), ('keys_ftp',)), (pick_file, ('pick_file', 'keys')),
                    ('Lockpick_RCM', ('url', LINKS['lockpick']))]))
     have = sorted(f[:-6] for f in os.listdir(ARCHIVES) if f.endswith('.romfs')) if os.path.isdir(ARCHIVES) else []
-    items.append((tr('3DS system files', 'Archivos de sistema del 3DS') + opt,
-                  tr('games that use the shared font or Miis', 'los juegos que usan la fuente o los Mii'), bool(have),
+    items.append((tr('3DS system files', 'Archivos de sistema del 3DS') + recommended,
+                  tr("games that use the 3DS's shared font or Miis: they don't build or stop at their start without them",
+                     'los juegos que usan la fuente compartida o los Mii del 3DS: sin ellos no compilan o se detienen al arrancar'), bool(have),
                   tr(f'{len(have)} imported', f'{len(have)} importados') if have else
                   tr('the shared font and Mii data: from your 3DS (GodMode9: CTRNAND/title/0004009b)',
                      'la fuente compartida y los Mii: de tu 3DS (GodMode9: CTRNAND/title/0004009b)'),
@@ -303,8 +319,13 @@ def check_items(s):
 
 
 def is_optional(name):
-    """a requirement's name marked optional (in either language)"""
-    return name.endswith((' (optional)', ' (opcional)'))
+    """a requirement's name marked as not needed to build (in either language): optional, or recommended"""
+    return name.endswith((' (optional)', ' (opcional)')) or is_recommended(name)
+
+
+def is_recommended(name):
+    """a requirement a build goes on without, at a cost to the game: its row says which"""
+    return name.endswith((' (recommended)', ' (recomendado)'))
 
 
 def requirement_label(name):
@@ -688,10 +709,10 @@ OPTS = ('-O2', '-O3', '-Os', '-O1')
 
 
 def build_argv(game_dir, target='switch', backend='both', shaders=True, jobs=None, work=None, gen=None, opt=None, title=None, icon=None,
-               version=None, no_gen=False, python=None, start_view='banner', fast_loads=0, fps60=False, a64=False):
+               version=None, no_gen=False, python=None, start_view='banner', fast_loads=0, fps60=0, method='fast', fsr=0, wide=None):
     """build_switch.py's command line: unbuffered (-u), so its lines arrive as they're printed"""
     if target == 'switch2' and backend != 'gl':
-        backend = 'both'  # (the Switch 2's: Zink and drako3d in one NRO, Zink alone when the PC has no uam2: build_switch.py says which)
+        backend = 'both'  # (the Switch 2's: Zink and drako3d in one NRO: build_switch.py says)
     argv = [python or sys.executable, '-u', BUILD_SWITCH, game_dir, '--backend', backend, '--target', target]
     if not shaders and backend != 'gl':
         argv.append('--no-shaders')
@@ -715,10 +736,14 @@ def build_argv(game_dir, target='switch', backend='both', shaders=True, jobs=Non
         argv += ['--start-view', 'icon']
     if int(fast_loads or 0):  # (how long the game's loads take until the player chooses: as on a 3DS unless told)
         argv += ['--fast-loads', str(int(fast_loads))]
-    if fps60:  # (the game starts with its 60 fps option on: off unless told)
-        argv.append('--fps60')
-    if a64:  # (the recompiler writes assembly where it can: a faster first build)
-        argv.append('--a64')
+    if int(fps60 or 0):  # (the game starts with its 60 fps option on: off unless told; 3, up to 120, is the Switch 2's)
+        argv += ['--fps60', str(2 if int(fps60) == 3 and target != 'switch2' else int(fps60))]
+    if int(fsr or 0):  # (and with FSR 1 on)
+        argv += ['--fsr', str(int(fsr))]
+    if wide:  # (16:9: off, included, layouts, or the player's own patch)
+        argv += ['--wide', wide]
+    if method in ('a64', 'gcc'):  # (the earlier methods: the fast one unless told)
+        argv.append('--' + method)
     return argv
 
 
@@ -782,7 +807,7 @@ class BuildProgress:
         if m:
             self.kind, self.kind_text = m.group(1), t[len('build: '):]
             return {'kind': self.kind}
-        if t.startswith('recompiling the game to C'):
+        if t.startswith(('recompiling the game to C', "translating the game's code")):
             return self._set('gen', None)
         m = re.match(r'^(runtime|game code): (\d+) files', t)
         if m:
@@ -1020,6 +1045,11 @@ def send_folder(link, folder, progress=None, cancelled=lambda: False, extra=()):
     with the bytes of the whole lot. A file the card has already, the same size and no older, stays (CardLink: the romfs is gigabytes)."""
     import console_link
     files = folder_files(folder)
+    for local, rel, _size in files:
+        if rel.lower().startswith('3ds-nx/cheats/'):
+            import card_mods
+            with open(local, 'rb') as f:
+                card_mods.keep_cheats(link, '/' + rel, f.read())
     total = sum(sz for _l, _r, sz in files) + sum(os.path.getsize(l) for l, _r in extra)
     state = {'base': 0, 'file': None, 'last': 0}
 
@@ -1102,10 +1132,36 @@ def open_folder(path):
 MOD_EXTS = ['zip', '7z', 'rar']
 
 
+def is_cheats(path):
+    """a file of cheat codes among a game's mods"""
+    return path.lower().endswith('.txt') and os.path.isfile(path)
+
+
+def cheats_to_card(paths, game_dir, tid):
+    """the cheats among a game's mods, one file in its card/ folder (build_switch.py puts it on the card)"""
+    import card_mods
+    texts = [card_mods.read_text(p).replace('\r\n', '\n').strip('\n') for p in paths if is_cheats(p)]
+    if texts:
+        out = os.path.join(game_dir, 'card', '3ds-nx', 'cheats', f'{tid:016X}.txt')
+        os.makedirs(os.path.dirname(out), exist_ok=True)
+        with open(out, 'w', encoding='utf-8', newline='\n') as f:
+            f.write('\n\n'.join(texts) + '\n')
+        n = len(card_mods.cheat_names('\n'.join(texts)))
+        print(tr(f'{n} cheats for the card', f'{n} trucos para la tarjeta'), flush=True)
+
+
 def mod_summary(path, title_id):
     """what a mod holds for a game, for the window: {'ok', 'error', 'built': [...], 'card': [...]} in words. title_id: hex text"""
     import mods
     out = {'ok': False, 'error': '', 'built': [], 'card': []}
+    if is_cheats(path):
+        import card_mods
+        try:
+            n = len(card_mods.probe(path)['names'])
+            out.update(ok=True, card=[tr(f'{n} cheats → 3ds-nx/cheats/{title_id.upper()}.txt', f'{n} trucos → 3ds-nx/cheats/{title_id.upper()}.txt')])
+        except (mods.ModError, OSError) as e:
+            out['error'] = str(e)
+        return out
     try:
         m = mods.Mod(path, int(title_id, 16))
     except (mods.ModError, OSError, ValueError) as e:
@@ -1156,7 +1212,10 @@ def cmd_cardmods(a):
         shutil.rmtree(card, ignore_errors=True)
         with open(os.path.join(a.game, 'card_mods.txt'), 'w', encoding='utf-8', newline='') as f:
             f.writelines(p + chr(10) for p in a.mod)
+        cheats_to_card(a.mod, a.game, tid)
         for p in a.mod:
+            if is_cheats(p):
+                continue
             m = mods.Mod(p, tid)
             try:
                 if m.code or m.exheader or m.romfs:
@@ -1209,7 +1268,7 @@ def extract(a, decrypt, dumps, mods):
                     f'{a.keys or decrypt.KEYS_DEFAULT} (or decrypt it first with GodMode9).',
                     f'{os.path.basename(encrypted[0].path)} está cifrado: pon boot9.bin y seeddb.bin de tu 3DS en {a.keys or decrypt.KEYS_DEFAULT} '
                     '(o descífralo antes con GodMode9).'))
-    mod_list = [mods.Mod(p, game.title_id) for p in a.mod]
+    mod_list = [mods.Mod(p, game.title_id) for p in a.mod if not is_cheats(p)]
     update = next((d for d in extras if d.kind == 'update'), None)
     dlc = next((d for d in extras if d.kind == 'dlc'), None)
     game_dir = os.path.abspath(a.out)
@@ -1247,6 +1306,9 @@ def extract(a, decrypt, dumps, mods):
             n = dumps.add_dlc(dlc, sources, game_dir, prog(tr('the DLC', 'el DLC')))
             print(tr(f'DLC: {n} contents', f'DLC: {n} contenidos'), flush=True)
         mods.apply(mod_list, game_dir, lambda t: print(t, flush=True))
+        cheats_to_card(a.mod, game_dir, game.title_id)
+        import wide
+        wide.extracted(game_dir)
         for m in mod_list:
             m.close()
         with open(os.path.join(game_dir, 'mods.txt'), 'w', encoding='utf-8', newline='') as f:

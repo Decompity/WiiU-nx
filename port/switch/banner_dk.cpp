@@ -178,10 +178,10 @@ void run_once() {
     dkQueueWaitIdle(g->queue);
 }
 
-// a sampler for each pair of the 3DS's wrap modes (0 and 1 clamp, 2 repeat, 3 mirror); number 0 clamps both ways
+// a sampler for each pair of the 3DS's wrap modes (0 clamp, 1 its border, 2 repeat, 3 mirror); number 0 clamps both ways
 u32 sampler_of(u8 wrap_u, u8 wrap_v) {
-    const auto kind = [](u8 m) { return m < 2 ? 0u : m == 3 ? 2u : 1u; };
-    return kind(wrap_u) * 3 + kind(wrap_v);
+    const auto kind = [](u8 m) { return m == 0 ? 0u : m == 1 ? 3u : m == 3 ? 2u : 1u; };  // (1: its border, which is clear)
+    return kind(wrap_u) * 4 + kind(wrap_v);
 }
 
 void close_all() {
@@ -283,12 +283,13 @@ extern "C" bool nx_banner_dk_open(void *native_window) {
         DkImageView v;
         dkImageViewDefaults(&v, &g->canvas.img);
         dkImageDescriptorInitialize(&image_desc()[0], &v, false, false);
-        static const DkWrapMode k_wrap[3] = {DkWrapMode_ClampToEdge, DkWrapMode_Repeat, DkWrapMode_MirroredRepeat};
-        for (u32 i = 0; i < 9; i++) {
+        static const DkWrapMode k_wrap[4] = {DkWrapMode_ClampToEdge, DkWrapMode_Repeat, DkWrapMode_MirroredRepeat, DkWrapMode_ClampToBorder};
+        for (u32 i = 0; i < 16; i++) {
             DkSampler s;
             dkSamplerDefaults(&s);
             s.minFilter = s.magFilter = DkFilter_Linear;
-            s.wrapMode[0] = k_wrap[i / 3], s.wrapMode[1] = k_wrap[i % 3];
+            s.wrapMode[0] = k_wrap[i / 4], s.wrapMode[1] = k_wrap[i % 4];
+            for (auto &c : s.borderColor) c.value_f = 0.0f;
             dkSamplerDescriptorInitialize(&sampler_desc()[i], &s);
         }
         const DkImage *imgs[2] = {&g->swap[0].img, &g->swap[1].img};

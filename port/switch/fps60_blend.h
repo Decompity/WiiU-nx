@@ -80,8 +80,8 @@ inline void compose(const Rigid &x, bool cols, float m[3][4]) {
 }
 
 // Halfway (t of the way) from a (the older frame) to b. False: not a rigid transform in both, or too far apart to be one motion
-// (a camera cut, an object put elsewhere): out untouched, b is kept.
-inline bool blend_rows(const float a[3][4], const float b[3][4], float t, float out[3][4]) {
+// (a camera cut, an object put elsewhere: *cut set): out untouched, b is kept.
+inline bool blend_rows(const float a[3][4], const float b[3][4], float t, float out[3][4], bool *cut = nullptr) {
     // only the translation moved: that alone, the rest exactly b's
     bool same3 = true;
     for (int i = 0; i < 3 && same3; i++) same3 = !memcmp(a[i], b[i], 3 * sizeof(float));
@@ -109,7 +109,10 @@ inline bool blend_rows(const float a[3][4], const float b[3][4], float t, float 
         for (float &v : qb) v = -v;
     }
     if (d > 1) d = 1;
-    if (d < 0.8660254f) return false;  // more than 60 degrees in a frame: a cut, not a motion
+    if (d < 0.8660254f) {  // more than 60 degrees in a frame: a cut, not a motion
+        if (cut) *cut = true;
+        return false;
+    }
     Rigid m;
     const float th = std::acos(d);
     if (th < 1e-4f) {
@@ -128,8 +131,8 @@ inline bool blend_rows(const float a[3][4], const float b[3][4], float t, float 
 
 // A draw's 96 float uniforms halfway between the older frame's (a) and the newer's (b), into out (b's copy to start with). Each row
 // that changed is tried as the first, second, then third row of a matrix (rows aligned as the game laid them out). Returns the
-// matrices blended.
-inline unsigned blend_uniforms(const float a[96][4], const float b[96][4], float t, float out[96][4]) {
+// matrices blended; *cuts, when asked for, is how many were too far apart.
+inline unsigned blend_uniforms(const float a[96][4], const float b[96][4], float t, float out[96][4], unsigned *cuts = nullptr) {
     memcpy(out, b, 96 * 4 * sizeof(float));
     bool done[96] = {};
     unsigned n = 0;
@@ -139,7 +142,11 @@ inline unsigned blend_uniforms(const float a[96][4], const float b[96][4], float
             const int s = r - back;
             if (s < 0 || s + 3 > 96 || done[s] || done[s + 1] || done[s + 2]) continue;
             float m[3][4];
-            if (!blend_rows(a + s, b + s, t, m)) continue;
+            bool cut = false;
+            if (!blend_rows(a + s, b + s, t, m, &cut)) {
+                if (cut && cuts) ++*cuts;
+                continue;
+            }
             memcpy(out + s, m, sizeof m);
             done[s] = done[s + 1] = done[s + 2] = true;
             n++;

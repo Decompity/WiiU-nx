@@ -12,11 +12,12 @@ gives a game already there the new layouts.
 """
 import json
 import os
+import re
 import sys
 
 W, H = 1280, 720
 SCREEN = {'top': (400, 240), 'bottom': (320, 240)}  # the 3DS's own sizes: 5:3 and 4:3
-MAX_SENT = 12      # layouts_switch.h: MAX_LAYOUTS less the eight built in
+MAX_SENT = 12      # layouts_switch.h: MAX_LAYOUTS less the eight built in, the one a 16:9 game has and a few for a mod's
 MAX_SCREENS = 8    # layouts_switch.h: MAX_ITEMS
 MIN_W = 64
 MIN_OPACITY = 10   # per cent: a screen less opaque than this can't be found again in the editor or the game
@@ -48,10 +49,29 @@ def turn_of(item):
         return 0
 
 
+def is_wide(item):
+    """a top screen asked for at 16:9 (for the games whose camera is: wide.py)"""
+    return item['screen'] == 'top' and bool(item.get('wide'))
+
+
+def set_wide(item, on):
+    """a top screen at 16:9, or its own 5:3 again: as wide as it was, about its middle"""
+    middle = item['y'] + item['h'] / 2
+    across = item['x'] + item['w'] / 2
+    item['wide'] = bool(on)
+    if turn_of(item) in (90, 270):
+        item['w'] = width_for(item, item['h'])
+    else:
+        item['h'] = height_for(item, item['w'])
+    fit(item)
+    item['x'], item['y'] = across - item['w'] / 2, middle - item['h'] / 2
+    return fit(item, keep=False)
+
+
 def size_of(screen):
     """the screen's proportions as shown: a screen name, or a screen of a layout (turned a quarter: the other way round)"""
     if isinstance(screen, dict):
-        sw, sh = SCREEN[screen['screen']]
+        sw, sh = (16, 9) if is_wide(screen) else SCREEN[screen['screen']]
         return (sh, sw) if turn_of(screen) in (90, 270) else (sw, sh)
     return SCREEN[screen]
 
@@ -179,7 +199,7 @@ def load():
     out = []
     for lay in data if isinstance(data, list) else []:
         try:
-            screens = [fit({'screen': s['screen'], 'x': s['x'], 'y': s['y'], 'w': s['w'], 'h': s['h'], 'opacity': opacity_of(s), 'turn': turn_of(s)}, keep=False)
+            screens = [fit({'screen': s['screen'], 'x': s['x'], 'y': s['y'], 'w': s['w'], 'h': s['h'], 'opacity': opacity_of(s), 'turn': turn_of(s), 'wide': is_wide(s)}, keep=False)
                        for s in lay['screens'] if s.get('screen') in SCREEN][:MAX_SCREENS]
             out.append({'name': clean_name(lay['name']), 'send': bool(lay.get('send', True)), 'screens': screens})
         except (KeyError, TypeError, ValueError):
@@ -193,6 +213,11 @@ def save(lays):
     with open(tmp, 'w', encoding='utf-8') as f:
         json.dump(lays, f, indent=1)
     os.replace(tmp, PATH)
+
+
+def wide(lay):
+    """a top screen at 16:9, wider than its 5:3 (layouts_switch.h's wide: the console's menus warn about the same ones)"""
+    return any(s['screen'] == 'top' and (is_wide(s) or s['h'] * 100 > s['w'] * 172 if turn_of(s) % 180 else s['w'] * 100 > s['h'] * 172) for s in lay['screens'])
 
 
 def sent(lays):
@@ -212,31 +237,73 @@ def text(lays):
             s = fit(dict(s), keep=False)
             op = opacity_of(s)
             tn = turn_of(s)
-            lines.append(f'{s["screen"]} = {s["x"]} {s["y"]} {s["w"]} {s["h"]}' + (f' {op} {tn}' if tn else f' {op}' if op < 100 else ''))
+            lines.append(f'{s["screen"]} = {s["x"]} {s["y"]} {s["w"]} {s["h"]}' + (f' {op} {tn}' + (' wide' if is_wide(s) else '') if tn or is_wide(s) else f' {op}' if op < 100 else ''))
     return '\n'.join(lines) + '\n'
 
 
-def sync_game(game_dir):
-    """the game's layouts.txt as your layouts are now. Only once you have made layouts in the window: a layouts.txt written by
-    hand in a game's folder is left alone until then. Returns how many layouts went in, or None when nothing was written."""
-    if not os.path.isfile(PATH):
-        return None
-    lays = load()
+# what a game patched for 16:9 has after the layouts (wide.py): two over the whole picture, with the bottom screen in a corner and the top
+# screen alone (last: the options keep a layout by its number). Both are written out, as an NRO from before "wide" knows only what is
+# written. "wide = 1": the patch is in the game's code, and the console gives the top screen 16:9 in every layout. "wide = 2"
+# (WIDE_LIVE): the patch is on only while a layout with a 16:9 top screen is the chosen one, and every other layout stays as it is
+WIDE = '''# 16:9: this game draws its top screen wider
+wide = 1
+layout = 16:9 with touch screen
+top = 0 0 1280 720 100 0 wide
+bottom = 960 472 288 216 75
+layout = 16:9 top only
+top = 0 0 1280 720 100 0 wide
+# 16:9 end
+'''
+WIDE_LIVE = WIDE.replace('# 16:9: this game draws its top screen wider\nwide = 1\n',
+                         '# 16:9: this game draws its top screen wider in the layouts that have it at 16:9\nwide = 2\n')
+WIDE_PART = re.compile(r'^# 16:9:.*?^# 16:9 end\r?\n', re.S | re.M)
+
+
+def wide_kind(body):
+    """a layouts.txt's 16:9 part: 0 none, 1 every layout's top screen, 2 only the layouts that have it at 16:9"""
+    m = WIDE_PART.search(body or '')
+    return 0 if not m else 2 if re.search(r'^\s*wide\s*=\s*2', m.group(0), re.M) else 1
+
+
+def for_game(body, is_game_wide):
+    """a layouts.txt with the 16:9 part (True or 1: WIDE; 2: WIDE_LIVE), or without it"""
+    body = WIDE_PART.sub('', body)
+    if not is_game_wide:
+        return body
+    return body + ('' if not body or body.endswith('\n') else '\n') + (WIDE_LIVE if int(is_game_wide) == 2 else WIDE)
+
+
+def sync_game(game_dir, live=True):
+    """the game's layouts.txt as your layouts are now, and the 16:9 part as the game's patch is (wide.json). Your layouts only once you
+    have made some in the window: those written by hand in a game's folder are left alone until then. Returns how many layouts of yours
+    are in it, or None when there are none to speak of."""
+    import wide as wide_patch  # (not at the top: it reads builder/, which the window's layouts don't need)
     path = os.path.join(game_dir, 'layouts.txt')
-    body = text(lays)
     try:
-        if open(path, encoding='utf-8', newline='').read() == body:
-            return len(sent(lays))
+        with open(path, encoding='utf-8', newline='') as f:
+            old = f.read()
     except OSError:
-        pass
-    with open(path, 'w', encoding='utf-8', newline='\n') as f:
-        f.write(body)
-    return len(sent(lays))
+        old = None
+    mine = os.path.isfile(PATH)
+    lays = load() if mine else []
+    # (a game not built yet with its included patch on by default: the kind that follows the layout)
+    kind = (0 if wide_patch.use(game_dir, live) == 'off' else  # (live: wide.py's, the build's method turns a patch on and off)
+            2 if wide_patch.live_words(game_dir) or 'use' not in wide_patch.read_state(game_dir) else 1)
+    body = for_game(text(lays) if mine else old or '', kind)
+    if body != (old or ''):
+        with open(path, 'w', encoding='utf-8', newline='\n') as f:
+            f.write(body)
+    return len(sent(lays)) if mine else None
 
 
-def games_on(link, names):
-    """of these game folders, the ones the console has"""
-    return [n for n in names if link.exists(f'/3ds-nx/games/{n}/exheader.bin')]
+def games_on(link, names=None):
+    """the game folders the console has (of these names, or any): the ones sent from here, and the ones the program that plays games
+    straight from their files made"""
+    import texmods
+    there = [n for n, is_dir in texmods.listing(link, '/3ds-nx/games') if is_dir]
+    if names is not None:
+        there = [n for n in there if n in names]
+    return [n for n in there if any(f == 'exheader.bin' for f, _d in texmods.listing(link, f'/3ds-nx/games/{n}'))]
 
 
 def send(link, names, lays=None, log=print):
@@ -245,11 +312,17 @@ def send(link, names, lays=None, log=print):
     lays = load() if lays is None else lays
     tmp = os.path.join(tempfile.gettempdir(), '3ds-nx-tools', 'layouts.txt')
     os.makedirs(os.path.dirname(tmp), exist_ok=True)
-    with open(tmp, 'w', encoding='utf-8', newline='\n') as f:
-        f.write(text(lays))
     done = 0
     for n in names:
-        link.put(tmp, f'/3ds-nx/games/{n}/layouts.txt')
+        there = f'/3ds-nx/games/{n}/layouts.txt'
+        is_game_wide = False  # (as the build on the console is, which its own file says)
+        if link.exists(there):
+            link.get(there, tmp)
+            with open(tmp, encoding='utf-8', errors='replace', newline='') as f:
+                is_game_wide = wide_kind(f.read())
+        with open(tmp, 'w', encoding='utf-8', newline='\n') as f:
+            f.write(for_game(text(lays), is_game_wide))
+        link.put(tmp, there)
         log(f'{n}: {len(sent(lays))} layouts')
         done += 1
     return done
@@ -272,9 +345,7 @@ def main():
         import console_link
         link = console_link.open_link(sys.argv[2])
         try:
-            games = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), 'games')
-            names = sys.argv[3:] or games_on(link, sorted(n for n in os.listdir(games) if os.path.isfile(os.path.join(games, n, 'exheader.bin'))))
-            send(link, names, lays)
+            send(link, sys.argv[3:] or games_on(link), lays)
         finally:
             link.close()
 

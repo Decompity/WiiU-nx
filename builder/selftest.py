@@ -142,6 +142,23 @@ def mods_test():
                 f.seek(e[1][0])
                 got[name] = f.read(e[1][1])
         assert got == {'a.bin': b'A' * 100, 'dir/b.bin': b'new b', 'dir/sub/c.bin': b'C' * 7, 'added/d.bin': b'D' * 5000}, got
+        # an emulator's layout over that: the code in exefs/, and patches to RomFS files (one the game's, one the first mod's)
+        mod = os.path.join(work, 'emu.zip')
+        with zipfile.ZipFile(mod, 'w') as z:
+            z.writestr(f'load/mods/{tid}/exefs/code.ips', b'PATCH' + b'\x00\x00\x30\x00\x01' + b'\x55' + b'EOF')
+            z.writestr(f'load/mods/{tid}/romfs_ext/a.bin.ips', b'PATCH' + b'\x00\x00\x02\x00\x02' + b'zz' + b'EOF')
+            z.writestr(f'load/mods/{tid}/romfs_ext/dir/b.bin.bps', bps(b'new b', b'newer b'))
+        m = mods.Mod(mod, int(tid, 16))
+        assert m.code and len(m.patches) == 2 and not m.romfs
+        assert mods.apply([m], game, log=lambda s: None) == 2
+        m.close()
+        assert open(os.path.join(game, 'code.bin'), 'rb').read()[0x30] == 0x55
+        with open(os.path.join(game, 'romfs.bin'), 'rb') as f:
+            tree = mods.read_romfs(f)
+            for name, want in (('a.bin', b'AAzz' + b'A' * 96), ('dir/b.bin', b'newer b'), ('dir/sub/c.bin', b'C' * 7), ('added/d.bin', b'D' * 5000)):
+                e = mods.find_file(tree, name)
+                f.seek(e[1][0])
+                assert f.read(e[1][1]) == want, name
         assert mods.apply_bps(b'old code', bps(b'old code', b'brand new code')) == b'brand new code'
         # all four actions: source read, target read, source copy, and a target copy reading what it writes
         all4 = [(0, 3, None), (1, 3, b'XYZ'), (2, 3, 2), (3, 6, 3)]

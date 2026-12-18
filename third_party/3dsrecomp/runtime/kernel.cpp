@@ -677,6 +677,26 @@ bool guest_writable(u32 a, u32 size) {
     return guest_permitted(a, size, 2);
 }
 
+std::vector<std::pair<u32, u32>> writable_ranges() {
+    std::vector<std::pair<u32, u32>> out;
+    const u32 data_end = (g_game.data_addr + g_game.data_size + g_game.bss_size + 0xFFF) & ~0xFFFu;
+    out.push_back({g_game.data_addr, data_end});
+    Lock lk(kmutex);
+    for (auto &[base, r] : regions) {
+        if (!(r.perm & 2) || base >= 0x20000000u || (base < data_end && base + r.size > g_game.text_addr)) continue;
+        out.push_back({base, base + r.size});
+    }
+    lk.unlock();
+    std::sort(out.begin(), out.end());
+    size_t n = 0;
+    for (size_t i = 1; i < out.size(); i++) {
+        if (out[i].first <= out[n].second) out[n].second = std::max(out[n].second, out[i].second);
+        else out[++n] = out[i];
+    }
+    out.resize(n + 1);
+    return out;
+}
+
 // linear heap allocator: first fit over free ranges
 static std::map<u32, u32> linear_free;  // base -> size
 

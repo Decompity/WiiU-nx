@@ -1588,6 +1588,7 @@ struct Target {
     u32 dcol_scale = 0;
     u64 dcol_version = ~0ull;
     u32 syncs = 0;           // times brought from memory since the last log (ensure_synced)
+    bool st_zero = true;     // a depth target with a stencil: all of it 0 (depth_rows_can)
     u64 uid = 0;             // never the same for two targets (the 60 fps option's frames name targets by it)
 };
 u64 write_seq, target_uses, target_uids;
@@ -1624,8 +1625,9 @@ GLuint native_tex(bool depth, u32 w, u32 h) {
     return cache[key] = t;
 }
 
-// a blit from one texture to another, of colour or of depth and stencil (which only goes nearest)
-void blit_tex(GLuint from, u32 fw, u32 fh, GLuint to, u32 tw, u32 th, bool depth, bool linear) {
+// a blit from one texture to another, of colour or of depth and stencil (which only goes nearest; the stencil only if it holds one:
+// deko3d's is nine draws)
+void blit_tex(GLuint from, u32 fw, u32 fh, GLuint to, u32 tw, u32 th, bool depth, bool linear, bool stencil = true) {
     state_valid = pipe_valid = false;
     static GLuint rf, df;
     if (!rf) glGenFramebuffers(1, &rf), glGenFramebuffers(1, &df);
@@ -1647,7 +1649,7 @@ void blit_tex(GLuint from, u32 fw, u32 fh, GLuint to, u32 tw, u32 th, bool depth
     glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
     glDepthMask(GL_TRUE);
     glStencilMask(0xff);
-    glBlitFramebuffer(0, 0, fw, fh, 0, 0, tw, th, depth ? GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT : GL_COLOR_BUFFER_BIT,
+    glBlitFramebuffer(0, 0, fw, fh, 0, 0, tw, th, !depth ? GL_COLOR_BUFFER_BIT : stencil ? GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT : GL_DEPTH_BUFFER_BIT,
                       depth || !linear ? GL_NEAREST : GL_LINEAR);
     glBindFramebuffer(GL_READ_FRAMEBUFFER, 0);
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
@@ -1677,6 +1679,7 @@ void upload(Target &t) {
         if (res_scale > 1) blit_tex(native_tex(false, t.w, t.h), t.w, t.h, t.tex, t.w * res_scale, t.h * res_scale, false, false);
     } else {
         const u32 bpp = depth_bpp(t.fmt);
+        u32 st_any = 0;
         for (u32 y = 0; y < t.h; y++)
             for (u32 x = 0; x < t.w; x++) {
                 const u8 *p = mem + tiled_offset(x, t.h - 1 - y, t.w, bpp);
@@ -1688,11 +1691,13 @@ void upload(Target &t) {
                     d24 = p[0] | p[1] << 8 | p[2] << 16;
                     if (t.fmt == 3) s = p[3];
                 }
+                st_any |= s;
                 pixels[y * t.w + x] = d24 << 8 | s;
             }
+        t.st_zero = !st_any;
         if (res_scale > 1) glBindTexture(GL_TEXTURE_2D, native_tex(true, t.w, t.h));
         glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, t.w, t.h, GL_DEPTH_STENCIL, GL_UNSIGNED_INT_24_8, pixels.data());
-        if (res_scale > 1) blit_tex(native_tex(true, t.w, t.h), t.w, t.h, t.tex, t.w * res_scale, t.h * res_scale, true, false);
+        if (res_scale > 1) blit_tex(native_tex(true, t.w, t.h), t.w, t.h, t.tex, t.w * res_scale, t.h * res_scale, true, false, t.fmt == 3);
     }
     t.synced = true;
     t.gpu_newer = false;
@@ -1709,7 +1714,7 @@ void write_back(Target &t) {
     GLuint src = t.tex;
     if (res_scale > 1) {
         src = native_tex(t.depth, t.w, t.h);
-        blit_tex(t.tex, t.w * res_scale, t.h * res_scale, src, t.w, t.h, t.depth, false);
+        blit_tex(t.tex, t.w * res_scale, t.h * res_scale, src, t.w, t.h, t.depth, false, t.fmt == 3);
     }
     // read through an FBO of its own
     static GLuint rfbo;
@@ -1881,7 +1886,7 @@ bool peek_target(u32 addr, u32 bytes) {
         GLuint src = t.tex;
         if (res_scale > 1) {
             src = native_tex(t.depth, t.w, t.h);
-            blit_tex(t.tex, t.w * res_scale, t.h * res_scale, src, t.w, t.h, t.depth, false);
+            blit_tex(t.tex, t.w * res_scale, t.h * res_scale, src, t.w, t.h, t.depth, false, t.fmt == 3);
         }
         static GLuint rfbo;
         if (!rfbo) glGenFramebuffers(1, &rfbo);
@@ -1971,33 +1976,93 @@ bool alias_can(const Target &src, const Target &dst) {
 u32 alias_blits;
 void alias_blit(Target &src, Target &dst);  // below, by the presenting shaders
 
+// The same for two depth targets of one width and format, whole rows of tiles apart: the rows both have are the same rows of memory. A
+// game draws a 256x256 picture over the first rows of its 256x400 depth buffer every frame of its battles, with the big one's passes
+// before and after it: two trips through memory a frame, each the GPU drained, and with deko3d a depth image filled by ten draws four
+// times over: 23 to 26 fps where it runs at 30 (console log, 2026-12-16).
+// (One with a stencil only where neither has anything in it: deko3d has no way to copy part of one but a draw a bit.)
+bool depth_rows_can(const Target &src, const Target &dst) {
+    if (!src.depth || !dst.depth || src.fmt != dst.fmt || src.w != dst.w || ((src.w | src.h | dst.h) & 7)) return false;
+    if (src.fmt == 3 && (!src.st_zero || !dst.st_zero)) return false;
+    return ((s64)dst.addr - (s64)src.addr) % (s64)(src.w * 8 * depth_bpp(src.fmt)) == 0;
+}
+u32 depth_row_blits;
+void depth_rows_blit(Target &src, Target &dst) {
+    const s64 off = ((s64)dst.addr - (s64)src.addr) / (s64)(src.w * depth_bpp(src.fmt));  // the source's row where the destination starts
+    const s64 r0 = std::max<s64>(0, off), r1 = std::min<s64>(src.h, off + dst.h);
+    if (r1 <= r0) return;
+    state_valid = pipe_valid = false;
+    static GLuint rf, df;
+    if (!rf) glGenFramebuffers(1, &rf), glGenFramebuffers(1, &df);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, rf);
+    glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, 0, 0);
+    glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_TEXTURE_2D, src.tex, 0);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, df);
+    glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, 0, 0);
+    glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_TEXTURE_2D, dst.tex, 0);
+    glReadBuffer(GL_NONE);
+    glDrawBuffer(GL_NONE);
+    glDisable(GL_SCISSOR_TEST);
+    glDepthMask(GL_TRUE);
+    glStencilMask(0xff);
+    const GLint S = (GLint)res_scale, W = (GLint)src.w * S;  // (memory's rows go down, GL's up)
+    glBlitFramebuffer(0, (GLint)(src.h - r1) * S, W, (GLint)(src.h - r0) * S, 0, (GLint)(dst.h - (r1 - off)) * S, W, (GLint)(dst.h - (r0 - off)) * S,
+                      GL_DEPTH_BUFFER_BIT, GL_NEAREST);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, 0);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
+    glDrawBuffer(GL_BACK);
+    depth_row_blits++;
+    check_gl("rows of a depth target from another over the same memory");
+}
+
+// The targets with pixels newer than t's over its memory, oldest first. True: t can have them on the GPU (or there are none, and memory
+// is as new as anything), with no target written back.
+bool sync_sources(const Target *t, std::vector<Target *> &newer) {
+    newer.clear();
+    bool can = true;
+    for (auto &o : targets) {
+        if (o.get() == t || !o->gpu_newer || !overlaps(o->addr, o->bytes, t->addr, t->bytes)) continue;
+        if (t->gpu_newer && o->seq < t->seq) continue;  // (what t holds was drawn over it)
+        can = can && (t->depth ? depth_rows_can(*o, *t) : alias_can(*o, *t));
+        newer.push_back(o.get());
+    }
+    std::sort(newer.begin(), newer.end(), [](const Target *a, const Target *b) { return a->seq < b->seq; });
+    return can && (effects_on || newer.empty());
+}
+// t can be brought up to date without waiting for the GPU
+bool syncs_on_gpu(const Target *t) {
+    if (t->synced) return true;
+    std::vector<Target *> newer;
+    return sync_sources(t, newer) && !(newer.empty() && t->gpu_newer);
+}
+
 // t holding what memory holds, before it's drawn to
 u64 sync_wb_ns, sync_up_ns, sync_count, prep_depth_ns;  // (the "vertices and target" part, split: game B's menus, 627 us a draw, 2026-12-03)
 void ensure_synced(Target *t) {
     if (t->synced) return;
     const u64 s0 = now_ns();
     {
-        // every target newer than memory over it a colour one whose tiles line up with its own: theirs on the GPU, nothing through memory.
-        // Its own pixels, when they are newer than memory, stay under what was drawn after them; otherwise memory's come first.
+        // every target with newer pixels over it one whose tiles (a depth one's rows) line up with its own: theirs on the GPU, nothing
+        // through memory. Its own pixels, when they are newer than memory, stay under what was drawn after them; otherwise memory's come
+        // first, unless one of the others has all of it.
         std::vector<Target *> newer;
-        bool on_gpu = effects_on && !t->depth;
-        for (auto &o : targets) {
-            if (o.get() == t || !o->gpu_newer || !overlaps(o->addr, o->bytes, t->addr, t->bytes)) continue;
-            on_gpu = on_gpu && alias_can(*o, *t);
-            if (!t->gpu_newer || o->seq > t->seq) newer.push_back(o.get());
-        }
-        if (on_gpu && !newer.empty()) {
-            if (!t->gpu_newer) upload(*t);
-            std::sort(newer.begin(), newer.end(), [](const Target *a, const Target *b) { return a->seq < b->seq; });
-            for (Target *o : newer) alias_blit(*o, *t);
+        if (sync_sources(t, newer) && !newer.empty()) {
+            size_t from = 0;
+            bool whole = false;
+            for (size_t i = 0; i < newer.size(); i++)
+                if (newer[i]->addr <= t->addr && newer[i]->addr + newer[i]->bytes >= t->addr + t->bytes) from = i, whole = true;
+            if (!t->gpu_newer && !whole) upload(*t);
+            for (size_t i = from; i < newer.size(); i++)
+                if (t->depth) depth_rows_blit(*newer[i], *t);
+                else alias_blit(*newer[i], *t);
             t->synced = true;
             t->version++;
             static std::vector<u64> said;
             const u64 key = (u64)t->addr << 32 | t->w << 20 | t->h << 8 | t->fmt;
             if (said.size() < 16 && std::find(said.begin(), said.end(), key) == said.end()) {
                 said.push_back(key);
-                LOG("[gl] colour target %08x %ux%u format %u brought up to date on the GPU from %zu targets over its memory\n", t->addr, t->w, t->h, t->fmt,
-                    newer.size());
+                LOG("[gl] %s target %08x %ux%u format %u brought up to date on the GPU from %zu targets over its memory\n", t->depth ? "depth" : "colour",
+                    t->addr, t->w, t->h, t->fmt, newer.size());
             }
             sync_up_ns += now_ns() - s0;
             return;
@@ -2043,6 +2108,13 @@ void drop_target(size_t i) {
     targets.erase(targets.begin() + i);
 }
 
+// A colour buffer with no alpha (RGB8, RGB565) gives 1 for it when a game samples it as a texture; ours are RGBA8 and keep what the
+// draws left in the fourth channel. A game that keeps the scene behind a menu in such a buffer and draws it blended by its alpha
+// showed the other screen's picture through it, left in the target from the frame before.
+static void sample_alpha_as_one(u32 fmt) {
+    if (fmt == 1 || fmt == 3) glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_A, GL_ONE);
+}
+
 Target *get_target(u32 addr, u32 w, u32 h, u32 fmt, bool depth) {
     for (auto &t : targets)
         if (t->addr == addr && t->w == w && t->h == h && t->fmt == fmt && t->depth == depth) {
@@ -2074,6 +2146,7 @@ Target *get_target(u32 addr, u32 w, u32 h, u32 fmt, bool depth) {
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 0);
     if (depth) glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH24_STENCIL8, w * res_scale, h * res_scale, 0, GL_DEPTH_STENCIL, GL_UNSIGNED_INT_24_8, nullptr);
     else glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w * res_scale, h * res_scale, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    if (!depth) sample_alpha_as_one(fmt);
     LOG("[gl] %s target %08x %ux%u format %u, at %ux\n", depth ? "depth" : "colour", addr, w, h, fmt, res_scale);
     targets.push_back(std::move(t));
     return targets.back().get();
@@ -2625,6 +2698,7 @@ GLuint padded_texture(Target &t, u32 th, u32 above) {
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 0);
         glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, t.w * S, th * S, 0, GL_RGBA, GL_UNSIGNED_BYTE, zeros.data());
+        sample_alpha_as_one(t.fmt);
         glActiveTexture((GLenum)unit);
         t.pad_h = th, t.pad_scale = S;
     }
@@ -2637,6 +2711,15 @@ GLuint padded_texture(Target &t, u32 th, u32 above) {
 }
 u64 rtt_samples;  // for the log
 
+// For the 60 fps option: the render target each unit of a draw samples (bind_textures sets it), as the texture it was sampled as
+struct SampledTarget {
+    Target *t = nullptr;  // null: a texture of the game's
+    GLuint tex = 0;
+    bool padded = false;
+    u32 h = 0, above = 0;  // the texture's height in the 3DS's pixels; padded: the rows over the target
+} sampled_now, sampled_units[3];
+bool f60_unit_texture(u32 unit, GLuint *id);  // below: a kept draw's, when it is drawn again
+
 // a unit's texture: decoded from guest memory, or a render target sampled as it is (face null, raster.cpp's gl_target_as_texture)
 GLuint unit_texture(const TexUnitState &t, u32 f, u32 *levels) {
     if (const TexEntry *e = t.face[f]) return texture_for(e, levels);
@@ -2645,6 +2728,7 @@ GLuint unit_texture(const TexUnitState &t, u32 f, u32 *levels) {
     u32 above;
     if (Target *rt = target_at(t.face_addr[f], t.w, t.h, t.fmt, &padded, &as_colour, &above)) {
         rtt_samples++;
+        sampled_now = {rt, 0, padded, padded ? (u32)t.h : rt->h, above};
         if (as_colour) return rt->dcol_tex ? rt->dcol_tex : black_tex;  // (prepare_depth_samples made it)
         if (padded) {  // which, the first few (the sky after the a cave in game Z3: stripes, 2026-11-21)
             static std::vector<u64> seen;
@@ -2711,7 +2795,10 @@ void log_draw(const DrawState &ds, const char *path, u32 count, u64 vkey, const 
 
 u64 bind_units_ns, bind_luts_ns;  // for the log: bind_textures' time on the three units, and on the tables after them
 void bind_textures(const DrawState &ds) {
-    if (!ds.need_shade) return;
+    if (!ds.need_shade) {
+        for (auto &u : sampled_units) u = {};
+        return;
+    }
     const u64 b0 = now_ns();
     struct Lap {
         u64 t0;
@@ -2719,14 +2806,18 @@ void bind_textures(const DrawState &ds) {
     };
     for (u32 k = 0; k < 3; k++) {
         const TexUnitState &t = ds.tex[k];
+        sampled_units[k] = {};
         glActiveTexture(GL_TEXTURE0 + k);
         if (!ds.need_tex[k] || t.null_tex) {
             glBindTexture(GL_TEXTURE_2D, black_tex);
             glBindSampler(k, lut_sampler);
             continue;
         }
-        u32 lv;
-        const GLuint id = unit_texture(t, 0, &lv);
+        u32 lv = 1;
+        GLuint id;
+        sampled_now = {};
+        if (!f60_unit_texture(k, &id)) id = unit_texture(t, 0, &lv);
+        sampled_units[k] = sampled_now, sampled_units[k].tex = id;
         glBindTexture(GL_TEXTURE_2D, id);
         glBindSampler(k, sampler_for(t, lv));
         if (k == 0 && (t.type == 1 || t.type == 4))
@@ -2893,6 +2984,7 @@ void metal_flush(const RTConfig &rt, const MBatch &mb) {
         st_tris += seg.count / 3;
         if (ds.color_write && ds.color_mask) drew_color = true;
         if (d && (ds.depth_write || (ds.stencil && ds.st_mask_w))) drew_depth = true;
+        if (d && ds.stencil && ds.st_mask_w) d->st_zero = false;
     }
     if (drew_color) mark_drawn(c);
     if (drew_depth) mark_drawn(d);
@@ -3225,56 +3317,58 @@ void gl_set_scale(u32 handheld, u32 docked) {
 void gl_set_auto_res(int mode) { auto_res_mode = mode; }  // (switch.txt's auto_res: target_scale)
 u32 gl_res_scale() { return res_scale; }
 
+// A texture that is a piece of the memory of colour targets the GPU drew after memory was last written: a game samples the six
+// 64x64 faces of a 64x384 target it draws every frame, and a 64x32 piece of its glow's 256x128 one; each was the target read from
+// the GPU (drained), the texture decoded and uploaded, and the target brought back from memory at its next draw: 130 to 190 times a
+// second, its fights at 33 to 46 fps with the GPU thread at 97% (console log, 2026-12-08). The texture becomes a target of its own
+// over that memory, brought up to date on the GPU from the ones drawn (ensure_synced: alias_blit, by the 8x8 tiles of memory they
+// share), and is sampled as one. Only when every such target is a colour one of the texture's format with its tiles in line. Null: not
+// such a piece. (pix: the format as a texture's; a display transfer's input is one too, metal_defer_transfer)
+constexpr s8 k_tex_pix[5] = {0, 1, 3, 2, 4};
+Target *piece_target(u32 addr, u32 w, u32 h, s32 pix) {
+    if (((w | h) & 7) || !w || !h || w > 1024 || h > 1024) return nullptr;
+    bool any = false;
+    u32 fmt = 0;
+    for (auto &o : targets) {
+        if (o->depth || !o->gpu_newer) continue;
+        const u32 bpp = color_bpp(o->fmt);
+        if (!overlaps(o->addr, o->bytes, addr, w * h * bpp)) continue;
+        if ((s32)cbuf_to_pixfmt(o->fmt) != pix || ((o->w | o->h) & 7) || ((s64)addr - (s64)o->addr) % (s64)(64 * bpp)) return nullptr;
+        any = true, fmt = o->fmt;
+    }
+    if (!any) return nullptr;
+    // (a depth target the GPU drew over it too: not this way; nor a ninth over the same memory, which would have get_target drop one
+    // that a draw being set up may hold)
+    u32 n = 0;
+    bool have = false;
+    for (auto &o : targets) {
+        const bool over = overlaps(o->addr, o->bytes, addr, w * h * color_bpp(fmt));
+        if (o->depth) {
+            if (o->gpu_newer && over) return nullptr;
+            continue;
+        }
+        have |= o->addr == addr && o->w == w && o->h == h && o->fmt == fmt;
+        n += over;
+    }
+    if (!have && n >= 8) return nullptr;
+    Target *t = get_target(addr, w, h, fmt, false);
+    ensure_synced(t);
+    state_valid = pipe_valid = false;
+    return t;
+}
+
 bool gl_target_as_texture(u32 addr, u32 w, u32 h, u32 tex_fmt) {
     if (!active || !gl_ready) return false;
     bool padded, as_colour;
     u32 above;
     if (target_at(addr, w, h, tex_fmt, &padded, &as_colour, &above)) return true;
-    // A texture that is a piece of the memory of colour targets the GPU drew after memory was last written: a game samples the six
-    // 64x64 faces of a 64x384 target it draws every frame, and a 64x32 piece of its glow's 256x128 one; each was the target read from
-    // the GPU (drained), the texture decoded and uploaded, and the target brought back from memory at its next draw: 130 to 190 times a
-    // second, its fights at 33 to 46 fps with the GPU thread at 97% (console log, 2026-12-08). The texture becomes a target of its own
-    // over that memory, brought up to date on the GPU from the ones drawn (ensure_synced: alias_blit, by the 8x8 tiles of memory they
-    // share), and is sampled as one. Only when every such target is a colour one of the texture's format with its tiles in line.
-    if (effects_on && tex_fmt <= 4 && !((w | h) & 7) && w <= 1024 && h <= 1024) {
-        static const s8 k_pix[5] = {0, 1, 3, 2, 4};
-        bool ok = true, any = false;
-        u32 fmt = 0;
-        for (auto &o : targets) {
-            if (o->depth || !o->gpu_newer) continue;
-            const u32 bpp = color_bpp(o->fmt);
-            if (!overlaps(o->addr, o->bytes, addr, w * h * bpp)) continue;
-            if ((s32)cbuf_to_pixfmt(o->fmt) != k_pix[tex_fmt] || ((o->w | o->h) & 7) || ((s64)addr - (s64)o->addr) % (s64)(64 * bpp)) {
-                ok = false;
-                break;
-            }
-            any = true, fmt = o->fmt;
-        }
-        if (ok && any) {
-            for (auto &o : targets)  // (a depth target the GPU drew over it too: not this way)
-                if (o->depth && o->gpu_newer && overlaps(o->addr, o->bytes, addr, w * h * color_bpp(fmt))) ok = false;
-        }
-        if (ok && any) {  // (a ninth over the same memory would have get_target drop one, which a draw being set up may hold: not then)
-            u32 n = 0;
-            bool have = false;
-            for (auto &o : targets) {
-                if (o->depth) continue;
-                have |= o->addr == addr && o->w == w && o->h == h && o->fmt == fmt;
-                n += overlaps(o->addr, o->bytes, addr, w * h * color_bpp(fmt));
-            }
-            ok = have || n < 8;
-        }
-        if (ok && any) {
-            Target *t = get_target(addr, w, h, fmt, false);
-            ensure_synced(t);
-            state_valid = pipe_valid = false;
-            static u64 made;
-            if (made++ < 8)
-                LOG("[gl] texture %08x %ux%u format %u is a piece of targets the GPU drew: a target of its own, brought up to date on the GPU\n", addr, w, h,
-                    tex_fmt);
-            piece_targets++;
-            if (target_at(addr, w, h, tex_fmt, &padded, &as_colour, &above)) return true;
-        }
+    if (Target *t = effects_on && tex_fmt <= 4 ? piece_target(addr, w, h, k_tex_pix[tex_fmt]) : nullptr) {
+        static u64 made;
+        if (made++ < 8)
+            LOG("[gl] texture %08x %ux%u format %u is a piece of targets the GPU drew: a target of its own, brought up to date on the GPU\n", addr, w, h,
+                tex_fmt);
+        piece_targets++;
+        if (target_at(addr, w, h, tex_fmt, &padded, &as_colour, &above)) return true;
     }
     // not one to sample as it is, over a target the GPU drew: written back, decoded and uploaded (raster.cpp). Which, the first few times
     static int logged;
@@ -3313,8 +3407,24 @@ struct F60Draw {
     V4 def[16];
     float left[16][4];
     u32 v_off, v_len, i_off;
-    u64 key;          // what it is matched by in the frame before (the program, the arrays, the target, the how-manyth such draw)
+    u64 key;          // what it is matched by in the frame before: the program, the arrays, the target
+    u64 loose;        // the same without where its arrays are (a game that writes them anew each frame alternates two places)
     bool replayable;  // not a geometry shader's or an outline's (they read memory of their own)
+    // The render targets it samples. By the time it is drawn again the game may have drawn something else into them: a frame whose glow
+    // was laid over it came out burnt, with a ghost of the next one (2026-12-16). So what it sampled is kept as it was (F60Frame::snaps);
+    // the target it draws into, sampled too, is the twin.
+    struct Sampled {
+        u64 uid = 0, version = 0;  // uid 0: a texture of the game's, or none
+        int snap = -1;             // -1: not kept
+        bool self = false, padded = false;
+        u32 h = 0, above = 0;
+    } samp[3];
+};
+struct F60Snap {
+    GLuint tex = 0;
+    u32 w = 0, h = 0;  // in texels
+    u64 uid = 0, version = 0;
+    u32 tex_h = 0, above = 0;
 };
 struct F60Op {
     u8 kind;
@@ -3334,24 +3444,32 @@ struct F60Frame {
     std::vector<F60Draw> draws;
     std::vector<u8> bytes;  // the draws' vertex and index bytes
     bool full = false;      // more than kept: not drawn again
+    std::vector<F60Snap> snaps;  // the targets its draws sampled (the first `snapped`; the rest are textures to use again)
+    u32 snapped = 0;
     u32 tex_gen = 0, prog_gen = 0, scale = 0, swaps = 0;
     u64 seq = 0, closed_at = 0;  // its number; the VBlank its top-screen transfer came at
 };
-F60Frame f60_frames[3];
-int f60_cur = 0, f60_last = -1, f60_prev = -1;  // being recorded; the last one ended; the one before it
+F60Frame f60_frames[4];
+int f60_cur = 0, f60_last = -1, f60_prev = -1, f60_older = -1;  // being recorded; the last one ended; the two before it
 u64 f60_seq, f60_stereo_until;
-std::unordered_map<u64, u32> f60_occ;  // the current frame's draws so far by key (the how-manyth)
 // the replay's inputs, read by gl_draw
 const F60Draw *f60_rep;
 const u8 *f60_rep_bytes;
+const F60Snap *f60_rep_snaps;
 Target *f60_rep_c, *f60_rep_dt;
-// what gl_present shows on the top screen once: the in-between picture, for the display image at f60_show_out
-bool f60_show;
-u32 f60_show_out;
-GLuint f60_disp_tex;
-u32 f60_disp_w, f60_disp_h;
+// what gl_present shows on the top screen once, in place of the game's image: one of these pictures (f60_show; -1 none)
+constexpr int F60_PICS = 4, F60_HELD = 3;  // 0 to 2 in-between pictures; 3 a frame of the game's kept to be shown a VBlank late
+struct F60Pic {
+    GLuint tex = 0;
+    u32 w = 0, h = 0;                    // the texture's
+    u32 out_w = 0, out_h = 0, scale = 0;  // the display image's, as gl_present reads it
+    u32 pixel0 = 0, line0 = 0;
+    bool flip = false;
+} f60_pics[F60_PICS];
+int f60_show = -1;
+F60Pic &f60_pic(int slot, u32 w, u32 h);  // its texture made, or made again at that size
 // for the log
-u32 f60_made, f60_not[12], f60_draw_fail;
+u32 f60_made, f60_not[16], f60_draw_fail;
 u64 f60_draws, f60_matched, f60_blended;
 
 inline u64 f60_mix(u64 h, u64 v) { return (h ^ v) * 0x100000001b3ull + (h >> 29); }
@@ -3359,17 +3477,59 @@ inline u64 f60_mix(u64 h, u64 v) { return (h ^ v) * 0x100000001b3ull + (h >> 29)
 void f60_reset_frames() {
     for (auto &f : f60_frames) {
         f.ops.clear(), f.draws.clear(), f.bytes.clear();
-        f.full = false;
+        f.full = false, f.snapped = 0;
     }
-    f60_cur = 0, f60_last = f60_prev = -1;
-    f60_occ.clear();
-    f60_show = false;
+    f60_cur = 0, f60_last = f60_prev = f60_older = -1;
+    f60_show = -1;
 }
 
 F60Frame &f60_frame() {
     F60Frame &F = f60_frames[f60_cur];
     if (F.ops.empty()) F.tex_gen = g_texcache_erased, F.prog_gen = g_shader_cache_flushes, F.scale = res_scale;
     return F;
+}
+
+bool f60_unit_texture(u32 unit, GLuint *id) {
+    if (!f60_rep) return false;
+    const auto &x = f60_rep->samp[unit];
+    if (!x.uid) return false;
+    if (!x.self) *id = f60_rep_snaps[x.snap].tex;
+    else *id = x.padded ? padded_texture(*f60_rep_c, x.h, x.above) : f60_rep_c->tex;
+    return true;
+}
+
+// The targets that were sent to the top screen at the last frames: the ones whose draws are drawn again
+bool f60_top_target(u64 uid) {
+    for (int i : {f60_last, f60_prev})
+        if (i >= 0 && !f60_frames[i].ops.empty() && f60_frames[i].ops.back().c_uid == uid) return true;
+    return false;
+}
+// What a unit sampled, kept in frame F. -1: no room
+int f60_snapshot(F60Frame &F, const SampledTarget &u) {
+    const u32 w = u.t->w * res_scale, h = u.h * res_scale, above = u.padded ? u.above : ~0u;
+    for (u32 i = 0; i < F.snapped; i++) {
+        const F60Snap &x = F.snaps[i];
+        if (x.uid == u.t->uid && x.version == u.t->version && x.tex_h == u.h && x.above == above) return (int)i;
+    }
+    if (F.snapped >= 12) return -1;
+    if (F.snapped == F.snaps.size()) F.snaps.emplace_back();
+    F60Snap &x = F.snaps[F.snapped];
+    if (!x.tex || x.w != w || x.h != h) {
+        GLint unit;
+        glGetIntegerv(GL_ACTIVE_TEXTURE, &unit);
+        if (x.tex) glDeleteTextures(1, &x.tex);
+        glGenTextures(1, &x.tex);
+        glActiveTexture(GL_TEXTURE11);  // (as padded_texture: a unit no draw uses)
+        glBindTexture(GL_TEXTURE_2D, x.tex);
+        glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, w, h);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glActiveTexture((GLenum)unit);
+        x.w = w, x.h = h;
+    }
+    glCopyImageSubData(u.tex, GL_TEXTURE_2D, 0, 0, 0, 0, x.tex, GL_TEXTURE_2D, 0, 0, 0, 0, (GLsizei)w, (GLsizei)h, 1);
+    x.uid = u.t->uid, x.version = u.t->version, x.tex_h = u.h, x.above = above;
+    return (int)F.snapped++;
 }
 
 // gl_draw's, after the draw: c and dt as they were before it (versions cv, dv)
@@ -3405,7 +3565,18 @@ void f60_record_draw(const Gx2Draw &d, const DrawState &ds, const u8 *ip, Target
     if (ibytes) F.bytes.insert(F.bytes.end(), ip, ip + ibytes);
     u64 k = f60_mix(f60_mix(f60_mix(0xcbf29ce484222325ull, (u64)(uintptr_t)d.prog), d.entry), (u64)d.base << 32 | d.count);
     k = f60_mix(f60_mix(f60_mix(k, (u64)d.first << 32 | d.index_addr), (u64)d.num_attr << 32 | d.attr[0].stride), c->uid);
-    r.key = f60_mix(k, f60_occ[k]++);
+    r.key = k;
+    r.loose = f60_mix(f60_mix(f60_mix(0x84222325ull, (u64)(uintptr_t)d.prog), (u64)d.entry << 32 | d.count), (u64)d.num_attr << 32 | d.attr[0].stride);
+    r.loose = f60_mix(f60_mix(r.loose, c->uid), (u64)ds.tex[0].w << 48 | (u64)ds.tex[0].h << 32 | ds.tex[0].fmt);
+    const bool top = f60_top_target(c->uid);
+    for (int k = 0; k < 3; k++) {
+        const SampledTarget &u = sampled_units[k];
+        if (!ds.need_shade || !ds.need_tex[k] || !u.t || u.tex == black_tex) continue;
+        auto &x = r.samp[k];
+        x.uid = u.t->uid, x.version = u.t->version, x.padded = u.padded, x.h = u.h, x.above = u.above;
+        x.self = u.t == c;
+        if (!x.self && top) x.snap = f60_snapshot(F, u);
+    }
     F.ops.push_back(op);
 }
 
@@ -3433,18 +3604,75 @@ void f60_record_xfer(const Target &src, u32 row0, u32 out_paddr, u32 out_w0, u32
     op.flip = flip, op.linear = linear;
     F.ops.push_back(op);
     if (std::max(out_w, out_h) <= 340) return;  // (the bottom screen's 320x240: the frame goes on)
-    // Two top-screen transfers between two swaps: the game draws an image for each eye (one eye off), and a frame would be matched
-    // with the other eye's. Not drawn again while that lasts.
     const u32 sw = kernel::gsp_swaps(0);
-    if (f60_last >= 0 && f60_frames[f60_last].swaps == sw) f60_stereo_until = g_frame + 120;
+    const int eye = kernel::gsp_eye_of(out_paddr, out_w0 * out_h0 * 2);
+    if (eye == 2) {
+        // the other eye's picture, which nothing shows (one eye off, or while its pass can't be left out): nothing of it is kept
+        F.ops.clear(), F.draws.clear(), F.bytes.clear();
+        F.full = false, F.snapped = 0;
+        return;
+    }
+    // Which eye it is not being known: two top-screen transfers between two swaps are an image for each, and a frame would be matched
+    // with the other eye's. Not drawn again while that lasts. (Known, they are two frames: one done just after a VBlank, the next just
+    // before the following. Taken for two eyes, one game at 60 had no frame in between for minutes: console log, 2026-12-16.)
+    if (!eye && f60_last >= 0 && f60_frames[f60_last].swaps == sw) f60_stereo_until = g_frame + 120;
     F.swaps = sw, F.seq = ++f60_seq, F.closed_at = g_frame;
-    f60_prev = f60_last, f60_last = f60_cur;
-    for (int i = 0; i < 3; i++)
-        if (i != f60_last && i != f60_prev) f60_cur = i;
+    f60_older = f60_prev, f60_prev = f60_last, f60_last = f60_cur;
+    for (int i = 0; i < 4; i++)
+        if (i != f60_last && i != f60_prev && i != f60_older) f60_cur = i;
     F60Frame &n = f60_frames[f60_cur];
     n.ops.clear(), n.draws.clear(), n.bytes.clear();
-    n.full = false;
-    f60_occ.clear();
+    n.full = false, n.snapped = 0;
+}
+
+// Which draw of P each draw of N was in the frame before (-1: none). By what is drawn (key); of several alike (a row of trees, coins,
+// enemies of a kind) the one whose uniforms are nearest, as one of them gone or the order changed would pair each with its neighbour.
+// What is left over, by the looser key, in order, where both frames have as many.
+std::vector<int> f60_pair;
+void f60_pair_up(const F60Frame &P, const F60Frame &N) {
+    static std::unordered_map<u64, std::pair<std::vector<int>, std::vector<int>>> groups;  // a key's draws in P and in N
+    static std::vector<char> used;
+    auto apart = [&](int p, int n) {
+        const float *a = &P.draws[p].f[0][0], *b = &N.draws[n].f[0][0];
+        float d = 0;
+        for (int i = 0; i < 96 * 4; i++) {
+            const float x = std::fabs(a[i] - b[i]);
+            d += x < 1e6f ? x : 1e6f;  // (and not a number's comparison is false: far)
+        }
+        return d;
+    };
+    f60_pair.assign(N.draws.size(), -1);
+    used.assign(P.draws.size(), 0);
+    groups.clear();
+    for (size_t i = 0; i < P.draws.size(); i++) groups[P.draws[i].key].first.push_back((int)i);
+    for (size_t i = 0; i < N.draws.size(); i++) groups[N.draws[i].key].second.push_back((int)i);
+    struct Near {
+        float d;
+        int p, n;
+    };
+    static std::vector<Near> near;
+    for (auto &[key, g] : groups) {
+        const auto &[ps, ns] = g;
+        if (ps.empty() || ns.empty()) continue;
+        if ((ps.size() == 1 && ns.size() == 1) || ps.size() * ns.size() > 1024) {
+            for (size_t i = 0; i < std::min(ps.size(), ns.size()); i++) f60_pair[ns[i]] = ps[i], used[ps[i]] = 1;
+            continue;
+        }
+        near.clear();
+        for (int p : ps)
+            for (int n : ns) near.push_back({apart(p, n), p, n});
+        std::stable_sort(near.begin(), near.end(), [](const Near &a, const Near &b) { return a.d < b.d; });
+        for (const Near &x : near)
+            if (f60_pair[x.n] < 0 && !used[x.p]) f60_pair[x.n] = x.p, used[x.p] = 1;
+    }
+    groups.clear();
+    for (size_t i = 0; i < P.draws.size(); i++)
+        if (!used[i]) groups[P.draws[i].loose].first.push_back((int)i);
+    for (size_t i = 0; i < N.draws.size(); i++)
+        if (f60_pair[i] < 0) groups[N.draws[i].loose].second.push_back((int)i);
+    for (auto &[key, g] : groups)
+        if (g.first.size() == g.second.size())
+            for (size_t i = 0; i < g.first.size(); i++) f60_pair[g.second[i]] = g.first[i];
 }
 }  // namespace
 
@@ -3971,6 +4199,7 @@ bool gl_draw(const Gx2Draw &d) {
         if (!was_ahead) texcache_invalidate(c->addr, c->bytes);
     }
     if (dt && (ds.depth_write || (ds.stencil && ds.st_mask_w)) && !f60_rep) mark_drawn(dt);
+    if (dt && ds.stencil && ds.st_mask_w) dt->st_zero = false;
     if (f60_want.load(std::memory_order_relaxed) && !f60_rep) f60_record_draw(d, ds, ip, c, f60_cv, dt, f60_dv);
     hw_draws++;
     hw_verts += count;
@@ -4147,6 +4376,77 @@ bool gl_texture_copy_part(u32 in_paddr, u32 out_paddr, u32 size, u32 in_width_ga
     return false;
 }
 
+// A copy between two places of the same colour target: a rectangle of its 8x8 tiles onto another. A game's glow repeats its picture's last
+// column and rows of tiles past its edge this way before it is blurred, three copies a frame: each read the target from the GPU, which
+// had just been given the whole scene to draw, so nothing of the next frame could start before this one was done (console log,
+// 2026-12-16). In one piece, or rows as long as the target's with the copied tiles at one place of each.
+u32 tile_copies;
+bool gl_texture_copy_tiles(u32 in_paddr, u32 out_paddr, u32 size, u32 in_width_gap, u32 out_width_gap) {
+    if (!effects_on || !size) return false;
+    const u32 in_gap = (in_width_gap >> 16) * 16, out_gap = (out_width_gap >> 16) * 16;
+    const u32 run = in_gap ? (in_width_gap & 0xffff) * 16 : size;
+    if (!run || size % run || (in_gap != 0) != (out_gap != 0) || (out_gap && ((out_width_gap & 0xffff) * 16 != run || out_gap != in_gap))) return false;
+    const u32 runs = size / run, total = (runs - 1) * (run + in_gap) + run;
+    bool drawn = false;
+    for (auto &t : targets) drawn |= t->gpu_newer && (overlaps(t->addr, t->bytes, in_paddr, total) || overlaps(t->addr, t->bytes, out_paddr, total));
+    if (!drawn) return false;  // (memory only: the CPU's)
+    struct Rect {
+        u32 x, y, w, h;  // in tiles, from memory's first
+    } in{}, out{};
+    auto fits = [&](const Target &t, u32 addr, Rect &r) {
+        const u32 tile = 64 * color_bpp(t.fmt), per_row = t.w / 8;
+        if (addr < t.addr || (u64)addr + total > (u64)t.addr + t.bytes || (addr - t.addr) % tile || run % tile) return false;
+        const u32 first = (addr - t.addr) / tile, n = run / tile;
+        r.x = first % per_row, r.y = first / per_row;
+        if (in_gap) {
+            if (run + in_gap != per_row * tile || r.x + n > per_row) return false;
+            r.w = n, r.h = runs;
+        } else if (r.x + n <= per_row) {
+            r.w = n, r.h = 1;
+        } else {
+            if (r.x || n % per_row) return false;
+            r.w = per_row, r.h = n / per_row;
+        }
+        return true;
+    };
+    Target *t = nullptr;
+    for (auto &o : targets) {
+        if (o->depth || ((o->w | o->h) & 7) || (t && (t->synced || !o->synced)) || !fits(*o, in_paddr, in) || !fits(*o, out_paddr, out)) continue;
+        if (in.w == out.w && in.h == out.h && syncs_on_gpu(o.get())) t = o.get();
+    }
+    if (!t || !fits(*t, in_paddr, in) || !fits(*t, out_paddr, out)) return false;
+    if (in.x < out.x + out.w && out.x < in.x + in.w && in.y < out.y + out.h && out.y < in.y + in.h) return false;  // (onto itself: in its order)
+    ensure_synced(t);
+    static GLuint rf, df;
+    if (!rf) glGenFramebuffers(1, &rf), glGenFramebuffers(1, &df);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, rf);
+    glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_TEXTURE_2D, 0, 0);
+    glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, t->tex, 0);
+    glReadBuffer(GL_COLOR_ATTACHMENT0);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, df);
+    glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_TEXTURE_2D, 0, 0);
+    glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, t->tex, 0);
+    glDrawBuffer(GL_COLOR_ATTACHMENT0);
+    glDisable(GL_SCISSOR_TEST);
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    const GLint P = 8 * (GLint)res_scale, H = (GLint)t->h / 8;  // (memory's rows go down, GL's up)
+    auto gl_y = [&](const Rect &r) { return (H - (GLint)(r.y + r.h)) * P; };
+    const GLint w = (GLint)in.w * P, h = (GLint)in.h * P, sx = (GLint)in.x * P, sy = gl_y(in), dx = (GLint)out.x * P, dy = gl_y(out);
+    glBlitFramebuffer(sx, sy, sx + w, sy + h, dx, dy, dx + w, dy + h, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, 0);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
+    glDrawBuffer(GL_BACK);
+    mark_drawn(t);
+    drop_displays_public(out_paddr, total);
+    texcache_invalidate(t->addr, t->bytes);
+    gpu_copies++;
+    if (tile_copies++ < 6)
+        LOG("[gl] texture copy %08x -> %08x, %x bytes: %ux%u tiles of colour target %08x %ux%u onto others of its own, on the GPU\n", in_paddr, out_paddr,
+            size, in.w, in.h, t->addr, t->w, t->h);
+    check_gl("a texture copy inside a target");
+    return true;
+}
+
 bool gl_texture_copy(u32 in_paddr, u32 out_paddr, u32 size, u32 in_width_gap, u32 out_width_gap) {
     state_valid = pipe_valid = false;
     if (!active || !gl_ready) return false;
@@ -4155,6 +4455,7 @@ bool gl_texture_copy(u32 in_paddr, u32 out_paddr, u32 size, u32 in_width_gap, u3
     for (auto &t : targets)
         if (!t->depth && t->synced && t->addr == in_paddr && t->bytes == (size & ~15u)) src = t.get();
     if (!src && gl_texture_copy_part(in_paddr, out_paddr, size & ~15u, in_width_gap, out_width_gap)) return true;
+    if (!src && gl_texture_copy_tiles(in_paddr, out_paddr, size & ~15u, in_width_gap, out_width_gap)) return true;
     if (!src) {  // which copies the CPU is left, the first few of each kind, with the targets over the source (game Z3's day change, 2026-11-22)
         static std::vector<u64> seen;
         const u64 key = (u64)in_paddr << 32 | size;
@@ -4214,8 +4515,44 @@ bool gl_texture_copy(u32 in_paddr, u32 out_paddr, u32 size, u32 in_width_gap, u3
 // the GPU thread 80-93% busy). A fill whose pixels aren't all the same in the target's format, or that covers a target only in part, is
 // left to the CPU (false).
 void clear_target(Target &tg, const u8 *pat);
-void clear_target_rows(Target &tg, const u8 *pat, u32 row0, u32 row1);
+void clear_target_rows(Target &tg, const u8 *pat, u32 row0, u32 row1, u32 col0 = 0, u32 col1 = 0);
 u32 bands_cleared;  // for the log
+// A fill of some of a target's tiles and nothing else: cleared in the target, as a draw into it would be. The targets over it are in memory
+// first otherwise, the GPU drained (a game clears what is left of its glow's picture past the halved one, twice a frame, 2026-12-16).
+// False: no target holds all of the fill, or it can't be brought up to date on the GPU, or what it covers isn't newer than memory.
+u32 part_fills;
+bool fill_part(u32 start, u32 len, const u8 *pat) {
+    if (!effects_on) return false;
+    bool drawn = false;
+    for (auto &t : targets) drawn |= t->gpu_newer && overlaps(t->addr, t->bytes, start, len);
+    if (!drawn) return false;
+    Target *t = nullptr;
+    for (auto &o : targets) {
+        const u32 bpp = o->depth ? depth_bpp(o->fmt) : color_bpp(o->fmt), tile = 64 * bpp;
+        if (start < o->addr || (u64)start + len > (u64)o->addr + o->bytes || ((o->w | o->h) & 7) || (start - o->addr) % tile || len % tile) continue;
+        bool even = true;
+        for (u32 i = bpp; i < 12; i++) even &= pat[i] == pat[i % bpp];
+        if (even && (!t || (!t->synced && o->synced)) && syncs_on_gpu(o.get())) t = o.get();
+    }
+    if (!t) return false;
+    for (auto &o : targets)  // (a target of the other kind there: left as it was)
+        if (o->depth != t->depth && (o->gpu_newer || o->synced) && overlaps(o->addr, o->bytes, start, len)) return false;
+    ensure_synced(t);
+    const u32 tile = 64 * (t->depth ? depth_bpp(t->fmt) : color_bpp(t->fmt)), per_row = t->w / 8;
+    for (u32 i = (start - t->addr) / tile, end = i + len / tile; i < end;) {
+        const u32 x = i % per_row, y = i / per_row, n = x ? std::min(per_row - x, end - i) : end - i >= per_row ? (end - i) / per_row * per_row : end - i;
+        const u32 rows = n >= per_row ? n / per_row : 1;
+        clear_target_rows(*t, pat, y * 8, (y + rows) * 8, x * 8, n >= per_row ? t->w : (x + n) * 8);
+        i += n;
+    }
+    mark_drawn(t);
+    drop_displays_public(start, len);
+    texcache_invalidate(t->addr, t->bytes);
+    if (part_fills++ < 6)
+        LOG("[gl] a fill %08x+%x: some tiles of %s target %08x %ux%u, on the GPU\n", start, len, t->depth ? "depth" : "colour", t->addr, t->w, t->h);
+    check_gl("a fill of part of a target");
+    return true;
+}
 bool gl_memory_fill(u32 start, u32 end, u32 value, u32 control) {
     state_valid = pipe_valid = false;
     if (!active || !gl_ready) return false;
@@ -4256,7 +4593,7 @@ bool gl_memory_fill(u32 start, u32 end, u32 value, u32 control) {
         for (auto &t : targets)
             if (overlaps(t->addr, t->bytes, start, len)) {
                 if (!t->synced && !t->gpu_newer) continue;  // (it holds nothing: from memory when it's drawn to again, whatever is done here)
-                if (t->addr < start || t->addr + t->bytes > end) return refused("no target there of its size");
+                if (t->addr < start || t->addr + t->bytes > end) return fill_part(start, len, pat) || refused("no target there of its size");
                 (uniform(*t) ? in : stale).push_back(t.get());
             }
         if (in.empty()) return false;  // (memory only: the CPU's)
@@ -4351,7 +4688,8 @@ bool gl_memory_fill(u32 start, u32 end, u32 value, u32 control) {
 
 // a target cleared to a fill's pixel (gl_memory_fill); its memory rows row0 .. row1 - 1 only, if given
 void clear_target(Target &tg, const u8 *pat) { clear_target_rows(tg, pat, 0, 0); }
-void clear_target_rows(Target &tg, const u8 *pat, u32 row0, u32 row1) {
+void clear_target_rows(Target &tg, const u8 *pat, u32 row0, u32 row1, u32 col0, u32 col1) {
+    const bool some_cols = col1 > col0 && col1 - col0 < tg.w;
     Target *hit = &tg;
     const u64 f60_v0 = hit->version++;
     static GLuint cfbo;
@@ -4360,7 +4698,7 @@ void clear_target_rows(Target &tg, const u8 *pat, u32 row0, u32 row1) {
     if (row1 > row0) {  // memory rows from the top, GL's from the bottom
         const GLint S = (GLint)res_scale;
         glEnable(GL_SCISSOR_TEST);
-        glScissor(0, (GLint)(hit->h - row1) * S, (GLint)hit->w * S, (GLint)(row1 - row0) * S);
+        glScissor((GLint)(some_cols ? col0 : 0) * S, (GLint)(hit->h - row1) * S, (GLint)(some_cols ? col1 - col0 : hit->w) * S, (GLint)(row1 - row0) * S);
     } else {
         glDisable(GL_SCISSOR_TEST);
     }
@@ -4382,12 +4720,14 @@ void clear_target_rows(Target &tg, const u8 *pat, u32 row0, u32 row1) {
             depth = (pat[0] | pat[1] << 8 | pat[2] << 16) / 16777215.0f;
             if (hit->fmt == 3) stencil = pat[3];
         }
+        hit->st_zero = !stencil && (hit->st_zero || (row1 <= row0 && !some_cols));
         glDepthMask(GL_TRUE);
         glStencilMask(0xff);
         glClearBufferfi(GL_DEPTH_STENCIL, 0, depth, stencil);
     }
     glDisable(GL_SCISSOR_TEST);
-    if (f60_want.load(std::memory_order_relaxed) && !f60_replaying) f60_record_fill(*hit, pat, row0, row1, f60_v0);
+    // (some columns only: not kept, and the version tells the 60 fps option that something else wrote the target)
+    if (f60_want.load(std::memory_order_relaxed) && !f60_replaying && !some_cols) f60_record_fill(*hit, pat, row0, row1, f60_v0);
 }
 
 // ---------------------------------------------------------------- display images: the screens, straight from the GPU
@@ -4479,9 +4819,24 @@ u64 depth_colour_passes;  // for the log
 
 // the presenting shaders' block (binding 2): uP and uS; its last number, the quarter turns of the screen being placed (present_vs_turn)
 GLint present_turn;
+std::atomic<int> fsr_mode{0};  // gl_set_fsr
+GLuint fsr_tex, fsr_fbo, fsr_sampler, prog_easu, prog_rcas, prog_fsr_light;
 void present_uniforms(GLint a, GLint b, GLint c, GLint d, GLint scale, GLint pixel0 = 0, GLint line0 = 0) {
     const GLint v[8] = {a, b, c, d, scale, pixel0, line0, present_turn};
     const Upload u = stream(GL_UNIFORM_BUFFER, v, sizeof v, (u32)ubo_align, ubo);
+    glBindBufferRange(GL_UNIFORM_BUFFER, 2, u.buf, u.off, sizeof v);
+}
+
+// the FSR 1 shaders' block (binding 2): where the screen is in its image (uA, uB: shader_text.h), the quarter turns (present_vs_turn),
+// then uR: the size, how much to sharpen
+struct FsrBlock {
+    float at[4] = {};
+    GLint q[4] = {};
+    float r[4] = {};
+    float way[4] = {};
+};
+void fsr_uniforms(const FsrBlock &v) {
+    const Upload u = stream(GL_UNIFORM_BUFFER, &v, sizeof v, (u32)ubo_align, ubo);
     glBindBufferRange(GL_UNIFORM_BUFFER, 2, u.buf, u.off, sizeof v);
 }
 
@@ -4666,18 +5021,35 @@ void f60_drop_twins() {
         if (x.t->tex) glDeleteTextures(1, &x.t->tex);
     }
     f60_twins.clear();
-    if (f60_disp_tex) glDeleteTextures(1, &f60_disp_tex);
-    f60_disp_tex = 0;
+    for (F60Pic &p : f60_pics) {
+        if (p.tex) glDeleteTextures(1, &p.tex);
+        p = F60Pic{};
+    }
     f60_reset_frames();
 }
 
+F60Pic &f60_pic(int slot, u32 w, u32 h) {
+    F60Pic &p = f60_pics[slot];
+    if (p.tex && p.w == w && p.h == h) return p;
+    if (p.tex) glDeleteTextures(1, &p.tex);
+    p = F60Pic{};
+    p.w = w, p.h = h;
+    glGenTextures(1, &p.tex);
+    glBindTexture(GL_TEXTURE_2D, p.tex);
+    glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, w, h);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    return p;
+}
+
 enum { F60_NO_FRAMES, F60_SEEN, F60_STEREO, F60_FULL, F60_CACHES, F60_DISPLAY, F60_NO_CLEAR, F60_OTHER_WRITES, F60_DEPTH, F60_ODD_DRAW,
-       F60_TWINS, F60_REASONS };
+       F60_TWINS, F60_CUT, F60_SAMPLED, F60_REASONS };
 const char *const k_f60_not[F60_REASONS] = {
     "no two frames kept yet", "no new frame since the last one", "the game draws an image for each eye", "a frame with too many draws",
     "textures or vertex programs freed meanwhile, or the resolution changed", "the top screen doesn't show the kept frame",
     "the top screen's target drawn to again after its transfer", "something else wrote the top screen's target (a draw the CPU shaded, a copy)",
-    "its depth buffer can't be followed through the frame", "a geometry shader's or an outline's draw", "no targets of our own for it"};
+    "its depth buffer can't be followed through the frame", "a geometry shader's or an outline's draw", "no targets of our own for it",
+    "another scene or another camera than the frame before", "a picture it draws with was drawn to again"};
 bool f60_fail(int why) {
     f60_not[why]++;
     static u32 told[F60_REASONS];
@@ -4688,11 +5060,17 @@ bool f60_fail(int why) {
     return false;
 }
 
-bool f60_make(u32 top_vaddr) {
+// the picture at t (0 the frame before, 1 the last one), into f60_pics[slot]; a frame's first is slot 0's
+bool f60_make(u32 top_vaddr, float t, int slot) {
     if (f60_last < 0 || f60_prev < 0) return f60_fail(F60_NO_FRAMES);
-    F60Frame &N = f60_frames[f60_last], &P = f60_frames[f60_prev];
+    u32 l0, p0;
+    Display *dsp = display_at(top_vaddr, &l0, &p0);
+    // (the last frame ended may have come since the swap, and be the next one shown: the frame before it is then the one on the screen)
+    const bool early = f60_older >= 0 && dsp && f60_frames[f60_last].ops.back().out_paddr != dsp->out_addr &&
+                       f60_frames[f60_prev].ops.back().out_paddr == dsp->out_addr;
+    F60Frame &N = f60_frames[early ? f60_prev : f60_last], &P = f60_frames[early ? f60_older : f60_prev];
     static u64 done_seq;
-    if (N.seq == done_seq || g_frame > N.closed_at + 3) return f60_fail(F60_SEEN);
+    if ((N.seq == done_seq) == (slot == 0) || g_frame > N.closed_at + 3) return f60_fail(F60_SEEN);
     done_seq = N.seq;  // (one try a frame)
     if (g_frame < f60_stereo_until) return f60_fail(F60_STEREO);
     if (N.full || P.full) return f60_fail(F60_FULL);
@@ -4700,8 +5078,6 @@ bool f60_make(u32 top_vaddr) {
         return f60_fail(F60_CACHES);
     const int nx = (int)N.ops.size() - 1;
     const F60Op &X = N.ops[nx];  // the top screen's transfer
-    u32 l0, p0;
-    Display *dsp = display_at(top_vaddr, &l0, &p0);
     if (!dsp || dsp->in_memory || dsp->out_addr != X.out_paddr || l0 || p0 || dsp->s != res_scale || dsp->out_w != X.out_w || dsp->out_h != X.out_h)
         return f60_fail(F60_DISPLAY);
     // its source target's last whole clear before the transfer, and from there only kept draws and fills, one after another
@@ -4718,10 +5094,15 @@ bool f60_make(u32 top_vaddr) {
     int L = -1;
     for (int i = nx - 1; i >= 0 && L < 0; i--)
         if (N.ops[i].kind == F60_FILL && N.ops[i].c_uid == S && N.ops[i].row1 <= N.ops[i].row0) L = i;
+    // Where the target has been drawn to since (a game that goes on to its next frame at once), the same pixels are still in the screen's
+    // image, the rows the transfer took, which are all that is shown.
     Target *realS = nullptr;
     if (L < 0) {
         realS = live(S);
-        if (!realS || realS->version != X.c_v1 || !realS->tex) return f60_fail(F60_NO_CLEAR);  // (drawn to again since its transfer)
+        if (!realS || realS->version != X.c_v1 || !realS->tex) {
+            realS = nullptr;
+            if (X.linear || X.out_w0 != X.out_w || X.out_h0 != X.out_h || !dsp->tex) return f60_fail(F60_NO_CLEAR);
+        }
     }
     struct Dep {
         u64 uid;
@@ -4777,7 +5158,19 @@ bool f60_make(u32 top_vaddr) {
         }
         if (j < 0) {
             deps[k].real = live(D);
-            if (!deps[k].real || deps[k].real->version != dv || !deps[k].real->tex) return f60_fail(F60_DEPTH);
+            // Its own pixels are the frame's last ones: right only where the frame writes none of them. One that does needs nothing of
+            // what was there when it clears it with a draw of its own, the first one, over all of it (a game that clears nothing with a
+            // fill: 2026-12-16)
+            bool writes = false, over = false;
+            for (int i = 0; i < nx; i++)
+                if (N.ops[i].kind == F60_DRAW && N.ops[i].d_uid == D) {
+                    const DrawState &z = N.draws[N.ops[i].draw].ds;
+                    if (!writes && z.depth_write)
+                        over = (!z.depth_test || z.depth_func == 1) && std::fabs(z.vp_hw) * 2 >= deps[k].w && std::fabs(z.vp_hh) * 2 >= deps[k].h;
+                    writes |= z.depth_write;
+                }
+            if (over || !deps[k].real || deps[k].real->version != dv || !deps[k].real->tex) deps[k].real = nullptr;
+            if (!over && (writes || !deps[k].real)) return f60_fail(F60_DEPTH);
         }
     }
     // what is done again, in order: the depth buffers' first clears, then the window
@@ -4789,8 +5182,41 @@ bool f60_make(u32 top_vaddr) {
         const F60Op &o = N.ops[i];
         if (o.kind == F60_XFER) continue;
         bool want = o.c_uid == S;
-        for (int k = 0; k < nd; k++) want |= o.kind == F60_FILL && o.c_uid == deps[k].uid && i > deps[k].init;
+        for (int k = 0; k < nd; k++) want |= o.kind == F60_FILL && o.c_uid == deps[k].uid && i >= deps[k].init;  // (its clear may come after the window starts)
         if (want) plan.push_back(i);
+    }
+    // each draw's uniforms at t, from the same draw of the frame before. Where most have none, or their transforms are too far apart to
+    // be one motion, the scene or the camera is another one: no picture, as it would hold half of each
+    if (slot == 0) f60_pair_up(P, N);
+    if (f60_pair.size() != N.draws.size()) return f60_fail(F60_CUT);
+    struct Mixed {
+        float f[96][4];
+    };
+    static std::vector<Mixed> mixed;
+    mixed.resize(plan.size());
+    u32 draws = 0, matched = 0, blended = 0, far_apart = 0;
+    for (size_t k = 0; k < plan.size(); k++) {
+        const F60Op &o = N.ops[plan[k]];
+        if (o.kind == F60_FILL) continue;
+        const F60Draw &r = N.draws[o.draw];
+        draws++;
+        const int was = f60_pair[o.draw];
+        if (was < 0) {
+            memcpy(mixed[k].f, r.f, sizeof r.f);
+            continue;
+        }
+        matched++;
+        unsigned cuts = 0;
+        const unsigned n = fps60::blend_uniforms(P.draws[was].f, r.f, t, mixed[k].f, &cuts);
+        blended += n != 0;
+        far_apart += cuts && !n;
+    }
+    if (draws >= 12 && (matched * 3 < draws || far_apart > blended)) return f60_fail(F60_CUT);
+
+    for (int i : plan) {  // (the pictures its draws sample must still be there)
+        if (N.ops[i].kind != F60_DRAW) continue;
+        for (const auto &x : N.draws[N.ops[i].draw].samp)
+            if (x.uid && !x.self && x.snap < 0) return f60_fail(F60_SAMPLED);
     }
     for (auto &x : f60_twins) x.used = false;
     Target *tS = f60_twin(X.w, X.h, X.fmt, false);
@@ -4800,6 +5226,9 @@ bool f60_make(u32 top_vaddr) {
     {  // the twins with no clear of their own begin as their target's pixels
         const GLsizei Sc = (GLsizei)res_scale;
         if (realS) glCopyImageSubData(realS->tex, GL_TEXTURE_2D, 0, 0, 0, 0, tS->tex, GL_TEXTURE_2D, 0, 0, 0, 0, X.w * Sc, X.h * Sc, 1);
+        else if (L < 0)
+            glCopyImageSubData(dsp->tex, GL_TEXTURE_2D, 0, 0, 0, 0, tS->tex, GL_TEXTURE_2D, 0, 0, (GLint)(X.h - X.row0 - X.out_h0) * Sc, 0, X.out_w * Sc,
+                               X.out_h * Sc, 1);
         for (int k = 0; k < nd; k++)
             if (deps[k].real)
                 glCopyImageSubData(deps[k].real->tex, GL_TEXTURE_2D, 0, 0, 0, 0, deps[k].twin->tex, GL_TEXTURE_2D, 0, 0, 0, 0, deps[k].w * Sc,
@@ -4811,44 +5240,32 @@ bool f60_make(u32 top_vaddr) {
             if (deps[k].uid == uid) return deps[k].twin;
         return nullptr;
     };
-    // the frame before's draws, to match
-    static std::unordered_map<u64, u32> before;
-    before.clear();
-    for (u32 i = 0; i < P.draws.size(); i++) before.emplace(P.draws[i].key, i);
-
     if (raster_batch_nonempty()) raster_flush();  // (the next frame's, drawn first, as it came)
     static V4 save_f[96], save_def[16];
     static bool save_b[16];
     static u8 save_i[4][4];
-    static float save_left[16][4], uf[96][4];
+    static float save_left[16][4];
     memcpy(save_f, g.vs.f, sizeof save_f), memcpy(save_def, g.default_attr, sizeof save_def);
     memcpy(save_b, g.vs.b, sizeof save_b), memcpy(save_i, g.vs.i, sizeof save_i), memcpy(save_left, shader_left, sizeof save_left);
     const int log_was = frame_log;
     frame_log = 0;
     f60_replaying = true;
     f60_rep_bytes = N.bytes.data();
-    u32 draws = 0, matched = 0, blended = 0;
-    for (int i : plan) {
-        const F60Op &o = N.ops[i];
+    f60_rep_snaps = N.snaps.data();
+    for (size_t k = 0; k < plan.size(); k++) {
+        const F60Op &o = N.ops[plan[k]];
         if (o.kind == F60_FILL) {
             if (Target *t = twin_of(o.c_uid)) clear_target_rows(*t, o.pat, o.row0, o.row1);
             continue;
         }
         const F60Draw &r = N.draws[o.draw];
-        draws++;
-        auto it = before.find(r.key);
-        if (it != before.end()) {
-            matched++;
-            if (fps60::blend_uniforms(P.draws[it->second].f, r.f, 0.5f, uf)) blended++;
-        } else {
-            memcpy(uf, r.f, sizeof uf);
-        }
-        memcpy(g.vs.f, uf, sizeof uf);
+        memcpy(g.vs.f, mixed[k].f, sizeof g.vs.f);
         memcpy(g.vs.b, r.b, sizeof r.b), memcpy(g.vs.i, r.i, sizeof r.i);
         memcpy(g.default_attr, r.def, sizeof r.def), memcpy(shader_left, r.left, sizeof r.left);
         f60_rep = &r;
         f60_rep_c = tS;
         f60_rep_dt = o.d_uid ? twin_of(o.d_uid) : nullptr;
+        tS->version++;  // (what samples the twin itself sees the draws before it: padded_texture)
         Gx2Draw d = r.d;
         d.ds = &r.ds;
         if (!gl_draw(d)) f60_draw_fail++;
@@ -4861,22 +5278,15 @@ bool f60_make(u32 top_vaddr) {
 
     // the transfer, from the twin, into a picture of our own of the display image's size
     const GLint Sc = (GLint)res_scale;
-    if (!f60_disp_tex || f60_disp_w != X.out_w * res_scale || f60_disp_h != X.out_h * res_scale) {
-        if (f60_disp_tex) glDeleteTextures(1, &f60_disp_tex);
-        f60_disp_w = X.out_w * res_scale, f60_disp_h = X.out_h * res_scale;
-        glGenTextures(1, &f60_disp_tex);
-        glBindTexture(GL_TEXTURE_2D, f60_disp_tex);
-        glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, f60_disp_w, f60_disp_h);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-    }
+    F60Pic &pic = f60_pic(slot, X.out_w * res_scale, X.out_h * res_scale);
+    pic.out_w = X.out_w, pic.out_h = X.out_h, pic.scale = res_scale, pic.pixel0 = pic.line0 = 0, pic.flip = dsp->flip;
     if (!src_fbo) glGenFramebuffers(1, &src_fbo);
     if (!disp_fbo) glGenFramebuffers(1, &disp_fbo);
     glBindFramebuffer(GL_READ_FRAMEBUFFER, src_fbo);
     glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, tS->tex, 0);
     glReadBuffer(GL_COLOR_ATTACHMENT0);
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, disp_fbo);
-    glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, f60_disp_tex, 0);
+    glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, pic.tex, 0);
     glDisable(GL_SCISSOR_TEST);
     glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
     const GLint y0 = (GLint)(tS->h - X.row0 - X.out_h0);
@@ -4886,8 +5296,6 @@ bool f60_make(u32 top_vaddr) {
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
     state_valid = pipe_valid = false;
     check_gl("the 60 fps option's in-between frame");
-    f60_show = true;
-    f60_show_out = dsp->out_addr;
     f60_made++;
     f60_draws += draws, f60_matched += matched, f60_blended += blended;
     static u32 told;
@@ -4900,13 +5308,31 @@ bool f60_make(u32 top_vaddr) {
 }
 }  // namespace
 
-// (any thread) the per-game option
-void gl_fps60_set(bool on) { f60_want = on; }
-// (the GPU thread, before gl_present, at a VBlank where a steady 30 fps game shows a new frame) the in-between picture of the top
-// screen, which shows at top_vaddr: made, and gl_present shows it in place of the game's this once. False: not made (the log says why)
-bool gl_fps60_blend(u32 top_vaddr) {
+// (any thread) the per-game option: frames are kept while it isn't 0. When each picture is shown is the frontend's
+void gl_fps60_set(int mode) { f60_want = mode != 0; }
+// (the GPU thread) the next gl_present shows this picture on the top screen in place of the game's, that once: 0 to 2 the in-between
+// ones gl_fps60_blend made, 3 the one gl_fps60_hold kept
+void gl_fps60_show(int slot) { f60_show = slot >= 0 && slot < F60_PICS && f60_pics[slot].tex ? slot : -1; }
+// (the GPU thread) the top screen's image as it is now, at top_vaddr, kept to be shown later (picture 3): the game draws over it meanwhile.
+// False: it isn't the GPU's (the game made it in memory)
+bool gl_fps60_hold(u32 top_vaddr) {
     if (!active || !gl_ready || !f60_want.load(std::memory_order_relaxed)) return false;
-    const bool made = f60_make(top_vaddr);
+    u32 l0, p0;
+    const Display *d = display_at(top_vaddr, &l0, &p0);
+    if (!d || d->in_memory || !d->tex) return false;
+    const u32 w = d->out_w * d->s, h = d->out_h * d->s;
+    F60Pic &p = f60_pic(F60_HELD, w, h);
+    p.out_w = d->out_w, p.out_h = d->out_h, p.scale = d->s, p.pixel0 = p0, p.line0 = l0, p.flip = d->flip;
+    glCopyImageSubData(d->tex, GL_TEXTURE_2D, 0, 0, 0, 0, p.tex, GL_TEXTURE_2D, 0, 0, 0, 0, w, h, 1);
+    check_gl("the 60 fps option's frame kept");
+    return true;
+}
+// (the GPU thread, before gl_present, at a VBlank where the game shows a new frame) an in-between picture of the top screen, which shows
+// at top_vaddr, t of the way from the frame before to this one, into picture slot (0 first, then any more of the same frame). False: not
+// made (the log says why)
+bool gl_fps60_blend(u32 top_vaddr, float t, int slot) {
+    if (!active || !gl_ready || !f60_want.load(std::memory_order_relaxed)) return false;
+    const bool made = f60_make(top_vaddr, t, slot);
     static u64 last_log;
     if (g_frame >= last_log + 600) {
         last_log = g_frame;
@@ -4942,7 +5368,9 @@ bool transfer_to_target(Target &src, u32 row0, u32 out_paddr, u32 out_w0, u32 ou
     const u32 w = out_w0 >> hs, h = out_h0 >> vs;
     if (!w || !h || (w & 7) || (h & 7) || w > 1024 || h > 1024) return false;
     const u32 fmt = cbuf_to_pixfmt(out_fmt);  // the transfer's format as a colour buffer's (the map is its own inverse)
-    if (overlaps(src.addr, src.bytes, out_paddr, w * h * color_bpp(fmt))) return false;
+    // (The output over the input's own memory, a picture halved in place: the destination is a target beside the source, an alias of it.
+    // Made in memory by the CPU before, the GPU drained; the glow of one game's battles, every frame, 2026-12-16)
+    src.last_use = ++target_uses;  // (get_target drops the one used longest ago over memory with eight: never the source)
     drop_displays(out_paddr, out_size, true);
     Target *dst = get_target(out_paddr, w, h, fmt, false);
     if (dst == &src) return false;
@@ -5015,6 +5443,9 @@ bool metal_defer_transfer(u32 in_paddr, u32 out_paddr, u32 in_dims, u32 out_dims
         src = t.get();
         row0 = off / line;
     }
+    if (!src && dont_swizzle && in_fmt <= 4 && (src = piece_target(in_paddr, in_w, std::max((in_dims >> 16) & ~7u, (out_h0 + 7) & ~7u), (s32)in_fmt)) &&
+        out_w0 > in_w)
+        src = nullptr;
     if (!src) return through_memory("no synced colour target of its width and format holds its rows");
     if (dont_swizzle) {
         static std::vector<u64> seen;  // which, the first few
@@ -5143,7 +5574,9 @@ void report_stats() {
     }
     LOG("[gl] texture copies on the GPU: %u (%u in all of parts of a target); targets brought up to date from others over their memory, on the GPU: %u\n",
         gpu_copies, part_copies, alias_blits);
-    gpu_copies = alias_blits = 0;
+    LOG("[gl] on the GPU too: rows of a depth target from another %u; since the start, tiles copied inside a target %u, fills of some of a target's tiles %u\n", depth_row_blits,
+        tile_copies, part_fills);
+    gpu_copies = alias_blits = depth_row_blits = 0;
     LOG("[gl] render targets: sampled as textures %llu; write-backs for CPU reads %u (and %u reads of a few tiles), for partial CPU writes %u; targets the CPU wrote %u "
         "(definite) %u (cache flush)\n", (unsigned long long)rtt_samples, wb_reads, wb_peeks, wb_prewrites, up_definite, up_maybe);
     rtt_samples = 0;
@@ -5316,6 +5749,9 @@ void auto_scale_step(u64 swap_dt) {
 // window with y down, its opacity and its quarter turns clockwise; a layout may leave a screen out or show one more than once, drawn
 // in order. cpu_pixels converts a screen guest
 // memory holds, for an LCD buffer no display image is for.
+// (any thread) the screens enlarged by FSR 1: 0 off, 1 on, 2 on and sharper
+void gl_set_fsr(int mode) { fsr_mode = mode; }
+
 void gl_present(const kernel::FramebufferInfo *fb, const int (*rects)[7], int nrects, const int *widths,
                 void (*cpu_pixels)(const kernel::FramebufferInfo &, int, u32 *), const int *cross, const u32 *overlay, u32 overlay_version) {
     state_valid = pipe_valid = false;
@@ -5361,8 +5797,11 @@ void gl_present(const kernel::FramebufferInfo *fb, const int (*rects)[7], int nr
     glClear(GL_COLOR_BUFFER_BIT);
     glBindVertexArray(present_vao);
     glActiveTexture(GL_TEXTURE0);
-    // one screen into the viewport that is set
-    auto draw_screen = [&](int s) {
+    // one screen's picture bound as the texture, and where its pixels are in it: present_uniforms' numbers (scale 0: one the CPU made)
+    struct Picture {
+        GLint out_w, out_h, flip, width, scale, pixel0, line0;
+    };
+    auto bind_screen = [&](int s) -> Picture {
         u32 line0, pixel0;
         Display *d = display_at(fb[s].addr_left, &line0, &pixel0);
         if (d && (line0 || pixel0)) {  // each such place once, for the log
@@ -5374,22 +5813,81 @@ void gl_present(const kernel::FramebufferInfo *fb, const int (*rects)[7], int nr
                     d->vaddr);
             }
         }
-        if (d && !d->in_memory) {
-            glUseProgram(prog_gpu);
-            present_uniforms((GLint)d->out_w, (GLint)d->out_h, d->flip ? 1 : 0, widths[s], (GLint)d->s, (GLint)pixel0, (GLint)line0);
-            // (the 60 fps option: the in-between picture of the top screen, once, in place of the game's)
-            glBindTexture(GL_TEXTURE_2D, s == 0 && f60_show && d->out_addr == f60_show_out ? f60_disp_tex : d->tex);
-        } else {
-            static std::vector<u32> px;
-            px.resize(400 * 240);
-            cpu_pixels(fb[s], widths[s], px.data());
-            glBindTexture(GL_TEXTURE_2D, cpu_tex[s]);
-            glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, widths[s], 240, GL_RGBA, GL_UNSIGNED_BYTE, px.data());
-            glUseProgram(prog_cpu);
-            present_uniforms(widths[s], 240, 0, 0, 1);
-        }
         glBindSampler(0, 0);
+        if (s == 0 && f60_show >= 0) {  // (the 60 fps option: a picture of ours on the top screen, once, in place of the game's)
+            const F60Pic &p = f60_pics[f60_show];
+            glBindTexture(GL_TEXTURE_2D, p.tex);
+            return {(GLint)p.out_w, (GLint)p.out_h, p.flip ? 1 : 0, widths[s], (GLint)p.scale, (GLint)p.pixel0, (GLint)p.line0};
+        }
+        if (d && !d->in_memory) {
+            glBindTexture(GL_TEXTURE_2D, d->tex);
+            return {(GLint)d->out_w, (GLint)d->out_h, d->flip ? 1 : 0, widths[s], (GLint)d->s, (GLint)pixel0, (GLint)line0};
+        }
+        static std::vector<u32> px;
+        px.resize(400 * 240);
+        cpu_pixels(fb[s], widths[s], px.data());
+        glBindTexture(GL_TEXTURE_2D, cpu_tex[s]);
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, widths[s], 240, GL_RGBA, GL_UNSIGNED_BYTE, px.data());
+        return {widths[s], 240, 0, widths[s], 0, 0, 0};
+    };
+    // one screen into the viewport that is set
+    auto draw_screen = [&](int s) {
+        const Picture p = bind_screen(s);
+        glUseProgram(p.scale ? prog_gpu : prog_cpu);
+        if (p.scale) present_uniforms(p.out_w, p.out_h, p.flip, p.width, p.scale, p.pixel0, p.line0);
+        else present_uniforms(p.out_w, p.out_h, 0, 0, 1);
         glDrawArrays(GL_TRIANGLES, 0, 3);
+    };
+    // FSR 1 (the option; shader_text.h): the screen enlarged to w x h. Full (1, 2): upright, into a picture of our own, left bound as the
+    // texture for the sharpening that places it. Light (3): one pass, which places it too. False where the screen isn't enlarged (the
+    // game is drawn at the window's size or over it).
+    const int fsr = fsr_mode.load(std::memory_order_relaxed);
+    auto fsr_source = [&](int s, int w, int h, FsrBlock &v) -> bool {  // the screen bound, and where it is in its image
+        const Picture p = bind_screen(s);
+        const int scale = std::max(p.scale, 1);
+        if (w > 1280 || h > 720 || (w <= widths[s] * scale && h <= 240 * scale)) return false;
+        if (!fsr_sampler) {
+            prog_easu = link(present_vs, shader_text::fsr_easu_fs);
+            prog_rcas = link(shader_text::present_vs_turn, shader_text::fsr_rcas_fs);
+            prog_fsr_light = link(shader_text::present_vs_turn, shader_text::fsr_light_fs);
+            glGenSamplers(1, &fsr_sampler);
+            glSamplerParameteri(fsr_sampler, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+            glSamplerParameteri(fsr_sampler, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+            glSamplerParameteri(fsr_sampler, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+            glSamplerParameteri(fsr_sampler, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+            LOG("[gl] FSR 1: screens enlarged with it from now on (mode %d)\n", fsr);
+        }
+        glBindSampler(0, fsr_sampler);
+        if (p.scale) {  // the 3DS's image, on its side: the screen's width goes along its rows, the height down its pixels
+            const float S = (float)p.scale, W = (float)p.width * S;
+            v.at[0] = (float)(p.pixel0 + 240) * S, v.at[1] = (float)(p.flip ? p.line0 : p.out_h - p.line0) * S;
+            v.at[2] = 1 / ((float)p.out_w * S), v.at[3] = 1 / ((float)p.out_h * S);
+            v.way[1] = p.flip ? W : -W, v.way[2] = -240 * S;
+        } else {  // a picture the CPU made, upright
+            v.at[2] = 1 / 400.0f, v.at[3] = 1 / 240.0f;  // (cpu_tex's size)
+            v.way[0] = (float)p.out_w, v.way[3] = (float)p.out_h;
+        }
+        return true;
+    };
+    auto fsr_enlarge = [&](int s, int w, int h) -> bool {
+        FsrBlock v;
+        if (!fsr_tex) {
+            glGenTextures(1, &fsr_tex);
+            glBindTexture(GL_TEXTURE_2D, fsr_tex);
+            glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, 1280, 720);
+            glGenFramebuffers(1, &fsr_fbo);
+            glBindFramebuffer(GL_FRAMEBUFFER, fsr_fbo);
+            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, fsr_tex, 0);
+            glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        }
+        if (!fsr_source(s, w, h, v)) return false;
+        glBindFramebuffer(GL_FRAMEBUFFER, fsr_fbo);
+        glViewport(0, 0, w, h);
+        glUseProgram(prog_easu);
+        fsr_uniforms(v);
+        glDrawArrays(GL_TRIANGLES, 0, 3);
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        return true;
     };
     // Screen sharing (share_switch.cpp): the screen the receiver asked for, at the 3DS's own size, read back for it to encode. Only when
     // one is connected and due a frame (30 a second at most): a pass of one or two triangles and a read of 77 to 192 thousand pixels.
@@ -5427,6 +5925,10 @@ void gl_present(const kernel::FramebufferInfo *fb, const int (*rects)[7], int nr
     for (int i = 0; i < nrects; i++) {
         const int s = rects[i][0] ? 1 : 0, *r = rects[i] + 1;
         if (r[2] <= 0 || !fb[s].valid || !fb[s].addr_left) continue;
+        const bool sideways = rects[i][6] & 1;
+        const int up_w = sideways ? r[3] : r[2], up_h = sideways ? r[2] : r[3];  // (its size before its turn)
+        FsrBlock light;
+        const bool enlarged = fsr && (fsr == 3 ? fsr_source(s, up_w, up_h, light) : fsr_enlarge(s, up_w, up_h));
         glViewport(r[0], 720 - r[1] - r[3], r[2], r[3]);
         // (a screen less than opaque, from a layout of the user's: mixed with the screens drawn before it, by a constant)
         const bool mixed = r[4] < 100;
@@ -5437,7 +5939,21 @@ void gl_present(const kernel::FramebufferInfo *fb, const int (*rects)[7], int nr
             glBlendEquation(GL_FUNC_ADD);
         }
         present_turn = rects[i][6] & 3;
-        draw_screen(s);
+        if (enlarged) {
+            if (fsr == 3) {
+                light.q[3] = present_turn, light.r[2] = 1.25f;
+                glUseProgram(prog_fsr_light);
+            } else {
+                glBindTexture(GL_TEXTURE_2D, fsr_tex);
+                light.q[3] = present_turn, light.r[0] = (float)up_w, light.r[1] = (float)up_h, light.r[2] = fsr == 2 ? 0.9f : 0.5f;
+                glUseProgram(prog_rcas);
+            }
+            fsr_uniforms(light);
+            glDrawArrays(GL_TRIANGLES, 0, 3);
+            glBindSampler(0, 0);
+        } else {
+            draw_screen(s);
+        }
         present_turn = 0;
         if (mixed) glDisable(GL_BLEND);
     }
@@ -5479,7 +5995,7 @@ void gl_present(const kernel::FramebufferInfo *fb, const int (*rects)[7], int nr
         glDisable(GL_BLEND);
         (void)ov_loc;
     }
-    f60_show = false;
+    f60_show = -1;
     if (!f60_want.load(std::memory_order_relaxed) && f60_last >= 0) f60_drop_twins();  // (turned off: its memory back)
     const u64 swap_t0 = now_ns();
     eglSwapBuffers(egl_display, egl_surface);

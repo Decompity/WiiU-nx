@@ -45,7 +45,7 @@ struct State {
     EGLSurface surface = EGL_NO_SURFACE;
     int w = 1280, h = 720;  // the window's size
     GLuint canvas_prog = 0, model_prog = 0, vao_none = 0, vao_model = 0, vbo = 0, ibo = 0, ubo = 0, canvas_tex = 0, fbo = 0, rb_colour = 0, rb_depth = 0;
-    GLuint samplers[9]{};
+    GLuint samplers[16]{};
     std::vector<GLuint> textures;
     const banner3d::Model *model = nullptr;
     std::vector<Part> parts;
@@ -109,9 +109,9 @@ GLenum factor_of(u32 code) {  // the 3DS's blend factors; what is drawn on count
     default: return GL_ONE;
     }
 }
-u32 sampler_of(u8 wrap_u, u8 wrap_v) {  // (the 3DS's wrap modes: 0 and 1 clamp, 2 repeat, 3 mirror)
-    const auto kind = [](u8 m) { return m < 2 ? 0u : m == 3 ? 2u : 1u; };
-    return kind(wrap_u) * 3 + kind(wrap_v);
+u32 sampler_of(u8 wrap_u, u8 wrap_v) {  // (the 3DS's wrap modes: 0 clamp, 1 its border, 2 repeat, 3 mirror)
+    const auto kind = [](u8 m) { return m == 0 ? 0u : m == 1 ? 3u : m == 3 ? 2u : 1u; };  // (1: its border, which is clear)
+    return kind(wrap_u) * 4 + kind(wrap_v);
 }
 
 void close_all() {
@@ -186,13 +186,15 @@ extern "C" bool nx_banner_dk_open(void *native_window) {
     glGenTextures(1, &g->canvas_tex);
     glBindTexture(GL_TEXTURE_2D, g->canvas_tex);
     glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, 1280, 720);
-    glGenSamplers(9, g->samplers);
-    static const GLenum k_wrap[3] = {GL_CLAMP_TO_EDGE, GL_REPEAT, GL_MIRRORED_REPEAT};
-    for (int i = 0; i < 9; i++) {
+    glGenSamplers(16, g->samplers);
+    static const GLenum k_wrap[4] = {GL_CLAMP_TO_EDGE, GL_REPEAT, GL_MIRRORED_REPEAT, GL_CLAMP_TO_BORDER};
+    static const GLfloat k_clear[4] = {0, 0, 0, 0};
+    for (int i = 0; i < 16; i++) {
+        glSamplerParameterfv(g->samplers[i], GL_TEXTURE_BORDER_COLOR, k_clear);
         glSamplerParameteri(g->samplers[i], GL_TEXTURE_MIN_FILTER, GL_LINEAR);
         glSamplerParameteri(g->samplers[i], GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-        glSamplerParameteri(g->samplers[i], GL_TEXTURE_WRAP_S, (GLint)k_wrap[i / 3]);
-        glSamplerParameteri(g->samplers[i], GL_TEXTURE_WRAP_T, (GLint)k_wrap[i % 3]);
+        glSamplerParameteri(g->samplers[i], GL_TEXTURE_WRAP_S, (GLint)k_wrap[i / 4]);
+        glSamplerParameteri(g->samplers[i], GL_TEXTURE_WRAP_T, (GLint)k_wrap[i % 4]);
     }
     // the model's edges smoothed: a multisampled image of the window's size, copied to the window (none: straight to the window)
     glGenFramebuffers(1, &g->fbo);

@@ -13,11 +13,15 @@ struct GameInfo {
     int priority = 0x30;
     u32 system_mode = 0, app_memory = 0x04000000;  // the memory mode its header asks for, and the application memory that mode gives
     int region = -1;  // from the SMDH region lockout: 0 JPN, 1 USA, 2 EUR, 3 AUS, 4 CHN, 5 KOR, 6 TWN; -1 region free
+    std::string code_patch;  // what came of the card's patch to the code (apply_code_patch), for the log
     u32 regions = 0;  // all of its region lockout bits, as region numbers them (cfg.cpp tells the game one of them)
 };
 extern GameInfo g_game;
 
 void load_game(const std::string &dir);
+// Whether the word at addr, among the game's instructions, is a number with decimals that they load (vldr from the literal pool). Those
+// are read from memory by the recompiled code too, so a change to one works; the rest of the instructions are compiled into the program.
+bool code_number(u32 addr);
 std::string smdh_title(const std::string &path);  // an SMDH's English (else Japanese) short title, as UTF-8
 std::vector<u32> smdh_icon(const std::string &path);  // its 48x48 icon as RGBA (empty without one)
 u32 smdh_regions(const std::string &path);  // its region lockout bits (0 JPN ... 6 TWN), 0 without any (before load_game too)

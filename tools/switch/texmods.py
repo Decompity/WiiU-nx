@@ -172,13 +172,19 @@ def move(link, src, dst, log=print, progress=None):
 
 
 # ---------------------------------------------------------------- packs
+def is_mod(link, folder):
+    """whether a folder there is a mod of the game's files or code and not a texture pack: the program that plays games straight from
+    their files keeps the ones to choose from in the same place"""
+    return any(n.lower() in ('romfs', 'romfs_ext', 'exefs', 'luma', 'exheader.bin', 'layouts.txt') + mods.CODE for n, _d in listing(link, folder))
+
+
 def state(link):
     """{TITLE ID (16 hex, upper): {'stored': [pack names waiting in /3ds-nx-mods], 'active': the name of the one turned on, '' for one
     put there by hand, None for none}}"""
     out = {}
     for tid, d in listing(link, MODS):
         if d and TID.match(tid):
-            packs = [n for n, dd in listing(link, f'{MODS}/{tid}') if dd]
+            packs = [n for n, dd in listing(link, f'{MODS}/{tid}') if dd and not is_mod(link, f'{MODS}/{tid}/{n}')]
             if packs:
                 out.setdefault(tid.upper(), {'stored': [], 'active': None})['stored'] = sorted(packs, key=str.lower)
     for tid, d in listing(link, TEX):

@@ -14,6 +14,7 @@
 
 #include "../cloud.h"
 #include "../loader.h"
+#include "../patch.h"
 #include "../service.h"
 #include "services.h"
 
@@ -368,21 +369,102 @@ static void list_files(const std::string &dir, const std::string &rel, std::vect
     closedir(d);
 }
 
+static bool read_host(const std::string &path, std::vector<u8> &out) {
+    const int fd = open(path.c_str(), O_RDONLY);
+    if (fd < 0) return false;
+    struct stat st;
+    bool ok = fstat(fd, &st) == 0 && st.st_size >= 0 && st.st_size <= (256 << 20);
+    if (ok) {
+        out.resize((size_t)st.st_size);
+        for (size_t at = 0; ok && at < out.size();) {
+            const ssize_t n = pread(fd, &out[at], std::min<size_t>(out.size() - at, 4u << 20), (off_t)at);
+            ok = n > 0;
+            if (ok) at += (size_t)n;
+        }
+    }
+    close(fd);
+    return ok;
+}
+
+// A RomFS file with a patch applied, written to `to`: from the mod's own copy of the file when it has one (own), else from the image
+// (the update's at `image`, or the game's) by its metadata entry. The patch and the file it is for are remembered beside it, so it is
+// made again only when one of them changes. Returns `to`, or "" when it couldn't be made (the log says why).
+static std::string romfs_patched(const std::string &own, const std::string &image, u32 fmeta_off, u32 data_off, u32 entry, const std::string &diff,
+                                 const std::string &to) {
+    std::vector<u8> p, data;
+    if (!read_host(diff, p)) {
+        LOG("[mods] can't read %s\n", diff.c_str());
+        return "";
+    }
+    const int fd = own.empty() ? image.empty() ? romfs_fd : open(image.c_str(), O_RDONLY) : -1;
+    u8 at[16] = {};
+    struct stat st = {};
+    if (own.empty()) {
+        if (pread(fd, at, 16, (off_t)(fmeta_off + entry + 8)) != 16) memset(at, 0, 16);
+    } else if (stat(own.c_str(), &st) == 0) {
+        memcpy(at, &st.st_size, std::min<size_t>(8, sizeof st.st_size)), memcpy(at + 8, &st.st_mtime, std::min<size_t>(8, sizeof st.st_mtime));
+    }
+    u64 off, size;
+    memcpy(&off, at, 8), memcpy(&size, at + 8, 8);
+    char key[64];
+    snprintf(key, sizeof key, "%08x %08x %d", patch::crc32(p.data(), p.size()), patch::crc32(at, 16), (int)!own.empty());
+    std::vector<u8> was;
+    if (read_host(to + ".from", was) && std::string(was.begin(), was.end()) == key && stat(to.c_str(), &st) == 0) {
+        if (fd >= 0 && fd != romfs_fd) close(fd);
+        return to;
+    }
+    std::string why;
+    if (!own.empty()) {
+        if (!read_host(own, data)) why = "the file can't be read";
+    } else if (le64(size) > (256u << 20)) {
+        why = "the file is too large to patch on the console: build the mod in with the tool";
+    } else {
+        data.resize((size_t)le64(size));
+        for (size_t got = 0; why.empty() && got < data.size();) {
+            const ssize_t n = pread(fd, &data[got], std::min<size_t>(data.size() - got, 4u << 20), (off_t)(data_off + le64(off) + got));
+            if (n <= 0) why = "the file can't be read";
+            else got += (size_t)n;
+        }
+    }
+    if (fd >= 0 && fd != romfs_fd) close(fd);
+    if (why.empty()) why = patch::apply(data, p);
+    if (why.empty()) {
+        std::error_code ec;
+        std::filesystem::create_directories(to.substr(0, to.rfind('/')), ec);
+        remove((to + ".from").c_str());
+        FILE *f = fopen(to.c_str(), "wb");
+        bool ok = f && fwrite(data.data(), 1, data.size(), f) == data.size();
+        if (f) ok &= fclose(f) == 0;
+        if (ok && (f = fopen((to + ".from").c_str(), "wb"))) fputs(key, f), fclose(f);
+        if (!ok) why = "the patched file can't be written to the card";
+    }
+    if (!why.empty()) {
+        LOG("[mods] %s: %s\n", diff.c_str(), why.c_str());
+        return "";
+    }
+    LOG("[mods] patched: %s (%zu bytes)\n", to.c_str(), data.size());
+    return to;
+}
+
 // RECOMP_MODS_DIR's <title id>/romfs/: each file there replaces the game's file of that path (the update's, when the update has it)
 static void load_romfs_mods() {
     const char *md = getenv("RECOMP_MODS_DIR");
     if (!md || !*md) return;
     char tid[17];
     snprintf(tid, sizeof tid, "%016llX", (unsigned long long)g_game.program_id);
-    std::string root = std::string(md) + "/" + tid + "/romfs";
+    if (!g_game.code_patch.empty()) LOG("[mods] %s\n", g_game.code_patch.c_str());  // (loader.cpp's, before there was a log)
+    std::string top = std::string(md) + "/" + tid, root = top + "/romfs";
     struct stat st;
-    if (stat(root.c_str(), &st) || !S_ISDIR(st.st_mode)) {
-        root = std::string(md) + "/" + lower_path(tid) + "/romfs";
-        if (stat(root.c_str(), &st) || !S_ISDIR(st.st_mode)) return;
-    }
-    std::vector<std::pair<std::string, std::string>> files;  // RomFS path, host file
-    list_files(root, "", files);
+    auto folder = [&](const std::string &p) { return stat(p.c_str(), &st) == 0 && S_ISDIR(st.st_mode); };
+    if (!folder(top)) top = std::string(md) + "/" + lower_path(tid), root = top + "/romfs";
+    const std::string ext = top + "/romfs_ext";  // patches to RomFS files: <path>.ips or <path>.bps, as emulators have them
+    const bool has_files = folder(root), has_patches = folder(ext);
+    if (!has_files && !has_patches) return;
+    std::vector<std::pair<std::string, std::string>> files, diffs;  // RomFS path, host file
+    if (has_files) list_files(root, "", files);
+    if (has_patches) list_files(ext, "", diffs);
     std::sort(files.begin(), files.end());
+    std::sort(diffs.begin(), diffs.end());
     // the images' files, by path and by path in lower case (an SD card's names needn't match the RomFS's case)
     std::map<std::string, u32> base, upd;
     std::map<std::string, std::string> base_lc, upd_lc;
@@ -405,6 +487,22 @@ static void load_romfs_mods() {
     };
     u64 end = (romfs_size + 0xFFF) & ~0xFFFull;
     u32 n_base = 0, n_upd = 0, missing = 0;
+    // a patched file is made once, into <mods>/<title id>/patched/, and replaces the game's like any other
+    for (auto &[path, host] : diffs) {
+        if (!patch::known(path)) continue;
+        const std::string name = path.substr(0, path.size() - 4);
+        const u32 *u = upd.empty() ? nullptr : find(upd, upd_lc, name), *b = u ? nullptr : find(base, base_lc, name);
+        if (!u && !b) {
+            LOG("[mods] %s: the game's RomFS has no such file, the patch left out\n", name.c_str());
+            continue;
+        }
+        auto own = std::find_if(files.begin(), files.end(), [&](auto &f) { return lower_path(f.first) == lower_path(name); });
+        const std::string out = romfs_patched(own != files.end() ? own->second : "", u ? g_game.dir + "/update_romfs.bin" : "", u ? ufo : bfo,
+                                              u ? udo : bdo, u ? *u : *b, host, top + "/patched" + name);
+        if (out.empty()) continue;
+        if (own != files.end()) own->second = out;
+        else files.push_back({name, out});
+    }
     for (auto &[path, host] : files) {
         if (stat(host.c_str(), &st)) continue;
         if (const u32 *e = upd.empty() ? nullptr : find(upd, upd_lc, path)) {
@@ -419,7 +517,7 @@ static void load_romfs_mods() {
     }
     if (n_base) romfs_size = end;
     if (n_upd) update_layer.size = upd_end;
-    LOG("[mods] %u romfs files replaced (%u in the update's RomFS) from %s%s\n", n_base + n_upd, n_upd, root.c_str(),
+    LOG("[mods] %u romfs files replaced (%u in the update's RomFS) from %s%s\n", n_base + n_upd, n_upd, top.c_str(),
         missing ? (", " + std::to_string(missing) + " not in the game's RomFS left out").c_str() : "");
 }
 

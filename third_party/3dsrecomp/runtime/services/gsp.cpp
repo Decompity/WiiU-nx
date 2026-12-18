@@ -4,6 +4,7 @@
 #include <deque>
 #include <sys/stat.h>
 
+#include "../cheats.h"
 #include "../gpu_iface.h"
 #include "../loader.h"
 #include "../service.h"
@@ -157,6 +158,7 @@ static void no_gpu_timeout() {
 void gsp_frame_boundary();
 void gsp_vblank() {
     gsp_frame_boundary();
+    cheats::tick(hid_buttons());  // (before the game hears of the VBlank: its frame reads what they wrote)
     Lock lk(kmutex);
     no_gpu_timeout();
     update_framebuffer(0);
@@ -307,9 +309,7 @@ bool new_3ds() { return g_new_3ds; }
 // What a transfer's output is to the top screen: 1 the buffer it shows (the left eye's), 2 one it never shows: the right eye's, or one
 // that no LCD address seen so far is in (the game above gives the LCD its left buffer for both eyes while the slider is at 0, and
 // still fills a second one). 0 while too little has been seen to tell. (fb_mutex taken here)
-static int eye_of(u32 out_paddr, u32 out_dims, u32 flags) {
-    const u32 fmt = (flags >> 12) & 7, bpp = fmt == 0 ? 4 : fmt == 1 ? 3 : 2;
-    const u32 size = (out_dims & 0xffff) * (out_dims >> 16) * bpp;
+int gsp_eye_of(u32 out_paddr, u32 size) {
     static std::vector<u32> shown;  // the left-eye addresses the top LCD has had
     std::lock_guard<std::mutex> lk(fb_mutex);
     const auto &l = gsp.lcd[0];
@@ -319,6 +319,11 @@ static int eye_of(u32 out_paddr, u32 out_dims, u32 flags) {
     for (u32 a : shown)
         if (a >= out_paddr && a - out_paddr < size) return 1;
     return 2;
+}
+
+static int eye_of(u32 out_paddr, u32 out_dims, u32 flags) {
+    const u32 fmt = (flags >> 12) & 7, bpp = fmt == 0 ? 4 : fmt == 1 ? 3 : 2;
+    return gsp_eye_of(out_paddr, (out_dims & 0xffff) * (out_dims >> 16) * bpp);
 }
 
 // (GPU thread) executes queued GX commands

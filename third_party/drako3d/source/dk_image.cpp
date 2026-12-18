@@ -447,6 +447,11 @@ void dkImageLayoutInitialize(DkImageLayout* obj, DkImageLayoutMaker const* maker
 			uint32_t heightAndHalf = actualHeight + actualHeight/2;
 			uint32_t heightAndHalfInGobs = (heightAndHalf + 7) / 8; // remember, one gob is 8 rows tall
 			obj->m_tileH = pickTileSize(heightAndHalfInGobs);
+			// 3ds-nx patch 3: no taller than the image fills. The texture unit shrinks the block of a level that fills half of it or
+			// less, and so does calcLevelOffset, but the copy, 2D and 3D engines take m_tileH as it is for the first level: an image 6
+			// to 8 rows tall got blocks of two gobs, and every 64 bytes of its rows after the first were written past where they are
+			// read from (a 32x8 texture showed what its memory held before in its right half).
+			obj->m_tileH = adjustTileSize(obj->m_tileH, 8, actualHeight);
 		}
 		else if (obj->m_dimsPerLayer == 3)
 		{

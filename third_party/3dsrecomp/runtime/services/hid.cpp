@@ -237,6 +237,7 @@ void hid_motion(const s16 *accel, const s16 *gyro) {
     memcpy(motion_gyro, gyro, sizeof motion_gyro);
 }
 
+u32 hid_buttons() { return __atomic_load_n(&hid.last_buttons, __ATOMIC_RELAXED); }
 void hid_update(u32 buttons, s16 cx, s16 cy, bool touch, u16 tx, u16 ty) {
     live_input(buttons, cx, cy, touch, tx, ty);
     hid_extra_pad_live(live.active ? live.cur.buttons : 0);

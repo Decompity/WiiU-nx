@@ -229,6 +229,9 @@ void dump_memory(const char *prefix);  // RECOMP_MEMDUMP
 bool guest_readable(u32 addr, u32 size);
 bool guest_readable_locked(u32 addr, u32 size);  // same check with the HLE kernel lock already held
 bool guest_writable(u32 addr, u32 size);  // entire range must be mapped writable, without overflow
+// The memory a game changes, for what reads or writes it from outside (cheats.cpp): its data, its heaps and stacks, as [first, one past
+// the last) by address, those that touch made one
+std::vector<std::pair<u32, u32>> writable_ranges();
 bool guest_busy();  // a guest thread is running (not all waiting)  // mapped and readable (host-side reads of game state)
 
 struct BootInfo {

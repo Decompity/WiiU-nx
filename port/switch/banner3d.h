@@ -82,7 +82,7 @@ struct Material {
     float constant[6][4]{};
     float buffer[4]{0.0f, 0.0f, 0.0f, 1.0f};
     int texture[3]{-1, -1, -1};
-    u8 wrap[3][2]{{2, 2}, {2, 2}, {2, 2}}; // 0, 1 clamp; 2 repeat; 3 mirror
+    u8 wrap[3][2]{{2, 2}, {2, 2}, {2, 2}}; // 0 clamp; 1 nothing outside the texture (its border, clear); 2 repeat; 3 mirror
     Coordinator coord[3];
     std::vector<Stage> stages;
     u32 blend{0x01010000}; // The 3DS's blend word: equation, source and destination factors.
@@ -1443,6 +1443,13 @@ inline float Clamp01(float v) {
     return v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v;
 }
 
+/// Whether a texture with this wrap mode has nothing at `t`: outside it, where the 3DS gives its border colour. A banner
+/// leaves that clear (one material then serves a logo and the sky behind it, each mesh reaching only its own texture: without
+/// this the sky was added over the whole logo, as a glow).
+inline bool Outside(u8 mode, float t) {
+    return mode == 1 && (t < 0.0f || t > 1.0f);
+}
+
 inline float Wrap(u8 mode, float t) {
     if (mode < 2) {
         return Clamp01(t) * 0.9999f;
@@ -1923,6 +1930,10 @@ inline void Render(const Model& model, float seconds, float yaw, float pitch, u3
                             }
                             const float tu = coord.m[0] * u + coord.m[1] * v + coord.m[2];
                             const float tv = coord.m[3] * u + coord.m[4] * v + coord.m[5];
+                            if (Outside(material.wrap[ti][0], tu) || Outside(material.wrap[ti][1], 1.0f - tv)) {
+                                texel[ti][0] = texel[ti][1] = texel[ti][2] = texel[ti][3] = 0.0f;
+                                continue;
+                            }
                             const int tx = std::min(texture->w - 1, static_cast<int>(Wrap(material.wrap[ti][0], tu) *
                                                                                      static_cast<float>(texture->w)));
                             const int ty = std::min(texture->h - 1, static_cast<int>(Wrap(material.wrap[ti][1], 1.0f - tv) *

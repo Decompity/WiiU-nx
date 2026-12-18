@@ -1,14 +1,15 @@
-"""The Switch build: a game's recompiled C, the runtime and port/switch, compiled with devkitA64 and libnx into an NRO for the
-Homebrew Menu, plus the SD card's folders for the game's files.
+"""The Switch build: a game's code, the runtime and port/switch, made with devkitA64 and libnx into an NRO for the Homebrew Menu, plus
+the SD card's folders for the game's files.
 
-The steps before it are the Wii U build's (tools/win/build3ds.py): extract the game, `gen` it to C, and preferably a PC `trial`, so
-code the static analysis missed is in functions.txt (there's no compiling on the spot on a console).
+The game's code goes one of three ways. --fast, the default: the translator (port/translator, translator.py) writes it as machine code in
+seconds. --a64 and --gcc: the recompiler in Python writes assembly or C (tools/win/build3ds.py's steps), compiled here in minutes.
 
     python tools/switch/build_switch.py <game folder> [--gen gen_abi|gen_safe] [--jobs N] [--sd <folder>] [--title "Name"] [--icon a.jpg]
                                         [--target switch|switch2] [--backend gl|deko3d|both|zink]
 
 --target switch2 builds the same sources for the Switch 2 with ounce-devkit (https://github.com/ouncebrew/ounce-devkit: libounce in
 libnx's place, OunceVK's OpenGL in switch-mesa's): <work>/switch2/<name>/<name>.nro, and on the card switch/3ds-nx/<name>-switch2.nro.
+With uam2 on this PC it has the deko3d renderer over drako3d, the one it starts with, beside what follows.
 The Switch 2 has one OpenGL, Mesa's Zink over OunceVK's Vulkan (portlibs/switch2's libEGL.a is INPUT(-louncevk-gl): no nouveau driver,
 and switch-mesa's goes through nvdrv, which a homebrew is refused there), and no deko3d (another GPU). So its one NRO holds both of its
 renderers, the GPU through Zink and the runtime's software rasterizer, and the screen before the game chooses between them: --backend
@@ -138,8 +139,18 @@ def dk_defs():
     """the defines of the deko3d renderer's files (gl_backend.cpp and dkgl.cpp with -DDKGL): deko3d's header on the Switch; on the
     Switch 2 drako3d's (third_party/drako3d: deko3d's API for the Switch 2's GPU, its compat/deko3d.h first), and -DDKGL_DRAKO"""
     if TARGET == 'switch2':
-        return ['-DDKGL', '-DDKGL_DRAKO', f'-I{ROOT}/third_party/drako3d/compat', f'-I{ROOT}/third_party/drako3d/include']
+        return ['-DDKGL', '-DDKGL_DRAKO', f'-I{ROOT}/third_party/drako3d/compat', f'-I{ROOT}/third_party/drako3d/include'] + \
+            (['-DDKGL_UAM2RT'] if uam2rt_object() else [])
     return ['-DDKGL', f'-I{ROOT}/third_party/deko3d/include']
+
+
+def uam2rt_object():
+    """The Switch 2's shader compiler for the console: uam2's runtime library with Mesa's GLSL compiler in it, as one object with only
+    its own four functions showing (third_party/uam2rt/README-3ds-nx.md says how it is built). With it dkgl.cpp compiles on the console
+    what the card doesn't have, as uam does on the Switch (-DDKGL_UAM2RT); a tree without it builds an NRO that leaves those to the PC.
+    THREEDS_NX_UAM2RT: another object in its place, or 0 for none"""
+    p = os.environ.get('THREEDS_NX_UAM2RT') or f'{ROOT}/third_party/uam2rt/uam2rt.o'
+    return p.replace('\\', '/') if TARGET == 'switch2' and p != '0' and os.path.isfile(p) else None
 
 
 def shader_tool():
@@ -163,9 +174,8 @@ ONE = False  # --backend both on the Switch: one NRO with both renderers (one_nr
 
 def renderer_id():
     """which renderer this build is, for the screen before the game (port/switch/launch_switch.cpp's k_renderers): its file alone gets
-    it. The NRO with both says deko3d's, the first chosen when the game has no choice saved"""
-    # (the Switch 2's NRO with both starts as Zink, its tested renderer, until drako3d's has been tried on the console)
-    return 'dk' if dk_backend() or (ONE and TARGET != 'switch2') else 'gl'
+    it. The NRO with both says deko3d's (drako3d's on the Switch 2), the one chosen when the game has no choice saved"""
+    return 'dk' if dk_backend() or ONE else 'gl'
 
 
 def runtime_flags(game_name=None):
@@ -175,7 +185,10 @@ def runtime_flags(game_name=None):
                                                        '-include', f'{PORT}/switch/shim.h'] +
             ([f'-DRECOMP_GAME_NAME="{game_name}"', f'-DRECOMP_START_VIEW={1 if START_VIEW == "icon" else 0}'] +
              # (only when not the default, so the frontend's object of a build without it stays as it was)
-             ([f'-DRECOMP_FAST_LOADS={FAST_LOADS}'] if FAST_LOADS else []) + (['-DRECOMP_FPS60=1'] if FPS60 else []) if game_name else []))
+             ([f'-DRECOMP_FAST_LOADS={FAST_LOADS}'] if FAST_LOADS else []) + ([f'-DRECOMP_FPS60={int(FPS60)}'] if FPS60 else []) +
+             ([f'-DRECOMP_FSR={FSR}'] if FSR else []) +
+             # (a 16:9 patch that follows the layout: each word's address, the game's and the patch's)
+             (['-DRECOMP_WIDE_WORDS=' + ','.join(f'{{{a:#x},{o:#x},{n:#x}}}' for a, o, n in WIDE_WORDS)] if WIDE_WORDS else []) if game_name else []))
 
 
 # what the screen before the game shows until the player chooses (the in-game menu's Advanced): the game's 3D banner, or its icon
@@ -184,11 +197,18 @@ START_VIEW = 'banner'
 # how long the game's loads take until the player chooses (the start screen and the in-game menu's Advanced > Loads): 0 as on a 3DS,
 # 1 twice as fast, 2 four times, 3 the fastest (--fast-loads; runtime/services/fs.cpp)
 FAST_LOADS = 0
+WIDE_WORDS = []  # (main: wide.py's live_words, with the fast method)
+NO_PC_COMPILER = False  # (main: a Switch 2 build on a PC without uam2: drako3d all the same, its game shaders left to the console)
 # the "60 fps" option of a game whose player never chose (--fps60; port/switch/launch_switch.cpp, gl_backend.cpp's fps60): a game at a
 # steady 30 shown at 60, a frame halfway between each two of its own. Off unless asked for; the game's menus change it either way.
-FPS60 = False
+# 1 that; 2 also a game of 60 whose rate drops, the missing frames made from the two around each (one frame later all the time);
+# 3 up to 120 frames a second, on a Switch 2 whose screen runs at 120 Hz
+FPS60 = 0
+# FSR 1 (AMD's) to enlarge the picture to the console's, until the player chooses (--fsr): 0 off, 1 on, 2 on and sharper, 3 the lighter one
+FSR = 0
 
 
+METHOD = 'fast'  # how the game's code is made: --fast, --a64 or --gcc (main sets it)
 GAME_WORK = None  # where the game's code is compiled: the target's folder, the same for gl and deko3d (main sets it)
 GAME_DEFS = None
 
@@ -389,9 +409,10 @@ def build_kind(game_dir, name):
     what made more of it go again: the game's code or the tool changed since that build."""
     # (by what is compiled, not the NRO: one deleted alone is made again in seconds from the objects still there)
     work = GAME_WORK or WORK
-    objs = glob.glob(f'{work}/{name}/code/*.o')
+    objs = glob.glob(f'{work}/{name}/code/*.o') + glob.glob(f'{work}/{name}/fast/*.o')
     if not objs:
-        print(f'build: first in {work}: the game is turned into C and compiled in full, with its shaders: the longest a build takes. '
+        how = ("the game's code is translated" if METHOD == 'fast' else 'the game is turned into C and compiled in full')
+        print(f'build: first in {work}: {how}, with its shaders: the longest a build takes. '
               f'A later build of it in this folder only does what changed, and takes less.', flush=True)
         return
     nro = f'{work}/{name}/{name}.nro'
@@ -405,7 +426,7 @@ def build_kind(game_dir, name):
         why.append("the runtime's compiled files aren't in this folder: it is compiled in full")
     elif any(os.path.getmtime(s) > when for s in tool):
         why.append("the tool's runtime changed since then: its part is compiled again")
-    if any(os.path.getmtime(s) > when for s in glob.glob(f'{ROOT}/third_party/3dsrecomp/tools/recomp/*.py')):
+    if METHOD != 'fast' and any(os.path.getmtime(s) > when for s in glob.glob(f'{ROOT}/third_party/3dsrecomp/tools/recomp/*.py')):
         why.append("the recompiler changed since then: the game is turned into C again, and only the files that came out different are "
                    "compiled again")
     elif any(os.path.isfile(f) and os.path.getmtime(f) > when for f in (f'{game_dir}/functions.txt', f'{game_dir}/code.bin')):
@@ -441,6 +462,8 @@ def build_runtime(name, jobs):
     aac = aac_decoder()
     if aac:
         sources.append(PORT + '/aac/aac_ffmpeg.cpp')
+    elif TARGET != 'switch':
+        print("  (no AAC decoder in a Switch 2 port yet: sounds a game plays as AAC, such as some games' voices, are silent)", flush=True)
     else:
         print("  (no AAC decoder: devkitPro's switch-ffmpeg isn't installed, so sounds a game plays as AAC, such as some games' voices, "
               'are silent. pacman -S switch-ffmpeg adds it)', flush=True)
@@ -461,10 +484,10 @@ def build_runtime(name, jobs):
     if BACKEND == 'deko3d':  # uam, the deko3d shader compiler, built in: dkgl.cpp compiles on the console what the card doesn't have
         items += uam_items(f'{WORK}/uam')
         items += deko3d_items(f'{WORK}/deko3d')
-    elif BACKEND == 'drako3d':  # (no compiler on the Switch 2's console yet: what the card lacks waits for the PC, dkgl.cpp DKGL_DRAKO)
+    elif BACKEND == 'drako3d':  # (and uam2's runtime library, its compiler on the console, when the tree has it: uam2rt_object)
         items += drako3d_items(f'{WORK}/drako3d')
     compile_all(items, jobs, 'runtime')
-    return [o for _, o, _ in items]
+    return [o for _, o, _ in items] + ([uam2rt_object()] if BACKEND == 'drako3d' and uam2rt_object() else [])
 
 
 DK_OWN = ('nx_banner_dk_open', 'nx_banner_dk_model', 'nx_banner_dk_frame', 'nx_banner_dk_close')  # banner_dk.cpp's, called by launch_switch.cpp
@@ -503,7 +526,7 @@ def one_nro_objects(objs, jobs):
     else:
         items += uam_items(f'{WORK}/dk/uam') + deko3d_items(f'{WORK}/dk/deko3d')
     compile_all(items, jobs, f'{"drako3d" if TARGET == "switch2" else "deko3d"} renderer (for the NRO with both)')
-    dk_objs = [o for _, o, _ in items]
+    dk_objs = [o for _, o, _ in items] + ([uam2rt_object()] if uam2rt_object() else [])
     gl_obj = next(o for o in objs if o.endswith('/switch_gl_backend.cpp.o'))
     dk_gl = dk_objs[0]
 
@@ -661,6 +684,26 @@ def build_game(name, gen_dir, jobs, opt):
             return float('inf')
     compile_all(sorted(items, key=last_took, reverse=True), jobs, 'game code')
     return sorted(wanted)
+
+
+def translate_game(name, game_dir, jobs):
+    """--fast: the game's code by the translator (translator.py), one object file. What it needs to know beyond the game's files is what the
+    recompiler is given too (build3ds.py): the functions its runs met, and the ranges a mod's hooks or safe_ranges.txt name"""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    sys.path.insert(0, ROOT + '/tools/win')
+    import translator
+    saved = dict(os.environ)
+    import build3ds
+    os.environ.clear()  # (build3ds.py sets DEVKITPRO to the Wii U toolchain's copy: regenerate)
+    os.environ.update(saved)
+    g = build3ds.Game(name, game_dir)
+    known = [p for p in (g.extra_functions, g.upstream_functions) if p and os.path.isfile(p)]
+    out = f'{GAME_WORK or WORK}/{name}/fast'
+    os.makedirs(out, exist_ok=True)
+    print("translating the game's code (the fast method)", flush=True)
+    if not translator.translate(game_dir, out + '/game.o', jobs, g.mod_ranges, known, WIDE_WORDS):
+        print("  nothing changed: the last translation is used", flush=True)
+    return [out + '/game.o']
 
 
 def link_inputs(cmd, objs):
@@ -901,7 +944,7 @@ def lay_out_sd(sd, name, nro, game_dir):
     # (the Switch 2's beside the Switch's, under its own name: the game's files are the same for both)
     # Only what changed is written (card_copy.py): the NRO is 20 to 200 MB, and a card takes that at a few MB a second
     card_copy.copy(nro, f'{sd}/switch/3ds-nx/{name}{"-switch2" if TARGET == "switch2" else "-dk" if BACKEND == "deko3d" else ""}.nro')
-    if dk_backend() or ONE:
+    if (dk_backend() or ONE) and not NO_PC_COMPILER:  # (with no compiler here the console sees to its own folder, at its start)
         dk_shaders = shader_tool()
         dk_shaders.card_folder(sd)  # (one another compiler filled moved aside: 3ds-nx/dksh-old-<n>)
         # The shaders every game needs (port/switch/dksh) are not copied to the card: they are in the NRO (write_fixed_shaders), where
@@ -910,7 +953,7 @@ def lay_out_sd(sd, name, nro, game_dir):
     os.makedirs(gd + '/exefs', exist_ok=True)
     # your own screen layouts (tools/switch/layouts.py, made in the window): the game's layouts.txt as they are now
     import layouts
-    n = layouts.sync_game(game_dir)
+    n = layouts.sync_game(game_dir, live=METHOD == 'fast')
     if n is not None:
         print(f'layouts of your own: {n}', flush=True)
     # the game's files, an update's RomFS (update_romfs.bin) and DLC (dlc_contents.bin, dlc_<n>...): flat, as fs.cpp opens them
@@ -945,10 +988,16 @@ def lay_out_sd(sd, name, nro, game_dir):
             src = os.path.join(base, f)
             dst = os.path.join(sd, os.path.relpath(src, f'{game_dir}/card'))
             os.makedirs(os.path.dirname(dst), exist_ok=True)
+            rel = os.path.relpath(dst, sd).replace(os.sep, '/')
+            if rel.startswith('3ds-nx/cheats/'):  # (the player may have added some there)
+                import card_mods
+                import console_link
+                with open(src, 'rb') as f2:
+                    card_mods.keep_cheats(console_link.CardLink(sd), '/' + rel, f2.read())
             link_or_copy(src, dst)
             extra += 1
     if extra:
-        print(f'  mods for the card: {extra} files (texture packs: 3ds-nx/textures/)')
+        print(f'  from its mods, for the card: {extra} files (texture packs, cheats)')
     os.makedirs(f'{sd}/3ds-nx/saves', exist_ok=True)
     print(f'SD card layout in {sd}: copy its switch/ and 3ds-nx/ folders to the card\'s root')
     if not os.path.isdir(f'{gd}/system_archives'):
@@ -1153,24 +1202,42 @@ def main():
     ap.add_argument('--work', help='where objects go (default build_switch/; THREEDS_NX_WORK too)')
     ap.add_argument('--target', default='switch', choices=('switch', 'switch2'),
                     help='switch (the default), or switch2: an NRO for the Switch 2, built with ounce-devkit (objects in <work>/switch2)')
-    ap.add_argument('--backend', default='gl', choices=('gl', 'deko3d', 'drako3d', 'both', 'zink'),
-                    help='gl (the default: OpenGL, Mesa), or deko3d: the same backend over deko3d, shaders compiled on the PC '
+    ap.add_argument('--backend', choices=('gl', 'deko3d', 'drako3d', 'both', 'zink'),
+                    help='gl (OpenGL, Mesa; the default for --target switch), or deko3d: the same backend over deko3d, shaders compiled on the PC '
                          '(objects in <work>/dk, the NRO <name>-dk.nro), or both: one NRO with both, and the screen before the game '
                          'chooses between them. Switch 2 (one NRO, <name>-switch2.nro): gl and zink are OpenGL through Zink (with the '
                          'software rasterizer), drako3d (or deko3d) the deko3d renderer over drako3d, shaders compiled on the PC by '
-                         'uam2, and both all of them')
+                         'uam2, and both (its default) all of them, drako3d the one its start screen has chosen')
     ap.add_argument('--start-view', default='banner', choices=('banner', 'icon'),
                     help="what the screen before the game shows until the player chooses in the game's menu: the game's 3D banner "
                          "(the default; its icon when the game has none), or its icon. The banner's jingle plays with either")
     ap.add_argument('--fast-loads', type=int, default=0, choices=(0, 1, 2, 3),
                     help="how long the game's loads take until the player chooses on the console: 0 as on a 3DS (the default), "
                          "1 twice as fast, 2 four times, 3 the fastest (a game that loads while it plays may misbehave with the faster)")
-    ap.add_argument('--fps60', action='store_true',
-                    help="the game starts with the 60 fps option on (until the player chooses in its menus): while it runs at a steady "
-                         "30, a frame halfway between each two of its own is shown, its models moved halfway (one frame later)")
-    ap.add_argument('--a64', action='store_true', default=os.environ.get('RECOMP_A64') == '1',
-                    help="faster first build: most of the game's code is written as AArch64 assembly by the recompiler, not as C for gcc "
-                         "(RECOMP_A64=1 does the same); changing it makes the game's code again")
+    ap.add_argument('--fps60', type=int, nargs='?', const=1, default=0, choices=(0, 1, 2, 3, 4, 5),
+                    help="frames made in between the game's own, from its start until the player chooses in its menus; they can show "
+                         "graphical glitches. 1: while it runs at a steady 30, a frame halfway between each two of its own is shown, its "
+                         "models moved halfway (one frame later). 2: also fills the frames a game of 60 misses when it slows down. 3: up "
+                         "to 120 a second (--target switch2, where the screen runs at 120 Hz). 4: fills the frames a game of 30 misses, "
+                         "up to 30. 5: 30 a second always, up to three made frames for each of the game's")
+    ap.add_argument('--fsr', type=int, nargs='?', const=1, default=0, choices=(0, 1, 2, 3),
+                    help="the game starts with FSR 1 on (until the player chooses in its menus): the GPU enlarges the picture to the "
+                         "screen's with AMD's filter, sharper than the plain one. 2: sharper still. 3: a lighter form, for a good part less of the GPU's time")
+    ap.add_argument('--wide', metavar='off|included|layouts|PATCH',
+                    help="16:9 for the top screen: the game's own camera made wider by a patch, which can show graphical glitches at the "
+                         "sides. included: the patch 3ds-nx has for this game, if it has one, on only in the layouts with a 16:9 top screen; a code .ips or .bps (or a mod's folder or "
+                         "zip with one): your own; layouts: no patch, for a game or a mod that already draws 16:9; off: as the game is. "
+                         "Without this option the game stays as it was last built; one never chosen for has its included patch on, when it has "
+                         "one that follows the layout and the method is --fast (tools/switch/wide.py)")
+    ap.add_argument('--fast', dest='method', action='store_const', const='fast',
+                    help="how the game's code is made. This is the default: the translator (port/translator) writes it as machine code in "
+                         "seconds, with no C and no assembler.")
+    ap.add_argument('--a64', dest='method', action='store_const', const='a64',
+                    help="direct AArch64, the default before: the recompiler in Python writes most of the game's code as assembly, the rest "
+                         "as C for gcc (RECOMP_A64=1 does the same). Much slower than --fast: minutes the first time")
+    ap.add_argument('--gcc', dest='method', action='store_const', const='gcc',
+                    help="the first method, by far the slowest to build (an hour or more for the largest games): all the game's code goes through gcc (RECOMP_A64=0 does the same). These two "
+                         "are for a game that crashes or doesn't build with the default one")
     ap.add_argument('--no-gen', action='store_true', help="don't recompile the game to C even if its entries changed")
     ap.add_argument('--full-gen', action='store_true',
                     help="recompile the whole game to C again even when only a few entries are new (those alone are added otherwise)")
@@ -1178,21 +1245,39 @@ def main():
                     help="deko3d: don't compile the game's shaders on this PC (dk_shaders.py prepare): the console then compiles each the "
                          "first time it appears, a stutter each")
     args = ap.parse_args()
-    global JOBS, START_VIEW, FAST_LOADS, FPS60
+    global JOBS, START_VIEW, FAST_LOADS, FPS60, FSR
     JOBS = args.jobs
     START_VIEW = args.start_view
     FAST_LOADS = args.fast_loads
+    if args.fps60 == 3 and args.target != 'switch2':
+        sys.exit('--fps60 3 (120 a second) is for --target switch2')
     FPS60 = args.fps60
-    os.environ['RECOMP_A64'] = '1' if args.a64 else '0'  # (gen.py reads it)
+    FSR = args.fsr
+    global METHOD
+    asked = args.method
+    METHOD = asked or {'0': 'gcc', '1': 'a64'}.get(os.environ.get('RECOMP_A64'), 'fast')
+    if METHOD == 'fast' and not asked and (args.gen or args.full_gen or os.environ.get('RECOMP_PROBE')):
+        METHOD = 'a64'  # (options of the recompiler in Python)
+    if args.backend is None:
+        args.backend = 'both' if args.target == 'switch2' else 'gl'
     if args.work:
         global WORK
         WORK = os.path.abspath(args.work).replace('\\', '/')
     set_target(args.target)
     global ONE
     if args.target == 'switch2' and args.backend in ('both', 'drako3d', 'deko3d'):
-        # drako3d's shaders are compiled by uam2 (dk_shaders.uam2_command): without it on this PC the NRO is OpenGL's (Zink) alone
+        # drako3d's shaders are compiled by uam2 (dk_shaders.uam2_command). The ones every game needs come compiled with the tool
+        # (port/switch/dksh2), and the console compiles a game's own with uam2's runtime library (uam2rt_object), so without uam2 on
+        # this PC the NRO still has drako3d: only the game's shaders aren't made here. With no runtime library either, OpenGL alone
         found = shader_tool().uam2_available()
-        if not found:
+        if not found and uam2rt_object() and glob.glob(f'{ROOT}/port/switch/dksh2/*.dksh'):
+            print('Switch 2: the drako3d renderer too. No uam2 on this PC (its shader compiler, github.com/ouncebrew/uam2; on Windows '
+                  'in WSL, third_party/drako3d/README-3ds-nx.md), so the game\'s shaders are not compiled here: the console compiles '
+                  'each the first time it appears (a short stutter each, once) and keeps it', flush=True)
+            args.no_shaders = True
+            global NO_PC_COMPILER
+            NO_PC_COMPILER = True
+        elif not found:
             print('Switch 2: no uam2 on this PC (the drako3d renderer\'s shader compiler, github.com/ouncebrew/uam2; on Windows in WSL, '
                   'third_party/drako3d/README-3ds-nx.md): this NRO has OpenGL through Zink and the software rasterizer only', flush=True)
             args.backend = 'gl'
@@ -1209,7 +1294,7 @@ def main():
         del rest[i]
         for b in ('gl', 'deko3d'):
             print(f'==== {b}', flush=True)
-            r = subprocess.run([sys.executable, '-u', os.path.abspath(__file__)] + rest + ['--backend', b], env=dict(os.environ, THREEDS_NX_BOTH='1'))
+            r = subprocess.run([sys.executable, '-u', os.path.abspath(__file__)] + rest + ['--backend', b, '--' + METHOD], env=dict(os.environ, THREEDS_NX_BOTH='1'))
             if r.returncode:
                 sys.exit(r.returncode)
         name = os.path.basename(os.path.abspath(args.game).rstrip('/').rstrip(chr(92)))
@@ -1232,11 +1317,25 @@ def main():
     for f in ('exheader.bin', 'code.bin'):
         if not os.path.exists(f'{game_dir}/{f}'):
             sys.exit(f'no {f} in {game_dir}: extract the game first (tools/extract_game.py)')
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import wide
+    try:
+        if wide.choose(game_dir, args.wide, log=lambda m: print(m, flush=True), live=METHOD == 'fast') and args.no_gen:
+            sys.exit('the 16:9 option changed the game\'s code, which has to be recompiled: build without --no-gen')
+        global WIDE_WORDS
+        WIDE_WORDS = wide.live_words(game_dir) if METHOD == 'fast' else []
+    except wide.mods.ModError as e:
+        sys.exit(str(e))
+    os.environ['RECOMP_A64'] = '1' if METHOD == 'a64' else '0'  # (gen.py reads it)
     build_kind(game_dir, name)
     archives_warning = check_system_archives(game_dir)
     if archives_warning:
         print(archives_warning, flush=True)
-    if not args.no_gen:
+    if METHOD == 'fast':
+        if args.sd and not args.no_gen:
+            learn_missing(game_dir, args.sd)
+        code = translate_game(name, game_dir, args.jobs)
+    elif not args.no_gen:
         # One game to C at a time among builds running at once (the window's queue): the recompiler already takes every core and
         # gigabytes, and three side by side filled 16 GB and ran ~100 times slower (2026-12-07). gcc's part still runs side by side.
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -1247,13 +1346,13 @@ def main():
                 learn_missing(game_dir, args.sd)
             find_entries_once(game_dir)
             regenerate(game_dir, name, args.gen, args.full_gen)
-    step_done('the game to C (entries learnt, recompiled or patched)')
+    step_done("the game's code translated" if METHOD == 'fast' else 'the game to C (entries learnt, recompiled or patched)')
     gen = args.gen or next((g for g in ('gen_mixed', 'gen_abi', 'gen_safe') if os.path.isdir(f'{game_dir}/{g}')), 'gen_abi')
     gen_dir = f'{game_dir}/{gen}'
-    if not os.path.isdir(gen_dir):
+    if METHOD != 'fast' and not os.path.isdir(gen_dir):
         sys.exit(f'no {gen_dir}: the game has no recompiled C (python tools/win/build3ds.py gen {name})')
 
-    if not os.path.isfile(f'{game_dir}/functions.txt'):
+    if METHOD != 'fast' and not os.path.isfile(f'{game_dir}/functions.txt'):  # (the translator finds them itself)
         print(f'warning: no functions.txt in {game_dir}: code reached only by hand-written jumps (video decoders) will be missing, and the '
               f'game stops there. Run  tools/find_entries.py {game_dir} --write  and  tools/cro_entries.py {game_dir}  (this build recompiles to C again by itself).', flush=True)
     os.makedirs(f'{WORK}/{name}', exist_ok=True)
@@ -1265,8 +1364,11 @@ def main():
         if ONE:
             objs = one_nro_objects(objs, args.jobs)
     step_done('runtime compiled')
-    objs += build_game(name, gen_dir, args.jobs, args.opt)
-    step_done("the game's C compiled")
+    if METHOD == 'fast':
+        objs += code
+    else:
+        objs += build_game(name, gen_dir, args.jobs, args.opt)
+        step_done("the game's C compiled")
     elf = link(name, objs)
     long_name, publisher = game_names(game_dir)
     icon = own_icon(args.icon, f'{WORK}/{name}/own_icon.jpg') if args.icon else game_icon(game_dir, f'{WORK}/{name}/icon.jpg')

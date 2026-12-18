@@ -39,6 +39,7 @@
 #include <vector>
 
 #include "audio_iface.h"
+#include "cheats.h"
 #include "clocks_switch.h"
 #include "frontend.h"
 #include "gpu_iface.h"
@@ -50,6 +51,7 @@
 #include "services/services.h"
 #include "settings.h"
 #include "share_switch.h"
+#include "ui_switch.h"
 namespace xfer {
 void start();  // transfer_switch.cpp: the file server
 }
@@ -87,7 +89,12 @@ void switch_guest_thread_started() {
 // sdmc:/3ds-nx/switch.txt, "name = value" lines, read at start: settings no menu shows, and where a game's options start before it has
 // its own (launch_switch.cpp keeps those per game, in sdmc:/3ds-nx/launch/<game>.txt; no menu writes switch.txt)
 static struct {
-    int res_handheld = 3, res_docked = 4;  // internal resolution, times the 3DS's (1-5): gl_backend.cpp's gl_set_scale
+    // internal resolution, times the 3DS's (1-5): gl_backend.cpp's gl_set_scale. What a console holds without a drop in most games
+#ifdef __SWITCH2__
+    int res_handheld = 3, res_docked = 4;
+#else
+    int res_handheld = 2, res_docked = 3;
+#endif
     bool show_fps = false;
     bool gpu_effects = true;  // pictures the game makes into textures (frame copies, effects) kept on the GPU; 0: through memory
     int layout = 0;                        // the screens' layout (layouts below)
@@ -108,15 +115,22 @@ static struct {
     int auto_res = 0;    // auto_res = 0|1|2: the resolution a step down where the GPU can't keep the game's pace: never, handheld, docked too
     // Nothing here changes the console's clocks (the user, 2026-12-09: left to the tools that exist, sys-clk and the like; the menu had
     // an overclocking view for a day). They are read: for the menu's recommendation and for show_stats.
-    bool show_res = false;    // Advanced > Show resolution: what the game is drawn at, under the frame rate
-    bool show_stats = false;  // Advanced > Show clocks and load: the CPU, GPU and memory clocks and how busy each is
+    bool show_res = false;    // General > Show resolution: what the game is drawn at, under the frame rate
+    bool show_stats = false;  // General > Show clocks and load: the CPU, GPU and memory clocks and how busy each is
     int log_level = LOG_NORMAL;  // the log (rt.h): the game's own option, Advanced > Log
     int fast_loads = 0;   // Advanced > Loads: fs.cpp's fast loads, 0 as on a 3DS to 3 the fastest
     bool one_eye = true;  // Advanced > One eye: the top screen's second pass left undrawn (gsp.cpp)
+    // Controls: what a click of each stick does (0 nothing, 1 the pointer, 2 the next layout, 3 the menu) and the stick that moves the
+    // pointer (0 the right one, 1 the left one)
+    int l3_action = 1, r3_action = 2, pointer_stick = 0;
     int second_core = -1;  // Advanced > Second core (kernel.cpp's beside): -1 the game's own choice (its render.txt), 0 off, 1 on
     int start_view = 0;   // Advanced > Start screen: 0 the game's 3D banner, 1 its icon (launch_switch.cpp)
     bool new_3ds = false;  // Advanced > New 3DS: the game is told the console is one (its C-stick and ZL/ZR); from the next start
-    bool fps60 = false;    // 60 fps: a game at a steady 30 gets an in-between frame (gl_backend.cpp's fps60); off unless chosen
+    // in-between frames (gl_backend.cpp's fps60): 0 off, 1 a game at a steady 30 shown at 60, 2 a 60 fps game's drops filled too, 3 up to
+    // 120 a second where the display has them (Switch 2), 4 a 30 fps game's drops filled, up to 30, 5 always 30 (launch_switch.h's names)
+    int fps60 = 0;
+    bool cheats = true;    // the cheats that are on are done (cheats.cpp)
+    int fsr = 0;           // the screens enlarged by FSR 1 (gl_backend.cpp's gl_set_fsr): 0 off, 1 on, 2 on and sharper, 3 the lighter one
     int local_play = 1;  // Advanced > Local play: 0 off, 1 local wireless, 2 same network (localplay_switch.cpp); from the next start
     // shader_wait = 0-4: what a draw does while its shader is made (gl_backend.cpp's gl_set_shader_wait, 2026-12-08). 0: as before
     // (uber and async_shaders decide); the rest make it on a background thread, the draw meanwhile 1: left out, 2: with the uber
@@ -181,8 +195,11 @@ void gl_reset_caches();                       // gl_backend.cpp: textures, sampl
 void gl_runtime_shaders(u32 *waiting, u32 *made);  // gl_backend.cpp: shaders made during the game: waiting, made so far
 void gl_depth_clamp(bool on);                 // gl_backend.cpp: depth past the near and far planes clamped, not clipped (the menu's)
 void gl_compare_vertex(bool on);              // gl_backend.cpp: each vertex program's GPU result beside the CPU's, in the log
-void gl_fps60_set(bool on);                   // gl_backend.cpp: the 60 fps option (frames kept while it is on)
-bool gl_fps60_blend(u32 top_vaddr);           // gl_backend.cpp: the top screen's in-between picture, shown by the next gl_present
+void gl_fps60_set(int mode);                  // gl_backend.cpp: the 60 fps option (frames kept while it is on)
+void gl_set_fsr(int mode);                    // gl_backend.cpp: the screens enlarged by FSR 1: 0 off, 1 on, 2 sharper, 3 the lighter one
+bool gl_fps60_blend(u32 top_vaddr, float t, int slot);  // gl_backend.cpp: an in-between picture of the top screen, t of the way, kept in slot
+bool gl_fps60_hold(u32 top_vaddr);            // gl_backend.cpp: the top screen as it is, kept (picture 3)
+void gl_fps60_show(int slot);                 // gl_backend.cpp: the next gl_present shows that picture on the top screen (-1: the game's)
 int gl_test_mode();  // gl_backend.cpp: the test it is running, -1 none
 void gl_preload_progress(u32 *done, u32 *total);  // gl_backend.cpp: the last sessions' shaders made so far, of how many
 }
@@ -319,6 +336,7 @@ void frontend_init() {
     log_memory("after audio");
 }
 
+static nanoseconds gpu_wait();    // below: how long this thread may sleep without being woken
 static void gl_present_if_due();  // below: with the GPU renderer, this thread also draws the screens (it holds the GL context)
 static bool gl_presents;          // that renderer is on: no present_thread
 
@@ -335,7 +353,7 @@ static void gpu_thread() {
         }
         {
             std::unique_lock<std::mutex> lk(gpu_m);
-            gpu_cv.wait_for(lk, milliseconds(2), [] { return gpu_wake; });
+            gpu_cv.wait_for(lk, gpu_wait(), [] { return gpu_wake; });
             gpu_wake = false;
         }
         const u64 t0 = armTicksToNs(armGetSystemTick());
@@ -350,6 +368,7 @@ static void gpu_thread() {
 using layouts::Layout;
 using layouts::Rect;
 static std::atomic<int> layout_index{0};
+static void wide_follow_layout();  // (a 16:9 patch that is on only in the layouts with a 16:9 top screen)
 
 // the pointer, in bottom-screen pixels, while it's on (L3, docked play): shown until pointer_until (~0 while on, 0 off)
 static std::atomic<int> pointer_x{160}, pointer_y{120};
@@ -419,7 +438,9 @@ static std::atomic<bool> overlay_dirty{true};
 static std::mutex menu_m;
 static bool menu_open;
 static int menu_sel;
-static std::atomic<u32> fps_shown{0};
+static std::atomic<u32> fps_shown{0};  // pictures of the top screen a second: the game's, and with cfg.fps60 the ones made in between
+static std::atomic<u32> fps_game{0};   // the game's own
+static u32 top_pictures;               // different pictures of the top screen shown, with cfg.fps60 (gl_present_now)
 
 static void ov_rect(int x, int y, int w, int h, u32 c) {
     for (int j = std::max(0, y); j < std::min(720, y + h); j++)
@@ -443,11 +464,11 @@ static constexpr u32 OV_PANEL = 0xd8201810u, OV_TEXT = 0xffe8e8e8u, OV_DIM = 0xf
 
 static const char *k_language_names[] = {"Japanese", "English", "French", "German", "Italian", "Spanish", "Chinese (simplified)",
                                          "Korean", "Dutch", "Portuguese", "Russian", "Chinese (traditional)"};
-// The menu has three views: the main one, the layouts R3 goes through, and Advanced (options only for a game that misbehaves with the
-// defaults). Every option is the game's own (launch_switch.cpp keeps them in sdmc:/3ds-nx/launch/<game>.txt).
+// The menu is laid out as the options of the screen before the game are (ui_switch.h draws both): sections down the left, the chosen
+// one's rows on the right, a few lines about the row. Every option is the game's own (launch_switch.cpp keeps them in
+// sdmc:/3ds-nx/launch/<game>.txt).
 enum MenuItem {
-    M_RES_HANDHELD, M_RES_DOCKED, M_LAYOUT, M_R3_LAYOUTS, M_FPS, M_SHADER_BAR, M_LANGUAGE, M_SHARE, M_ADVANCED, M_RESTORE, M_CLOSE_GAME,
-    M_BACK,
+    M_RES_HANDHELD, M_RES_DOCKED, M_FSR, M_LAYOUT, M_FPS, M_SHADER_BAR, M_LANGUAGE, M_SHARE, M_RESTORE,
     M_EFFECTS, M_VSHADERS, M_PRECISE, M_LOGFRAME, M_SHADER_WAIT,
     M_LOG_LEVEL,  // the log: normal, detailed, crashes only (rt.h's rt_log_set_level)
     M_SHOW_RES, M_SHOW_STATS,  // readings under the frame rate while the game plays: the resolution; the clocks and their load
@@ -457,38 +478,56 @@ enum MenuItem {
     M_SECOND_CORE,  // the 3DS's second core's threads run beside the first's, as on a 3DS (kernel.cpp)
     M_START_VIEW,  // what the screen before the game shows: the 3D banner, or the icon
     M_NEW_3DS,  // the game is told it runs on a New 3DS (next start)
-    M_FPS60,  // a game at a steady 30 fps shown at 60: an in-between frame (gl_backend.cpp's fps60)
-    M_UP,  // back to the main view
+    M_FPS60,  // in-between frames (gl_backend.cpp's fps60): a game at a steady 30 shown at 60; a 60 fps game's drops filled; 120
+    M_CHEATS,  // every cheat, on or off
+    M_SEARCH,  // the search of the game's memory, a view of its own in the Cheats section: the rows that follow
+    M_S_TYPE, M_S_VALUE, M_S_FIRST, M_S_ANY, M_S_EQUAL, M_S_CHANGED, M_S_SAME, M_S_MORE, M_S_LESS, M_S_NEW,
+    M_L3, M_R3, M_POINTER_STICK,  // Controls: each stick's click, and the pointer's stick
     M_COUNT
 };
-constexpr int M_R3_BASE = 1000;  // M_R3_BASE + n: layout n, in or out of R3's turn (as many rows as the game has layouts)
-enum MenuView { V_MAIN, V_LAYOUTS, V_ADVANCED };
-static std::vector<int> k_view_items[] = {
-    {M_RES_HANDHELD, M_RES_DOCKED, M_LAYOUT, M_R3_LAYOUTS, M_FPS, M_FPS60, M_SHADER_BAR, M_LANGUAGE, M_SHARE, M_ADVANCED, M_RESTORE,
-     M_CLOSE_GAME, M_BACK},
-    {M_UP},  // (menu_layout_rows: a row a layout, once the game's own are read)
-    {M_EFFECTS, M_VSHADERS, M_PRECISE, M_SHADER_WAIT, M_SHOW_RES, M_SHOW_STATS, M_LOG_LEVEL, M_LOGFRAME, M_LOCAL_PLAY, M_LOADS, M_ONE_EYE, M_SECOND_CORE, M_START_VIEW, M_NEW_3DS, M_UP},
-};
-// the row an item is on in a view (the row a view goes back to)
-static int view_row(int view, int item) {
-    const std::vector<int> &v = k_view_items[view];
-    return (int)(std::find(v.begin(), v.end(), item) - v.begin()) % (int)v.size();
+constexpr int M_R3_BASE = 1000;     // M_R3_BASE + n: layout n, in or out of R3's turn (as many rows as the game has layouts)
+constexpr int M_CHEAT_BASE = 2000;  // + n: cheat n
+constexpr int M_PLACE_BASE = 10000; // + n: place n of the ones the search found
+enum MenuSection { S_GENERAL, S_GRAPHICS, S_SCREENS, S_CONTROLS, S_CHEATS, S_MULTIPLAYER, S_ADVANCED, S_COUNT };
+static const char *const k_section_names[S_COUNT] = {"General", "Graphics", "Screens", "Controls", "Cheats", "Multiplayer", "Advanced options"};
+enum { B_RESUME = S_COUNT, B_CLOSE, B_END };  // the two buttons under the sections
+static int menu_section;                      // MenuSection, or a button
+static bool menu_rows;                        // the rows have the cursor (menu_sel), else the sections
+static bool close_asked;                      // "Close the game": A pressed once (A again closes)
+static bool search_view;                      // the Cheats section shows the search
+static cheats::Type search_t = cheats::T_U32;
+static std::string search_text;               // the value as typed
+static std::vector<u32> search_places;        // the first of the places found
+static const char *search_note;               // what went wrong with the last of it, or null
+static std::vector<int> menu_items(int section) {
+    switch (section) {
+    case S_GENERAL: return {M_FPS, M_SHOW_RES, M_SHOW_STATS, M_LOADS, M_SHADER_BAR, M_LANGUAGE, M_RESTORE};
+    case S_GRAPHICS: return {M_RES_HANDHELD, M_RES_DOCKED, M_FSR, M_FPS60};
+    case S_SCREENS: {
+        std::vector<int> v = {M_LAYOUT};
+        for (int i = 0; i < layouts::count(); i++) v.push_back(M_R3_BASE + i);
+        return v;
+    }
+    case S_CONTROLS: return {M_L3, M_R3, M_POINTER_STICK};
+    case S_CHEATS: {
+        std::vector<int> v;
+        if (search_view) {
+            if (!cheats::searching()) return {M_S_TYPE, M_S_VALUE, M_S_FIRST, M_S_ANY};
+            v = {M_S_VALUE, M_S_EQUAL, M_S_CHANGED, M_S_SAME, M_S_MORE, M_S_LESS, M_S_NEW};
+            for (size_t i = 0; i < search_places.size(); i++) v.push_back(M_PLACE_BASE + (int)i);
+            return v;
+        }
+        v = {M_CHEATS, M_SEARCH};
+        for (int i = 0; i < cheats::count(); i++) v.push_back(M_CHEAT_BASE + i);
+        return v;
+    }
+    case S_MULTIPLAYER: return {M_SHARE, M_LOCAL_PLAY};
+    case S_ADVANCED:
+        return {M_SECOND_CORE, M_ONE_EYE, M_EFFECTS, M_VSHADERS, M_PRECISE, M_SHADER_WAIT, M_LOG_LEVEL, M_LOGFRAME,
+                M_START_VIEW, M_NEW_3DS};
+    }
+    return {};
 }
-static int main_row(int item) { return view_row(V_MAIN, item); }
-static void menu_layout_rows() {
-    std::vector<int> &v = k_view_items[V_LAYOUTS];
-    v.clear();
-    for (int i = 0; i < layouts::count(); i++) v.push_back(M_R3_BASE + i);
-    v.push_back(M_UP);
-}
-// what a view says above its rows
-static const std::vector<const char *> k_view_note[] = {
-    {},
-    {"R3 switches the screen layout among the ones", "turned on here (this game's own choice)."},
-    {"Advanced: for a game that doesn't look or run right.",
-     "Change one at a time; Restore default options", "in the main view undoes them all."},
-};
-static int menu_view;     // MenuView
 static int share_mode;    // share::OFF, NETWORK or WIRELESS (the menu's; off at every start)
 static bool new_3ds_started;  // what the game was told at its start (the menu's choice is the next start's)
 static int local_play_started = 1;  // the local play the game started with (the menu's choice is the next start's)
@@ -557,6 +596,13 @@ static void recommended(int rec[clocks::COUNT], u32 *minutes) {
 
 static int precise_wanted() { return precise_choice < 0 ? precise_game : precise_choice; }
 static std::string menu_value(int item) {
+    if (item >= M_PLACE_BASE) {
+        const size_t i = (size_t)(item - M_PLACE_BASE);
+        if (i >= search_places.size()) return "";
+        const cheats::Type t = cheats::search_type();
+        return (cheats::held(search_places[i]) ? "held  " : "") + cheats::show(t, cheats::read(t, search_places[i]));
+    }
+    if (item >= M_CHEAT_BASE) return cheats::on(item - M_CHEAT_BASE) ? "On" : "Off";
     if (item >= M_R3_BASE) return r3_layouts >> (item - M_R3_BASE) & 1 ? "On" : "Off";
     char b[64];
     switch (item) {
@@ -578,6 +624,11 @@ static std::string menu_value(int item) {
     }
     case M_SHOW_STATS: return cfg.show_stats ? "On" : "Off";
     case M_ONE_EYE: return cfg.one_eye ? "On" : "Off";
+    case M_L3: case M_R3: {
+        static const char *const k[4] = {"Nothing", "Bottom screen pointer", "Next screen layout", "This menu"};
+        return k[(item == M_L3 ? cfg.l3_action : cfg.r3_action) & 3];
+    }
+    case M_POINTER_STICK: return cfg.pointer_stick ? "Left stick" : "Right stick";
     case M_SECOND_CORE: return second_core_on() ? "On" : "Off";
     case M_LOADS: {
         static const char *k[] = {"As on a 3DS", "2x", "4x", "Fastest"};
@@ -586,14 +637,8 @@ static std::string menu_value(int item) {
     case M_START_VIEW: return cfg.start_view ? "Game icon" : "3D banner";
     case M_NEW_3DS: return cfg.new_3ds == new_3ds_started ? (cfg.new_3ds ? "On" : "Off") : (cfg.new_3ds ? "On (next start)" : "Off (next start)");
     case M_FPS: return cfg.show_fps ? "On" : "Off";
-    case M_FPS60: return cfg.fps60 ? "On" : "Off";
+    case M_FPS60: return launch::fps60_name(cfg.fps60);
     case M_LAYOUT: return layouts::at(layout_index).name.c_str();
-    case M_R3_LAYOUTS: {
-        const int n = __builtin_popcount(r3_layouts & layouts::all_bits()), all = layouts::count();
-        if (n == all) snprintf(b, sizeof b, "All %d  >", all);
-        else snprintf(b, sizeof b, "%d of %d  >", n, all);
-        return b;
-    }
     case M_EFFECTS: return cfg.gpu_effects ? "On" : "Off (slower, exact)";
     case M_VSHADERS: return cfg.gpu_vs ? "GPU" : "CPU (slower)";
     case M_PRECISE: {
@@ -608,7 +653,15 @@ static std::string menu_value(int item) {
         snprintf(b, sizeof b, k[cfg.shader_wait], cfg.shader_wait_ms);
         return b;
     }
-    case M_ADVANCED: return ">";
+    case M_CHEATS: return cheats::enabled() ? "On" : "Off";
+    case M_SEARCH: return cheats::searching() ? "Go on  >" : ">";
+    case M_S_TYPE: {
+        static const char *const k[cheats::T_COUNT] = {"0 to 255 (1 byte)", "0 to 65535 (2 bytes)", "Larger (4 bytes)", "With decimals"};
+        return std::string("< ") + k[search_t] + " >";
+    }
+    case M_S_VALUE: return search_text.empty() ? "press A to type it" : search_text;
+    case M_S_FIRST: case M_S_ANY: case M_S_EQUAL: case M_S_CHANGED: case M_S_SAME: case M_S_MORE: case M_S_LESS: case M_S_NEW: return "press A";
+    case M_FSR: return std::string("< ") + launch::fsr_name(cfg.fsr) + " >";
     case M_RESTORE: return restore_asked ? "press A again" : restored ? "done" : "press A";
     case M_LOGFRAME: return frame_asked ? "asked" : "press A";
     case M_SHARE: {
@@ -625,15 +678,87 @@ static std::string menu_value(int item) {
     default: return "";
     }
 }
-static const char *menu_label(int item) {
-    static const char *k[M_COUNT] = {"Resolution (handheld)", "Resolution (docked)", "Screen layout", "Layouts on R3", "Show FPS",
-                                     "Shader compile bar", "Game language", "Share screens", "Advanced options", "Restore default options",
-                                     "Close the game", "Back to the game",
-                                     "GPU effects", "Vertex shaders", "Exact vertex depth", "Log one frame (bug report)",
-                                     "Shader compile", "Log", "Show resolution", "Show clocks and load", "Local play", "Loads", "One eye (3D games)", "Second core", "Start screen shows", "New 3DS (C-stick)",
-                                     "60 fps (games at 30)", "Back"};
-    if (item >= M_R3_BASE) return layouts::at(item - M_R3_BASE).name.c_str();
+static std::string menu_label(int item) {
+    static const char *const k[] = {
+        "Resolution (handheld)", "Resolution (docked)", "FSR 1 upscaling", "Screen layout", "Show FPS", "Shader compile bar", "Game language",
+        "Share screens", "Restore default options", "GPU effects", "Vertex shaders", "Exact vertex depth", "Log one frame (bug report)",
+        "Shader compile", "Log", "Show resolution", "Show clocks and load", "Local play", "Loads", "One eye (3D games)", "Second core",
+        "Start screen shows", "New 3DS (C-stick)", "Frames in between", "Cheats", "Search the memory", "Kind of number", "Value",
+        "Search: equal to the value", "Search: value not known", "Keep: equal to the value", "Keep: it changed", "Keep: it didn't change",
+        "Keep: it went up", "Keep: it went down", "New search", "Left stick click", "Right stick click", "Pointer moved with"};
+    static_assert(sizeof k / sizeof *k == M_COUNT, "a name for each row");
+    if (item >= M_PLACE_BASE) {
+        char b[16];
+        const size_t i = (size_t)(item - M_PLACE_BASE);
+        snprintf(b, sizeof b, "%08X", i < search_places.size() ? search_places[i] : 0u);
+        return b;
+    }
+    if (item >= M_CHEAT_BASE) return ui::plain_name(cheats::name(item - M_CHEAT_BASE), 60);
+    if (item >= M_R3_BASE) return "On R3: " + layouts::at(item - M_R3_BASE).name;
     return k[item];
+}
+// what a row is for, under the rows
+static std::string menu_about(int item) {
+    if (item >= M_PLACE_BASE) return "A  Write another value    X  Hold it at this one    Y  Keep it as a cheat";
+    if (item >= M_CHEAT_BASE) {
+        const char *p = cheats::problem(item - M_CHEAT_BASE);
+        return p ? p : "Done at every frame while it is on. Turned off, the game keeps what it had last written.";
+    }
+    if (item >= M_R3_BASE) return "Pressing the right stick goes through the layouts that are on here, one at each press.";
+    switch (item) {
+    case M_RES_HANDHELD: return "How many times the 3DS's 400x240 the game is drawn at with the console in your hands.";
+    case M_RES_DOCKED: return "How many times the 3DS's 400x240 the game is drawn at with the console in its dock.";
+    case M_FSR: return launch::fsr_about(cfg.fsr);
+    case M_FPS60: return launch::fps60_about(cfg.fps60);
+    case M_LAYOUT: return "Where the 3DS's two screens go on this one. The rows below choose the ones the right stick (R3) goes through.";
+    case M_FPS: return "The frame rate, in a corner while the game plays.";
+    case M_SHADER_BAR: return "A bar at the bottom while shaders are made during the game, which is what a stutter then is.";
+    case M_LANGUAGE: return "The language the game is told the console is set to, from its next start.";
+    case M_SHARE: return "Shows the game on another console that runs Toronja Link, which can play on it too.";
+    case M_LOCAL_PLAY:
+        return "The 3DS's local play with other consoles that run the same port: over the console's own local wireless, or between consoles "
+               "on the same network. From the game's next start.";
+    case M_RESTORE: return "Puts every option of this game back as it was. Saves and cheats are not touched.";
+    case M_EFFECTS: return "Copies of the picture into textures are made on the GPU. Off: through memory, exact and slower.";
+    case M_VSHADERS: return "The game's vertex programs on the GPU. On the CPU: slower, for a game whose models look wrong.";
+    case M_PRECISE: return "For surfaces that flicker over each other, or a seam between them. From the game's next start.";
+    case M_LOGFRAME: return "Writes every draw of the next frame to the game's log, once this menu closes. For a bug report.";
+    case M_SHADER_WAIT: return "What is drawn while a shader is made, for this session only. Anything but Default may show glitches meanwhile.";
+    case M_LOG_LEVEL: return "How much goes to the game's log. Detailed is for a bug report; it can slow the game down.";
+    case M_SHOW_RES: return "The resolution the game is drawn at, under the frame rate.";
+    case M_SHOW_STATS: return "The CPU's, the GPU's and the memory's clocks, and how busy each is, under the frame rate.";
+    case M_LOADS:
+        return "How long the game's loads take. As on a 3DS is how the game was made for. A game that loads in the background while it plays "
+               "may misbehave with the faster ones: go back then.";
+    case M_ONE_EYE:
+        return "A game that draws the top screen once for each eye draws it once: the same picture, faster. Turn it off if the top screen "
+               "looks wrong.";
+    case M_L3: case M_R3:
+        return "What a click of this stick does while playing: the pointer for the bottom screen on and off, the next screen layout, "
+               "this menu, or nothing.";
+    case M_POINTER_STICK:
+        return "The stick that moves the pointer while it is on; ZR touches where it points. That stick doesn't reach the game meanwhile: "
+               "the right one leaves the Circle Pad free.";
+    case M_SECOND_CORE:
+        return "The game's work for the 3DS's second core is done alongside the rest, as on a 3DS, instead of waiting its turn: without it, "
+               "objects can vanish for a moment when the area changes. If a game runs worse or stops with it, turn it off.";
+    case M_START_VIEW: return "What the screen before the game shows: the game's 3D banner, moving, or its icon.";
+    case M_NEW_3DS: return "The game is told the console is a New 3DS: for a game that reads the second stick only there. From its next start.";
+    case M_CHEATS:
+        return cheats::count() ? "All of them at once; each keeps its own choice below."
+                               : "No cheats for this game. They go in sdmc:/3ds-nx/cheats/<title id>.txt, as for Citra: [name], then its lines.";
+    case M_SEARCH:
+        return "Finds where the game keeps a number (lives, coins): search for the one you see, play until it changes, and keep the places "
+               "that changed with it.";
+    case M_S_TYPE: return "Most counters are 1 or 2 bytes; money and points, 4. Positions and health bars often have decimals.";
+    case M_S_VALUE: return "The number as the game shows it. 0x before it: hexadecimal.";
+    case M_S_FIRST: return "Every place of the game's memory that holds the value now.";
+    case M_S_ANY: return "Starts from every place: for a bar or anything else without a number. Then keep what went up, went down or changed.";
+    case M_S_EQUAL: case M_S_CHANGED: case M_S_SAME: case M_S_MORE: case M_S_LESS:
+        return "Only the places found so far that fit, against what they held at the last search. The rest are left out.";
+    case M_S_NEW: return "Forgets the places found and starts again.";
+    }
+    return "";
 }
 
 // What holds the game under its pace, and what to do about it: lines above the main view's rows, only while a verdict of
@@ -789,31 +914,135 @@ static void stats_update() {
 #endif
 }
 
+// the menu as it is now, for ui::draw and ui::hit (menu_m held)
+static ui::Screen menu_screen() {
+    ui::Screen s;
+    s.title = ui::plain_name(g_game.name, 35);
+    char corner[48];
+    if (fps_shown != fps_game) snprintf(corner, sizeof corner, "%u FPS (game %u)   3ds-nx", fps_shown.load(), fps_game.load());
+    else snprintf(corner, sizeof corner, "%u FPS   3ds-nx", fps_shown.load());
+    s.corner = corner;
+    for (const char *n : k_section_names) s.sections.push_back(n);
+    s.buttons = {"Back to the game", close_asked ? "A again: close" : "Close the game"};
+    s.section = menu_section, s.item = menu_sel, s.in_rows = menu_rows;
+    s.bg = 0xf02d2d2du;  // (the game shows through, a little)
+    s.help = !menu_rows ? "A  OK      B  Back to the game" : "Left/Right  Change      B  Back";
+    if (menu_section >= S_COUNT) {
+        s.about.push_back({menu_section == B_CLOSE ? "Closes the game. What you haven't saved in the game is lost."
+                                                   : "+ and - together, or B, do the same."});
+        return s;
+    }
+    const std::vector<int> items = menu_items(menu_section);
+    for (int it : items) {
+        ui::Row r;
+        r.label = menu_label(it), r.value = menu_value(it);
+        if (it >= M_CHEAT_BASE && it < M_PLACE_BASE) r.dim = !cheats::enabled() || cheats::problem(it - M_CHEAT_BASE);
+        s.rows.push_back(r);
+    }
+    const int shown = items[(size_t)(menu_rows ? std::clamp(menu_sel, 0, (int)items.size() - 1) : 0)];
+    if (menu_section == S_CHEATS && search_view) {
+        if (search_note) s.about.push_back({search_note, ui::S_WARN});
+        else if (cheats::searching()) {
+            char b[64];
+            const unsigned long long n = cheats::found();
+            snprintf(b, sizeof b, n > search_places.size() ? "%llu places found, the first %zu shown." : "%llu places found.", n, search_places.size());
+            s.about.push_back({b, ui::S_TEXT});
+        }
+    }
+    s.about.push_back({menu_about(shown)});
+    if (shown == M_FPS60) s.about.push_back({launch::k_fps60_warning, ui::S_WARN});
+    if (shown == M_LAYOUT || (shown >= M_R3_BASE && shown < M_R3_BASE + layouts::count()))
+        if (const char *w = layouts::warning(layouts::at(shown == M_LAYOUT ? layout_index.load() : shown - M_R3_BASE))) s.about.push_back({w, ui::S_WARN});
+    return s;
+}
+
+// ---- two notes over the game: the layout R3 changed to, and how to open the menu
+// The layout's name in the top right corner for 2.5 s after R3 (the next one replaces it at once).
+static std::atomic<int> toast_layout{-1};
+static std::atomic<u64> toast_until{0};
+// "Press + and - together for the menu" along the bottom for the game's first 7.5 s, over a shade that fades upwards; it then slides
+// down and out, at once if the two are pressed meanwhile. The buttons as their signs in a disc, not as words.
+constexpr u64 k_hint_frames = 450, k_hint_slide = 18;
+static std::atomic<u64> hint_end{k_hint_frames};
+static void ov_bounds(int x, int y, int w, int h) {
+    ov_x0 = std::min(ov_x0, std::max(0, x)), ov_y0 = std::min(ov_y0, std::max(0, y));
+    ov_x1 = std::max(ov_x1, std::min(1280, x + w)), ov_y1 = std::max(ov_y1, std::min(720, y + h));
+}
+// a button's sign: a light disc with a dark + or - in it
+static void ov_button(int cx, int cy, bool plus, u32 disc, u32 sign) {
+    constexpr int r = 13;
+    for (int j = -r; j <= r; j++)
+        for (int i = -r; i <= r; i++) {
+            const int x = cx + i, y = cy + j;
+            if (i * i + j * j > r * r + r || x < 0 || x >= 1280 || y < 0 || y >= 720) continue;
+            const bool bar = (abs(j) <= 1 && abs(i) <= 7) || (plus && abs(i) <= 1 && abs(j) <= 7);
+            overlay_px[y * 1280 + x] = bar ? sign : disc;
+        }
+    ov_bounds(cx - r, cy - r, 2 * r + 1, 2 * r + 1);
+}
+// over_bar: the shader bar is at the bottom too, so the words go above it
+static void draw_hint(bool over_bar) {
+    const u64 f = g_frame, end = hint_end;
+    if (f >= end + k_hint_slide) return;
+    constexpr int k_high = 132;
+    const int off = f > end ? (int)((f - end) * (f - end) * k_high / (k_hint_slide * k_hint_slide)) : 0;  // (faster as it goes)
+    const int top = 720 - k_high + off;
+    for (int y = std::max(top, 0); y < 720; y++) {  // the shade: clear at its top, dark at the bottom
+        const int a = std::min(200, (y - top) * (y - top) * 200 / (k_high * k_high) + (y - top) * 60 / k_high);
+        const u32 c = (u32)a << 24;
+        for (int x = 0; x < 1280; x++) overlay_px[y * 1280 + x] = c;
+    }
+    ov_bounds(0, top, 1280, 720 - top);
+    static const char *const k_part[3] = {"Press", "and", "together for the menu"};
+    const int w = ((int)strlen(k_part[0]) + (int)strlen(k_part[1]) + (int)strlen(k_part[2])) * 16 + 4 * 14 + 2 * 27;
+    int x = (1280 - w) / 2;
+    const int y = 720 - 44 - (over_bar ? 36 : 0) + off;
+    constexpr u32 k_text = 0xd8f0f0f0u, k_disc = 0xe0f0f0f0u, k_sign = 0xff202020u;
+    ov_text(x, y, k_part[0], k_text), x += (int)strlen(k_part[0]) * 16 + 14;
+    ov_button(x + 13, y + 8, true, k_disc, k_sign), x += 27 + 14;
+    ov_text(x, y, k_part[1], k_text), x += (int)strlen(k_part[1]) * 16 + 14;
+    ov_button(x + 13, y + 8, false, k_disc, k_sign), x += 27 + 14;
+    ov_text(x, y, k_part[2], k_text);
+}
+static void draw_toast() {
+    const int l = toast_layout;
+    if (l < 0 || l >= layouts::count() || g_frame >= toast_until) return;
+    const std::string name = layouts::at(l).name.substr(0, 40);
+    const int tw = (int)name.size() * 16 + 24;
+    ov_rect(1280 - 8 - tw, 40, tw, 30, 0xb0000000u);
+    ov_text(1280 - 8 - tw + 12, 47, name.c_str(), OV_TEXT);
+}
+
 // the picture, again: the menu if it's open, the frame rate and the readings if they're asked for
 static void build_overlay() {
     for (int j = ov_y0; j < ov_y1; j++) memset(&overlay_px[j * 1280 + ov_x0], 0, (ov_x1 - ov_x0) * 4);
     ov_x0 = 1280, ov_y0 = 720, ov_x1 = 0, ov_y1 = 0;
-    if (cfg.show_fps) {
+    const bool menu_shown = [] {  // (the menu covers the screen: the readings under it are left out, the frame rate is in its corner)
+        std::lock_guard<std::mutex> lk(menu_m);
+        return menu_open;
+    }();
+    if (!menu_shown) draw_hint(bar_shown), draw_toast();  // (first: under everything else)
+    if (cfg.show_fps && !menu_shown) {
         char b[24];
         if (gpu::gl_test_mode() >= 0) snprintf(b, sizeof b, "%u FPS  TEST %d", fps_shown.load(), gpu::gl_test_mode());
         else snprintf(b, sizeof b, "%u FPS", fps_shown.load());
         ov_rect(8, 8, (int)strlen(b) * 16 + 16, 24, 0xa0000000u);
         ov_text(16, 12, b, fps_shown >= 29 ? 0xff60ff60u : fps_shown >= 20 ? 0xff60ffffu : 0xff6060ffu);
     }
-    // under the frame rate, in the same corner: the readings asked for and, while the menu is open, the clocks recommended
+    // under the frame rate, in the same corner: the readings asked for
     int top_y = cfg.show_fps ? 34 : 8;
     auto top_line = [&](const char *t, u32 c) {
         ov_rect(8, top_y, (int)strlen(t) * 16 + 16, 22, 0x90000000u);
         ov_text(16, top_y + 3, t, c);
         top_y += 22;
     };
-    if (cfg.show_res) {
+    if (cfg.show_res && !menu_shown) {
         char b[32];
         const int sc = appletGetOperationMode() == AppletOperationMode_Console ? cfg.res_docked : cfg.res_handheld;
         snprintf(b, sizeof b, "%dx %dx%d", sc, 400 * sc, 240 * sc);
         top_line(b, OV_TEXT);
     }
-    if (cfg.show_stats) {
+    if (cfg.show_stats && !menu_shown) {
         static const char *const k_name[3] = {"CPU", "GPU", "RAM"};
         const u32 pct[3] = {stat_cpu.load(), stat_gpu.load(), stat_mem.load()};
         for (int i = 0; i < 3; i++) {
@@ -849,27 +1078,29 @@ static void build_overlay() {
     }
     std::lock_guard<std::mutex> lk(menu_m);
     if (menu_open) {
-        // A row is one line, its label left and its value right, while both fit; else two, the value under the label (a long value
-        // once ran over its label). A value wider than the panel is cut.
-        const int w = 880, pad = 24, max_chars = (w - 2 * pad) / 16;
-        const std::vector<int> &items = k_view_items[menu_view];
-        std::vector<std::string> note(k_view_note[menu_view].begin(), k_view_note[menu_view].end());
-        // The main view's advice while a verdict stands (menu_advice), and in the log once per change, so a console's log tells
-        // what the user saw (2026-12-08)
-        const std::vector<std::string> advice = menu_view == V_MAIN ? menu_advice() : std::vector<std::string>();
+        ui::Screen s = menu_screen();
+        // The advice while a verdict stands (menu_advice), and in the log once per change, so a console's log tells what the user saw
+        // (2026-12-08)
+        const std::vector<std::string> advice = menu_advice();
         {
             std::string &logged = advice_logged, all;
             for (const std::string &l : advice) all += (all.empty() ? "" : " | ") + l;
-            if (menu_view == V_MAIN && all != logged) {
+            if (all != logged) {
                 logged = all;
                 if (all.empty()) LOG("[switch] menu advice: none now (the verdict no longer stands)\n");
                 else LOG("[switch] menu advice shown: %s\n", all.c_str());
             }
-            advice_shown = true;  // (redrawn once a second: the clocks running now, in the advice and in the line at the top)
+            advice_shown = true;  // (redrawn once a second: the clocks running now, in the advice and in the line under the title)
         }
-        note.insert(note.end(), advice.begin(), advice.end());
+        if (!advice.empty()) {
+            s.marked = S_GRAPHICS;
+            if (menu_section == S_GRAPHICS && !menu_rows) {
+                s.about.clear();
+                for (const std::string &l : advice) s.about.push_back({l, l[0] == '!' ? ui::S_WARN : ui::S_TEXT});
+            }
+        }
 #ifndef __SWITCH2__
-        {  // The clocks recommended for this game and not running now, for the player to set with a clock tool: one line at the top
+        {  // The clocks recommended for this game and not running now, for the player to set with a clock tool: the line under the title
             int rec[clocks::COUNT];
             u32 minutes, hz[3];
             recommended(rec, &minutes);
@@ -881,47 +1112,15 @@ static void build_overlay() {
             for (int i = 0; i < 3; i++)
                 if (want[i] && hz[i] && (int)(hz[i] / 1000000) + 5 < want[i])
                     line += (line.empty() ? "" : ", ") + std::string(k_name[i]) + " " + std::to_string(want[i]);
-            if (!line.empty()) line = "Recommended for this game: " + line + " MHz (now " + std::to_string(hz[0] / 1000000) + ", " +
-                                      std::to_string(hz[1] / 1000000) + ", " + std::to_string(hz[2] / 1000000) + ")";
-            else if (minutes < 5) line = "Clocks: little measured yet, play a few minutes";
-            else line = "Clocks: no change recommended for this game";
-            top_line(line.c_str(), line[0] == 'R' ? OV_HI : OV_DIM);
+            if (!line.empty()) s.status = {"Recommended: " + line + " MHz (now " + std::to_string(hz[0] / 1000000) + ", " +
+                                           std::to_string(hz[1] / 1000000) + ", " + std::to_string(hz[2] / 1000000) + ")", ui::S_HI};
+            else if (minutes < 5) s.status = {"Clocks: little measured yet, play a few minutes", ui::S_DIM};
+            else s.status = {"Clocks: no change recommended for this game", ui::S_DIM};
         }
 #endif
-        std::vector<std::string> values;
-        std::vector<int> heights;
-        int h = 56 + (int)note.size() * 20 + (note.empty() ? 0 : 12) + 44;
-        for (int it : items) {
-            std::string v = menu_value(it);
-            if ((int)v.size() > max_chars) v = v.substr(0, max_chars - 1) + "~";
-            const bool two = !v.empty() && 16 * ((int)strlen(menu_label(it)) + 2 + (int)v.size()) > w - 2 * pad;
-            values.push_back(v), heights.push_back(two ? 54 : 34), h += heights.back();
-        }
-        // (under the lines at the top left, where there is room for it)
-        const int x = (1280 - w) / 2, y = std::max(0, std::min(std::max((720 - h) / 2, top_y + 6), 720 - h));
-        ov_rect(x, y, w, h, OV_PANEL);
-        ov_rect(x, y, w, 40, OV_BAR);
-        static const char *k_view_name[] = {"3ds-nx", "3ds-nx: layouts on R3", "3ds-nx: advanced"};
-        ov_text(x + 20, y + 12, k_view_name[menu_view], OV_TEXT);
-        if (menu_view == V_MAIN) {
-            char title[96];
-            snprintf(title, sizeof title, "%.30s", g_game.name.c_str());
-            ov_text(x + w - 20 - 16 * (int)strlen(title), y + 12, title, OV_DIM);
-        }
-        int ry = y + 56;
-        for (const std::string &l : note)
-            ov_text(x + pad, ry, l.c_str(), l[0] == '!' ? 0xff60ffffu : advice.empty() ? OV_DIM : OV_TEXT), ry += 20;
-        if (!note.empty()) ry += 12;
-        for (size_t i = 0; i < items.size(); i++) {
-            const bool sel = (int)i == menu_sel;
-            if (sel) ov_rect(x + 8, ry - 6, w - 16, heights[i] - 4, 0xff503818u);
-            ov_text(x + pad, ry, menu_label(items[i]), sel ? OV_HI : OV_TEXT);
-            const std::string &v = values[i];
-            if (!v.empty()) ov_text(x + w - pad - 16 * (int)v.size(), ry + (heights[i] > 34 ? 20 : 0), v.c_str(), sel ? OV_HI : OV_DIM);
-            ry += heights[i];
-        }
-        ov_text(x + pad, y + h - 32, menu_view == V_MAIN ? "Up/Down choose  Left/Right/A change  B close" : "Up/Down choose  Left/Right/A change  B back",
-                OV_DIM);
+        ui::Canvas c{overlay_px, 1280};
+        ui::draw(c, s);
+        ov_x0 = ov_y0 = 0, ov_x1 = 1280, ov_y1 = 720;
     }
     if (const int left = quit_left) {  // + and - held: the count before the game closes, over everything
         char b[64];
@@ -972,11 +1171,14 @@ static void save_game_options() {
     o.log_level = cfg.log_level;
     o.local_play = cfg.local_play;
     o.one_eye = cfg.one_eye;
+    o.l3_action = cfg.l3_action, o.r3_action = cfg.r3_action, o.pointer_stick = cfg.pointer_stick;
     o.second_core = cfg.second_core;
     o.fast_loads = cfg.fast_loads;
     o.new_3ds = cfg.new_3ds;
     o.start_view = cfg.start_view;
     o.fps60 = cfg.fps60;
+    o.fsr = cfg.fsr;
+    o.cheats = cfg.cheats;
     o.language = g_settings.language, o.language_known = true;
     o.save_slot = kernel::g_save_slot;
     launch::save_options(RECOMP_GAME_NAME, o, restored);  // (restored: the renderer and the screen before the game too)
@@ -996,35 +1198,144 @@ static void restore_defaults() {
     cfg.log_level = d.log_level, rt_log_set_level(cfg.log_level);
     cfg.local_play = d.local_play;
     cfg.one_eye = d.one_eye, kernel::gsp_set_one_eye(cfg.one_eye);
+    cfg.l3_action = d.l3_action, cfg.r3_action = d.r3_action, cfg.pointer_stick = d.pointer_stick;
     cfg.second_core = d.second_core, kernel::set_second_core(second_core_on());
     cfg.fast_loads = d.fast_loads, kernel::fs_set_fast_loads(cfg.fast_loads);
     cfg.start_view = d.start_view;
     cfg.new_3ds = d.new_3ds != 0;
     cfg.fps60 = d.fps60, gpu::gl_fps60_set(cfg.fps60);
+    cfg.fsr = d.fsr, gpu::gl_set_fsr(cfg.fsr);
     r3_layouts = d.r3_layouts;
     precise_choice = d.precise_choice;
     cfg.shader_wait = shader_wait_file, gpu::gl_set_shader_wait(cfg.shader_wait, cfg.shader_wait_ms);
     if (g_settings.language != -1) g_settings.language = -1, settings_save();
 }
 
-// one press while the menu is open (the hid thread). toggle: + and - pressed together (they close it too). true when it closed
-static bool menu_input(u64 down, bool toggle) {
+// The console's keyboard for the menu: a number to search for (place 0), or the one to write at a place of the game's memory. On a thread
+// of its own, as the game's keyboard is; the menu takes no press until it is done.
+static void menu_keyboard(u32 place, cheats::Type type, std::string initial) {
+    SwkbdConfig kbd;
+    char out[64] = {};
+    bool ok = false;
+    if (R_SUCCEEDED(swkbdCreate(&kbd, 0))) {
+        swkbdConfigMakePresetDefault(&kbd);
+        swkbdConfigSetInitialText(&kbd, initial.c_str());
+        swkbdConfigSetGuideText(&kbd, type == cheats::T_FLOAT ? "A number, such as 12.5" : "A number (0x before it: hexadecimal)");
+        swkbdConfigSetStringLenMax(&kbd, 20);
+        ok = R_SUCCEEDED(swkbdShow(&kbd, out, sizeof out));
+        swkbdClose(&kbd);
+    }
+    if (ok) {
+        std::lock_guard<std::mutex> lk(menu_m);
+        u32 bits = 0;
+        const bool number = cheats::parse(type, out, &bits);
+        search_note = number ? nullptr : "That is not a number of this kind.";
+        if (number && place) cheats::write(type, place, bits);
+        if (number && !place) search_text = out;
+    }
+    kb_busy = false;
+    overlay_dirty = true;
+}
+static void ask_number(u32 place, cheats::Type type, const std::string &initial) {
+    if (kb_busy.exchange(true)) return;
+    std::thread(menu_keyboard, place, type, initial).detach();
+}
+// a step of the search, from its row
+static void search_step(int row) {
+    u32 bits = 0;
+    const cheats::Type t = cheats::searching() ? cheats::search_type() : search_t;
+    search_note = nullptr;
+    if ((row == M_S_FIRST || row == M_S_EQUAL) && !cheats::parse(t, search_text, &bits)) {
+        search_note = "Type the value first.";
+        return;
+    }
+    bool ok = true;
+    switch (row) {
+    case M_S_FIRST: ok = cheats::search_begin(t, &bits); break;
+    case M_S_ANY: ok = cheats::search_begin(t, nullptr); break;
+    case M_S_EQUAL: ok = cheats::search_keep(cheats::K_EQUAL, bits); break;
+    case M_S_CHANGED: ok = cheats::search_keep(cheats::K_CHANGED, 0); break;
+    case M_S_SAME: ok = cheats::search_keep(cheats::K_SAME, 0); break;
+    case M_S_MORE: ok = cheats::search_keep(cheats::K_MORE, 0); break;
+    case M_S_LESS: ok = cheats::search_keep(cheats::K_LESS, 0); break;
+    case M_S_NEW: cheats::search_end(); break;
+    }
+    if (!ok) search_note = "There is no memory left for a search.";
+    search_places = cheats::places(100);
+    if (row == M_S_FIRST || row == M_S_ANY || row == M_S_NEW) menu_sel = 0;
+}
+
+// one press while the menu is open (the hid thread). toggle: + and - pressed together (they close it too); tx, ty: a touch that began
+// (-1: none). true when it closed
+static bool menu_input(u64 down, bool toggle, int tx, int ty) {
     std::lock_guard<std::mutex> lk(menu_m);
-    const std::vector<int> &items = k_view_items[menu_view];
-    const int n = (int)items.size();
-    const int step = down & HidNpadButton_Left ? -1 : (down & (HidNpadButton_Right | HidNpadButton_A)) ? 1 : 0;
-    if (down & (HidNpadButton_Up | HidNpadButton_Down)) restore_asked = false;
-    if (down & HidNpadButton_Up) menu_sel = (menu_sel + n - 1) % n;
-    if (down & HidNpadButton_Down) menu_sel = (menu_sel + 1) % n;
+    if (kb_busy) return false;  // (the keyboard is up)
+    const u64 k_up = HidNpadButton_Up | HidNpadButton_StickLUp, k_down = HidNpadButton_Down | HidNpadButton_StickLDown,
+              k_left = HidNpadButton_Left | HidNpadButton_StickLLeft, k_right = HidNpadButton_Right | HidNpadButton_StickLRight;
     bool close = toggle;
-    auto go = [&](int view, int sel) { menu_view = view, menu_sel = sel, restore_asked = false; };
-    // a view back to the one it was opened from, on the row that opened it
-    auto back = [&] { go(V_MAIN, main_row(menu_view == V_LAYOUTS ? M_R3_LAYOUTS : M_ADVANCED)); };
-    if ((down & HidNpadButton_B) && !close) {  // B: a view back to the one before, the main one closes
-        if (menu_view == V_MAIN) close = true;
-        else back();
-    } else if (step && !close) {
-        const int it = items[menu_sel];
+    if (tx >= 0) {
+        const ui::Hit h = ui::hit(menu_screen(), tx, ty);
+        if (h.kind != ui::Hit::NONE) restore_asked = false;
+        switch (h.kind) {
+        case ui::Hit::BACK: down |= HidNpadButton_B; break;
+        case ui::Hit::SECTION: menu_section = h.index, menu_rows = false, menu_sel = 0, close_asked = false; break;
+        case ui::Hit::BUTTON:
+            if (menu_section != B_RESUME + h.index) close_asked = false;
+            menu_section = B_RESUME + h.index, menu_rows = false, down |= HidNpadButton_A;
+            break;
+        case ui::Hit::ROW:
+            close_asked = false;
+            if (menu_rows && menu_sel == h.index) down |= h.step < 0 ? HidNpadButton_Left : HidNpadButton_A;
+            else if (h.step) down |= h.step < 0 ? HidNpadButton_Left : HidNpadButton_Right;
+            menu_rows = true, menu_sel = h.index;
+            break;
+        default: break;
+        }
+    }
+    const std::vector<int> items = menu_items(menu_section);
+    const int n = (int)items.size();
+    int step = 0;
+    if (!menu_rows) {
+        if (down & (k_up | k_down)) {
+            menu_section = (menu_section + (down & k_up ? B_END - 1 : 1)) % B_END;
+            menu_sel = 0, close_asked = restore_asked = false;
+        } else if (down & HidNpadButton_B) {
+            close = true;
+        } else if (menu_section == B_RESUME) {
+            if (down & HidNpadButton_A) close = true;
+        } else if (menu_section == B_CLOSE) {
+            if (down & HidNpadButton_A) {
+                if (close_asked) quit_requested = true;
+                close_asked = true;
+            }
+        } else if (down & (HidNpadButton_A | k_right)) {
+            menu_rows = true, menu_sel = 0;
+        }
+    } else {
+        menu_sel = std::clamp(menu_sel, 0, n - 1);
+        if (down & (k_up | k_down)) menu_sel = (menu_sel + (down & k_up ? n - 1 : 1)) % n, restore_asked = false;
+        else if (down & HidNpadButton_B) {  // the search back to the cheats, anything else to the sections
+            if (menu_section == S_CHEATS && search_view) search_view = false, menu_sel = 1;
+            else menu_rows = false, restore_asked = false;
+        } else {
+            step = down & k_left ? -1 : (down & (k_right | HidNpadButton_A)) ? 1 : 0;
+        }
+        const int it = items[(size_t)menu_sel];
+        if (it >= M_PLACE_BASE && (size_t)(it - M_PLACE_BASE) < search_places.size()) {  // a place the search found
+            const u32 at = search_places[(size_t)(it - M_PLACE_BASE)];
+            const cheats::Type t = cheats::search_type();
+            const u32 v = cheats::read(t, at);
+            if (down & HidNpadButton_A) ask_number(at, t, cheats::show(t, v));
+            if (down & HidNpadButton_X) cheats::hold(t, at, v, !cheats::held(at));
+            if (down & HidNpadButton_Y) {
+                const bool kept = cheats::keep_as_cheat(t, at, v);
+                search_note = kept ? "Kept as a cheat, on." : "It could not be written to the cheats' file.";
+            }
+            step = 0;
+        }
+    }
+    if (step && !close) {
+        const int it = items[(size_t)menu_sel];
         switch (it) {
         case M_RES_HANDHELD: cfg.res_handheld = (cfg.res_handheld + step + 4) % 5 + 1; gpu::gl_set_scale(cfg.res_handheld, cfg.res_docked); break;
         case M_RES_DOCKED: cfg.res_docked = (cfg.res_docked + step + 4) % 5 + 1; gpu::gl_set_scale(cfg.res_handheld, cfg.res_docked); break;
@@ -1037,15 +1348,25 @@ static bool menu_input(u64 down, bool toggle) {
         case M_SHOW_RES: cfg.show_res = !cfg.show_res; break;
         case M_LOCAL_PLAY: cfg.local_play = (cfg.local_play + 3 + step) % 3; break;
         case M_ONE_EYE: cfg.one_eye = !cfg.one_eye, kernel::gsp_set_one_eye(cfg.one_eye); break;
+        case M_L3: cfg.l3_action = (cfg.l3_action + 4 + step) % 4; break;
+        case M_R3: cfg.r3_action = (cfg.r3_action + 4 + step) % 4; break;
+        case M_POINTER_STICK: cfg.pointer_stick = !cfg.pointer_stick; break;
         case M_SECOND_CORE: cfg.second_core = !second_core_on(), kernel::set_second_core(second_core_on()); break;
         case M_LOADS: cfg.fast_loads = (cfg.fast_loads + 4 + step) % 4, kernel::fs_set_fast_loads(cfg.fast_loads); break;
         case M_START_VIEW: cfg.start_view = !cfg.start_view; break;
         case M_NEW_3DS: cfg.new_3ds = !cfg.new_3ds; break;
         case M_SHOW_STATS: cfg.show_stats = !cfg.show_stats; break;
         case M_FPS: cfg.show_fps = !cfg.show_fps; break;
-        case M_FPS60: cfg.fps60 = !cfg.fps60, gpu::gl_fps60_set(cfg.fps60); break;
+        case M_FPS60: cfg.fps60 = launch::fps60_step(cfg.fps60, step), gpu::gl_fps60_set(cfg.fps60); break;
+        case M_FSR: cfg.fsr = launch::fsr_step(cfg.fsr, step), gpu::gl_set_fsr(cfg.fsr); break;
+        case M_CHEATS: cfg.cheats = !cfg.cheats, cheats::set_enabled(cfg.cheats); break;
+        case M_SEARCH: search_view = true, search_note = nullptr, menu_sel = 0; break;
+        case M_S_TYPE: search_t = (cheats::Type)((search_t + cheats::T_COUNT + step) % cheats::T_COUNT); break;
+        case M_S_VALUE: if (down & HidNpadButton_A) ask_number(0, cheats::searching() ? cheats::search_type() : search_t, search_text); break;
+        case M_S_FIRST: case M_S_ANY: case M_S_EQUAL: case M_S_CHANGED: case M_S_SAME: case M_S_MORE: case M_S_LESS: case M_S_NEW:
+            if (down & HidNpadButton_A) search_step(it);
+            break;
         case M_LAYOUT: layout_index = (layout_index + layouts::count() + step) % layouts::count(); cfg.layout = layout_index; break;
-        case M_R3_LAYOUTS: if (down & (HidNpadButton_A | HidNpadButton_Right)) go(V_LAYOUTS, 0); break;
         case M_VSHADERS: cfg.gpu_vs = cfg.gpu_vs ? 0 : 1; break;  // switch_gpu_vs_mode() reads it at each draw
         case M_PRECISE: {  // game's choice, on, off; from the next start (gl_precise_position is read before the first shader)
             static const int k_order[] = {-1, 1, 0};
@@ -1059,7 +1380,6 @@ static bool menu_input(u64 down, bool toggle) {
             cfg.shader_wait = (cfg.shader_wait + 5 + step) % 5;
             gpu::gl_set_shader_wait(cfg.shader_wait, cfg.shader_wait_ms);
             break;
-        case M_ADVANCED: if (down & (HidNpadButton_A | HidNpadButton_Right)) go(V_ADVANCED, 0); break;
         case M_RESTORE:
             if (down & HidNpadButton_A) {
                 if (restore_asked) restore_defaults(), restored = true, restore_asked = false;
@@ -1091,17 +1411,10 @@ static bool menu_input(u64 down, bool toggle) {
             if (share_mode) share::start(share_mode);
             else share::stop();
             break;
-        case M_CLOSE_GAME:
-            if (down & HidNpadButton_A) quit_requested = true;
-            break;
-        case M_BACK:
-            if (down & HidNpadButton_A) close = true;
-            break;
-        case M_UP:
-            if (down & HidNpadButton_A) back();
-            break;
         default:
-            if (it >= M_R3_BASE) {  // a layout in or out of R3's turn
+            if (it >= M_CHEAT_BASE) {
+                cheats::set(it - M_CHEAT_BASE, !cheats::on(it - M_CHEAT_BASE));
+            } else if (it >= M_R3_BASE) {  // a layout in or out of R3's turn
                 const unsigned bit = 1u << (it - M_R3_BASE);
                 if ((r3_layouts & ~bit) & layouts::all_bits()) r3_layouts ^= bit;  // (one at least stays on)
             }
@@ -1110,7 +1423,8 @@ static bool menu_input(u64 down, bool toggle) {
     }
     if (close) {
         menu_open = false;
-        frame_asked = restore_asked = false;
+        frame_asked = restore_asked = close_asked = false;
+        cheats::save();
         advice_shown = false, advice_logged.clear();  // (shown again at the next opening, it is logged again)
         cfg.layout = layout_index;  // (R3's last choice too: the layout shown is the one kept)
         save_game_options();
@@ -1127,14 +1441,25 @@ static bool menu_input(u64 down, bool toggle) {
 // the frame rate, once a second (the GPU thread's or present_thread's presenting asks)
 static bool overlay_tick() {  // true: the overlay's picture changed
     static u64 last_frame;
-    static u32 last_swaps;
+    static u32 last_swaps, last_pictures;
     if (g_frame >= last_frame + 60) {
         const u32 sw = kernel::gsp_swaps(0);
-        fps_shown = (u32)((sw - last_swaps) * 60 / std::max<u64>(1, g_frame - last_frame));
-        last_swaps = sw;
+        const u64 over = std::max<u64>(1, g_frame - last_frame);
+        fps_game = (u32)((sw - last_swaps) * 60 / over);
+        // (what is seen: the option on, the corner said the game's 30 with 60 on the screen)
+        fps_shown = cfg.gl && cfg.fps60 ? (u32)((top_pictures - last_pictures) * 60 / over) : fps_game.load();
+        last_swaps = sw, last_pictures = top_pictures;
         last_frame = g_frame;
         if (cfg.show_stats) stats_update();
         if (cfg.show_fps || cfg.show_stats || advice_shown) overlay_dirty = true;  // (the advice quotes the clocks: a change of the GPU clock row shows there)
+    }
+    {  // the two notes: the hint drawn again each frame while it slides out, and once more when it is gone; the layout's name taken away
+        static bool hint_first = true, hint_gone, toast_shown;
+        const u64 end = hint_end;
+        if (hint_first) hint_first = false, overlay_dirty = true;
+        if (!hint_gone && g_frame >= end) overlay_dirty = true, hint_gone = g_frame >= end + k_hint_slide;
+        const bool toast = toast_layout >= 0 && g_frame < toast_until;
+        if (toast != toast_shown) toast_shown = toast, overlay_dirty = true;
     }
     {  // the shader count: redrawn twice a second while it runs, once more when it ends; and the console's fast-load mode for as long
         // (the system's own loading-screen mode, CPU at 1785 MHz: the compiling is this thread's, and a third shorter with it), off after
@@ -1262,6 +1587,7 @@ static void hid_thread() {
                 if (abs(rs.x) < 4000 && abs(rs.y) < 4000) rs.x = remote.rx, rs.y = remote.ry;
             }
             if (const int l = share::take_layout_request(); l >= 0) layout_index = l == 1 ? 3 : l == 2 ? 2 : cfg.layout;
+            wide_follow_layout();
             if (const int f = share::take_fps_request(); f >= 0) cfg.show_fps = f != 0, overlay_dirty = true;
             share::set_status(fps_shown, cfg.show_fps, layout_index == 3 ? 1 : layout_index == 2 || layout_index == 4 ? 2 : 0);
             static int share_state;
@@ -1276,9 +1602,13 @@ static void hid_thread() {
         static u32 pm_ticks, solo_ticks;
         static bool pm_before, pm_block;
         const bool pm = (local_held & k_pm) == k_pm;  // (this console's own: the receiver's comes as a menu request)
-        bool toggle = share::take_menu_request() || (pm && !pm_before);
+        // a click of a stick: what the menu's Controls gives each (the pointer, the next layout, the menu)
+        const int click_l = (down & HidNpadButton_StickL) ? cfg.l3_action : 0, click_r = (down & HidNpadButton_StickR) ? cfg.r3_action : 0;
+        const auto clicked = [&](int what) { return click_l == what || click_r == what; };
+        bool toggle = share::take_menu_request() || (pm && !pm_before) || clicked(3);
         pm_before = pm;
         if (pm) {
+            if (hint_end > g_frame) hint_end = (u64)g_frame;  // (they know: the hint goes)
             pm_block = true;
             ++pm_ticks;
             const int left = pm_ticks >= k_tick_hz ? (int)((k_quit_ticks - std::min(pm_ticks, k_quit_ticks) + k_tick_hz - 1) / k_tick_hz) : 0;
@@ -1301,23 +1631,34 @@ static void hid_thread() {
             in_menu = menu_open;
             if (!in_menu && toggle) {
                 menu_open = in_menu = true;
-                menu_view = V_MAIN, menu_sel = 0, restore_asked = false;
+                menu_section = S_GENERAL, menu_rows = false, menu_sel = 0, restore_asked = close_asked = false;
                 overlay_dirty = true;
                 down = 0, toggle = false;
             }
         }
         if (in_menu) {  // the game gets nothing meanwhile
-            menu_input(down, toggle);
+            // up and down held: again and again after 0.4 s (a long list)
+            static u32 held_ticks;
+            const u64 k_move = HidNpadButton_AnyUp | HidNpadButton_AnyDown;
+            held_ticks = held & k_move ? held_ticks + 1 : 0;
+            if (held_ticks > 94 && held_ticks % 20 == 0) down |= held & k_move;
+            static bool menu_touching;
+            HidTouchScreenState mt{};
+            const bool touching_now = hidGetTouchScreenStates(&mt, 1) && mt.count > 0, began = touching_now && !menu_touching;
+            menu_touching = touching_now;
+            if (down || toggle || began) menu_input(down, toggle, began ? (int)mt.touches[0].x : -1, began ? (int)mt.touches[0].y : -1);
             kernel::hid_extra_pad(0, 0, false, false, false);
             kernel::hid_update(0, 0, 0, false, 0, 0);
             continue;
         }
-        // R3: the next screen layout of the ones the menu's "Layouts on R3" has on (kept when the menu next closes)
-        if (down & HidNpadButton_StickR) {
+        // R3, unless Controls says otherwise: the next screen layout of the ones the menu's "Layouts on R3" has on (kept when the menu
+        // next closes)
+        if (clicked(2)) {
             const int l = layout_index, n = layouts::count();
             for (int k = 1; k <= n; k++)
                 if (r3_layouts >> ((l + k) % n) & 1) {
                     layout_index = (l + k) % n;
+                    toast_layout = (l + k) % n, toast_until = g_frame + 150, overlay_dirty = true;
                     break;
                 }
         }
@@ -1359,9 +1700,9 @@ static void hid_thread() {
             tx = (u16)std::min<u32>(remote.tx, 319);
             ty = (u16)std::min<u32>(remote.ty, 239);
         }
-        // L3: a pointer on the bottom screen (docked play, or a layout where it's small), as Toronja has it: the left stick moves it (the
-        // Circle Pad rests meanwhile), ZR touches where it is. L3 again gives both back to the game.
-        if (down & HidNpadButton_StickL) {
+        // L3, unless Controls says otherwise: a pointer on the bottom screen (docked play, or a layout where it's small), as Toronja has
+        // it: a stick moves it (that stick rests for the game meanwhile), ZR touches where it is. The click again gives both back.
+        if (clicked(1)) {
             pointer_on = !pointer_on;
             pointer_until = pointer_on ? ~0ull : 0;
             overlay_dirty = true;
@@ -1370,13 +1711,16 @@ static void hid_thread() {
         const bool pointer_mode = pointer_on && lay.bottom();
         if (pointer_mode) {
             // 1.5 bottom screens a second at full tilt (this loop runs 234 times a second), slower near the centre for aiming
-            const float lx = stick_axis(ls.x, 1000.0f) / 1000.0f, ly = stick_axis(ls.y, 1000.0f) / 1000.0f;
+            // (the right stick unless Controls says the left one: the Circle Pad then stays the game's)
+            const HidAnalogStickState &ps = cfg.pointer_stick ? ls : rs;
+            const float lx = stick_axis(ps.x, 1000.0f) / 1000.0f, ly = stick_axis(ps.y, 1000.0f) / 1000.0f;
             const float k = 1.5f / 234.0f * (0.35f + 0.65f * std::max(std::fabs(lx), std::fabs(ly)));
             pointer_fx = std::clamp(pointer_fx + lx * 320.0f * k, 0.0f, 319.0f);
             pointer_fy = std::clamp(pointer_fy - ly * 240.0f * k, 0.0f, 239.0f);
             pointer_x = (int)pointer_fx;
             pointer_y = (int)pointer_fy;
-            cx = cy = 0;
+            if (cfg.pointer_stick) cx = cy = 0;
+            else rx = ry = 0;
             if (z_too) buttons &= ~BTN_R;  // (ZR is the touch now, not R)
             if (!touch && (held & HidNpadButton_ZR)) {
                 touch = true;
@@ -1549,6 +1893,7 @@ static void blit(const u32 *src, int src_w, const Rect &r, u32 *fb, u32 fb_strid
 }
 
 static std::atomic<u64> presented{0};  // frames handed to the screen (the watchdog's count)
+static u32 held_swaps;                 // the game's frame picture 3 is (gl_fps60_hold), by its number
 static std::mutex present_m;
 static std::condition_variable present_cv;
 static bool present_due;
@@ -1623,57 +1968,43 @@ void gl_present(const kernel::FramebufferInfo *fb, const int (*rects)[7], int nr
 bool metal_active();
 }
 static std::atomic<bool> gl_present_due{false};
-static void gl_present_if_due() {
-    if (!gl_present_due.exchange(false)) return;
-    // (the frame rate stayed as the menu last left it: overlay_tick cleared the flag this read, so the new picture was never uploaded)
-    static u32 ov_version;
-    if (overlay_tick()) ov_version++;
-    {
-        std::lock_guard<std::mutex> lk(menu_m);
-        gpu::gl_menu_open(menu_open);
+static std::atomic<u64> vblank_ns{0};  // when the last VBlank came
+// In-between pictures at 120 a second: one more picture half a VBlank after the first (0 to 2 gl_fps60_blend's, -1 the game's own)
+static bool half_due;  // (the GPU thread's)
+static int half_slot;
+static u32 present_ov_version;
+constexpr u64 k_half_vblank = 8357500;  // ns
+static nanoseconds gpu_wait() {
+    if (!half_due) return milliseconds(2);
+    const s64 left = (s64)(vblank_ns + k_half_vblank) - (s64)armTicksToNs(armGetSystemTick());
+    return nanoseconds(std::clamp<s64>(left, 0, 2000000));
+}
+#ifdef __SWITCH2__
+// The display at 120 Hz while the option asks for it: where the system and the display allow it (the handheld screen). True: it is at it
+static bool display_120(bool want) {
+    static bool asked;
+    static u32 interval_was;
+    NWindow *nw = nwindowGetDefault();
+    if (want != asked) {
+        asked = want;
+        if (want) interval_was = nw->swap_interval;
+        const Result rc = want ? nwindowSetFrameRates(nw, 0, 0, true) : nwindowSetSwapInterval(nw, interval_was);
+        LOG("[fps60] 120 Hz %s (%08x)\n", want ? "asked for" : "no longer asked for", rc);
     }
+    if (!want) return false;
+    u16 num = 0, den = 0;
+    const bool is = R_SUCCEEDED(nwindowGetPresentInterval(nw, &num, &den)) && num && den >= 100u * num;
+    static int told = -1;
+    if (is != told) told = is, LOG("[fps60] the display shows a picture every %u/%u s\n", num, den);
+    return is;
+}
+#else
+static bool display_120(bool) { return false; }
+#endif
+
+// the screens as they are now, or with one of the 60 fps option's pictures on the top one (slot)
+static void gl_present_now(int slot) {
     const bool pointer_on = g_frame < pointer_until;
-    const u64 key = (u64)(kernel::gsp_swaps(0) & 0xffffff) | (u64)(kernel::gsp_swaps(1) & 0xffffff) << 24 | (u64)layout_index.load() << 48 |
-                    (pointer_on ? (u64)(1 + pointer_x * 240 + pointer_y) << 52 : 0);
-    static u64 last_key = ~0ull, last_drawn;
-    static u32 last_ov = ~0u;
-    // 60 fps (the option): at the VBlank where a game holding a steady 30 shows a new top-screen frame, the picture halfway from its
-    // last one goes first (gl_fps60_blend) and the game's own at the next VBlank, which is presented though nothing changed. Steady:
-    // the last 8 frames each came 2 VBlanks after the one before; anything else (a drop, a load, 60 fps) shows the game's frames as
-    // they come, and the option waits for 8 steady frames again.
-    bool f60_blend = false, f60_force = false;
-    static bool f60_real_due;  // the in-between picture went first: the game's own at the next VBlank
-    {
-        static u32 seen_swaps;
-        static u64 seen_at;
-        static int steady;
-        static bool was_steady;
-        bool &real_due = f60_real_due;
-        if (cfg.fps60 && cfg.gl) {
-            const u32 sw = kernel::gsp_swaps(0);
-            if (sw != seen_swaps) {
-                const bool two = sw == seen_swaps + 1 && g_frame == seen_at + 2;
-                steady = two ? std::min(steady + 1, 100) : 0;
-                seen_swaps = sw, seen_at = g_frame;
-                if ((steady >= 8) != was_steady) {
-                    was_steady = steady >= 8;
-                    static u32 told;
-                    if (told < 20) told++, LOG("[fps60] the game %s a steady 30 fps (VBlank %llu)\n", was_steady ? "holds" : "left", (unsigned long long)g_frame);
-                }
-                real_due = false;
-                if (was_steady) f60_blend = real_due = true;
-            } else if (real_due && g_frame == seen_at + 1) {
-                real_due = false;
-                f60_force = true;
-            }
-        } else {
-            steady = 0, real_due = was_steady = false;
-        }
-    }
-    if (!f60_force && !f60_blend && key == last_key && ov_version == last_ov && g_frame - last_drawn < 6) return;
-    last_key = key;
-    last_ov = ov_version;
-    last_drawn = g_frame;
     const Layout &lay = layouts::at(layout_index);
     const kernel::FramebufferInfo fb[2] = {kernel::gsp_framebuffer(0), kernel::gsp_framebuffer(1)};
     int rects[layouts::MAX_ITEMS][7], nrects = 0;  // each: the screen, where it goes, its opacity in per cent, its quarter turns
@@ -1686,9 +2017,221 @@ static void gl_present_if_due() {
     int cross[2];
     const layouts::Item *b = pointer_on ? lay.bottom() : nullptr;
     if (b) b->to_window(pointer_x, pointer_y, 320, 240, &cross[0], &cross[1]);
-    if (f60_blend && !(fb[0].valid && fb[0].addr_left && gpu::gl_fps60_blend(fb[0].addr_left))) f60_real_due = false;  // (not made)
-    gpu::gl_present(fb, rects, nrects, widths, screen_pixels, b ? cross : nullptr, overlay_visible() ? overlay_px : nullptr, ov_version);
+    {  // the picture's name: the frame of the game it is, or the made one before that frame (picture 3: the frame kept last)
+        static u64 shown = ~0ull;
+        const u64 sw = kernel::gsp_swaps(0), id = slot < 0 ? sw << 2 : slot == 3 ? (u64)held_swaps << 2 : sw << 2 | (u64)(slot + 1);
+        if (id != shown) shown = id, top_pictures++;
+    }
+    gpu::gl_fps60_show(slot);
+    gpu::gl_present(fb, rects, nrects, widths, screen_pixels, b ? cross : nullptr, overlay_visible() ? overlay_px : nullptr, present_ov_version);
     presented++;
+}
+
+// The 60 fps option (cfg.fps60), at each VBlank: what the top screen shows now.
+// 1: at the VBlank where a game holding a steady 30 shows a new frame, the picture halfway from its last one goes first and the game's own
+//    at the next VBlank, which is presented though nothing changed. Steady: the last 8 frames each came 2 VBlanks after the one before;
+//    anything else (a drop, a load, 60 fps) shows the game's frames as they come, and the option waits for 8 steady frames again.
+// 2: every frame is shown a VBlank after it came. So when a VBlank went by without one, the next frame is known by the time there is
+//    nothing to show, and the picture halfway fills the gap. A game at a steady 30 gets the same as with 1. Where the GPU or this thread
+//    is what holds the game back, drawing more would only make it worse: then as 1.
+// 3: with the display at 120 Hz, a frame of a 60 fps game has the picture halfway first and itself half a VBlank later; of a steady 30,
+//    pictures at 1/4, 1/2 and 3/4, then itself. With the display at 60 Hz, as 2.
+// 4, 5: thirty_plan's, below.
+static bool top_held;    // picture 3 is the last frame that came
+struct TopPlan {
+    int slot = -1;       // the picture to show (-1: the game's own)
+    bool force = false;  // shown though nothing else changed
+    bool hold = false;   // the new frame kept after this one is shown
+    bool skip = false;   // nothing is shown at this VBlank, whatever changed
+};
+
+// Modes 4 and 5: a picture every 2 VBlanks, 30 a second, from a game that makes fewer. Each frame that comes is played from the one
+// before it to itself over the time the game takes to make one (the mean of its last ones), so what is seen moves evenly: at each
+// picture's VBlank, the point of the way the game's motion is at then. Always one of the game's frames late. At a steady 30 that point is
+// each time the frame before, and nothing is made: the pictures keep in step with the game's frames for that.
+// Mode 4 (always false) is for a 30 fps game that misses one now and then; mode 5 for any down to a frame every 8 VBlanks, at most three
+// pictures made for each.
+static TopPlan thirty_plan(u32 top_vaddr, bool always) {
+    static u32 seen_swaps;
+    static u64 seen_at, next_picture, last_gap;
+    static float pace;                                  // VBlanks the game takes for a frame; 0: not played so now
+    static struct { u64 at; int slot; } queue[4];
+    static int queued;
+    static bool playing;                                // the last frame that came isn't on the screen yet
+    static u32 made;
+    static u64 last_log;
+    TopPlan p;
+    const u32 sw = kernel::gsp_swaps(0);
+    const u64 now = g_frame;
+    bool due = now >= next_picture;
+    if (sw != seen_swaps) {
+        const bool next = sw == seen_swaps + 1;
+        const u64 gap = now - seen_at;
+        seen_swaps = sw, seen_at = now;
+        queued = 0;
+        u32 a, c;
+        if (!next || gap < 2 || gap > (always ? 8 : 4) || (!always && (gpu::gl_gpu_limited(&a, &c) || gpu::gl_cpu_limited(&a, &c) == 2))) {
+            // over 30 a second, or no pace to keep (a load, a pause): as they come, from the next one on played again
+            pace = 0, last_gap = 0, playing = false;
+            next_picture = now + 2;
+            p.hold = gap >= 2;
+            if (!p.hold) top_held = false;
+            return p;
+        }
+        pace = !pace || gap == last_gap ? (float)gap : std::max(2.0f, (pace + (float)gap) / 2);
+        if (gap == 2 && last_gap == 2 && !due) due = true;  // (the pictures in step with the game's frames)
+        last_gap = gap;
+        int slots = 0;
+        bool before = false;  // the frame before is what this VBlank shows
+        for (u64 at = due ? now : next_picture;; at += 2) {
+            const float t = (float)(at - now) / pace;
+            if (t >= 0.95f) break;
+            if (t < 0.05f) {
+                before = top_held;
+                if (!before) break;  // (it isn't kept: the new one at once)
+            } else if (slots < 3 && gpu::gl_fps60_blend(top_vaddr, t, slots)) {
+                queue[queued++] = {at, slots++};
+                made++;
+            } else {
+                break;
+            }
+        }
+        if (now >= last_log + 600) {
+            if (made) LOG("[fps60] last 10 s: %u pictures made to keep 30 a second\n", made);
+            last_log = now, made = 0;
+        }
+        p.hold = true;
+        playing = true;
+        if (!due) {
+            p.skip = true;  // (what is on the screen stays until its time is up: the pictures it may be were just made again)
+            return p;
+        }
+        next_picture = now + 2;
+        p.force = true;
+        if (before) p.slot = 3;
+        else if (queued && queue[0].at == now) p.slot = queue[0].slot;
+        else playing = false;
+        return p;
+    }
+    if (!playing) return p;
+    if (!due) {
+        p.skip = true;
+        return p;
+    }
+    next_picture = now + 2;
+    p.force = true;
+    int at = -1;
+    for (int i = 0; i < queued; i++)
+        if (queue[i].at <= now + 1 && queue[i].at + 2 > now) at = i;
+    if (at >= 0) p.slot = queue[at].slot;
+    else playing = false;  // (the frame itself)
+    return p;
+}
+
+static TopPlan plan_top(u32 top_vaddr) {
+    static u32 seen_swaps;
+    static u64 seen_at;
+    static int steady;
+    static bool was_steady;
+    static bool real_due;           // the game's own frame is still to be shown
+    static bool three_quarters;     // mode 3: picture 2 is to be shown at the next VBlank, the frame itself half a VBlank later
+    TopPlan p;
+    half_due = false;
+    const int asked = cfg.gl ? cfg.fps60 : 0;
+    const bool at_120 = display_120(asked == 3);
+    if (!asked) {
+        steady = 0, real_due = was_steady = top_held = three_quarters = false;
+        return p;
+    }
+    if (asked >= 4) {
+        steady = 0, real_due = was_steady = three_quarters = false;
+        return thirty_plan(top_vaddr, asked == 5);
+    }
+    u32 a, c;
+    const int mode = asked > 1 && (gpu::gl_gpu_limited(&a, &c) || gpu::gl_cpu_limited(&a, &c) == 2) ? 1 : asked;
+    const u32 sw = kernel::gsp_swaps(0);
+    if (sw != seen_swaps) {
+        const bool next = sw == seen_swaps + 1;
+        const u64 gap = g_frame - seen_at;
+        steady = next && gap == 2 ? std::min(steady + 1, 100) : 0;
+        seen_swaps = sw, seen_at = g_frame;
+        if ((steady >= 8) != was_steady) {
+            was_steady = steady >= 8;
+            static u32 told;
+            if (told < 20) told++, LOG("[fps60] the game %s a steady 30 fps (VBlank %llu)\n", was_steady ? "holds" : "left", (unsigned long long)g_frame);
+        }
+        real_due = three_quarters = false;
+        if (mode == 3 && at_120) {
+            top_held = false;
+            if (was_steady && gpu::gl_fps60_blend(top_vaddr, 0.25f, 0)) {
+                p.slot = 0, p.force = true;
+                half_due = gpu::gl_fps60_blend(top_vaddr, 0.5f, 1), half_slot = 1;
+                three_quarters = gpu::gl_fps60_blend(top_vaddr, 0.75f, 2);
+                real_due = !three_quarters;
+            } else if (!was_steady && next && gap <= 3 && gpu::gl_fps60_blend(top_vaddr, 0.5f, 0)) {
+                p.slot = 0, p.force = true;
+                half_due = true, half_slot = -1;
+            }
+        } else if (mode >= 2) {
+            const bool fill = next && (gap == 2 || gap == 3) && gpu::gl_fps60_blend(top_vaddr, 0.5f, 0);
+            if (fill) p.slot = 0, p.force = true;
+            else if (top_held) p.slot = 3, p.force = true;  // the frame that came at the last VBlank (or is on the screen still)
+            p.hold = true;
+            real_due = fill || top_held;  // (with neither, the new frame is shown at once)
+            static u32 fills;
+            static u64 last_log;
+            fills += fill && !was_steady;
+            if (g_frame >= last_log + 600) {
+                if (fills) LOG("[fps60] last 10 s: %u missed frames filled\n", fills);
+                last_log = g_frame, fills = 0;
+            }
+        } else {
+            top_held = false;
+            if (was_steady && gpu::gl_fps60_blend(top_vaddr, 0.5f, 0)) p.slot = 0, p.force = real_due = true;
+        }
+    } else if (three_quarters) {
+        three_quarters = false;
+        p.slot = 2, p.force = true;
+        half_due = true, half_slot = -1;
+    } else if (real_due) {
+        real_due = false;
+        p.force = true;
+    }
+    return p;
+}
+
+static void gl_present_if_due() {
+    if (!gl_present_due.exchange(false)) {
+        if (half_due && armTicksToNs(armGetSystemTick()) >= vblank_ns + k_half_vblank) {
+            half_due = false;
+            gl_present_now(half_slot);
+        }
+        return;
+    }
+    // (the frame rate stayed as the menu last left it: overlay_tick cleared the flag this read, so the new picture was never uploaded)
+    if (overlay_tick()) present_ov_version++;
+    {
+        std::lock_guard<std::mutex> lk(menu_m);
+        gpu::gl_menu_open(menu_open);
+    }
+    const bool pointer_on = g_frame < pointer_until;
+    const u64 key = (u64)(kernel::gsp_swaps(0) & 0xffffff) | (u64)(kernel::gsp_swaps(1) & 0xffffff) << 24 | (u64)layout_index.load() << 48 |
+                    (pointer_on ? (u64)(1 + pointer_x * 240 + pointer_y) << 52 : 0);
+    static u64 last_key = ~0ull, last_drawn;
+    static u32 last_ov = ~0u;
+    const kernel::FramebufferInfo top = kernel::gsp_framebuffer(0);
+    const u32 top_vaddr = top.valid ? top.addr_left : 0;
+    const TopPlan plan = top_vaddr ? plan_top(top_vaddr) : TopPlan{};
+    auto hold = [&] {
+        if (plan.hold) top_held = gpu::gl_fps60_hold(top_vaddr), held_swaps = kernel::gsp_swaps(0);
+    };
+    if (plan.skip) return hold();
+    if (!plan.force && !plan.hold && key == last_key && present_ov_version == last_ov && g_frame - last_drawn < 6) return;
+    last_key = key;
+    last_ov = present_ov_version;
+    last_drawn = g_frame;
+    gl_present_now(plan.slot);
+    hold();
 }
 
 // ---------------------------------------------------------------- errors
@@ -1704,6 +2247,55 @@ static void show_fatal(const char *msg) {
 }
 
 // before the game is loaded: the console's text screen, until + is pressed
+// A 16:9 patch that is on only in the layouts with a 16:9 top screen (the build's RECOMP_WIDE_WORDS, from tools/switch/wide.py's
+// live_words): its words in the game's memory are the patch's while such a layout is the chosen one and the game's own in every
+// other. The translated code reads them each time (the translator was given the same words: translator.py).
+struct WideWordNow {
+    u32 at, off, on;
+};
+static const std::vector<WideWordNow> wide_words = {
+#ifdef RECOMP_WIDE_WORDS
+    RECOMP_WIDE_WORDS
+#endif
+};
+static void wide_follow_layout() {
+    static int applied = -1;
+    if (wide_words.empty()) return;
+    const int l = layout_index;
+    bool on = false;
+    if (l >= 0 && l < layouts::count())
+        for (const layouts::Item &it : layouts::at(l).items) on = on || (it.screen == 0 && it.wide);
+    if ((int)on == applied) return;
+    const bool running = applied >= 0;  // (the first time is before the game has run anything)
+    applied = on;
+    for (const WideWordNow &w : wide_words) {
+        const u32 v = on ? w.on : w.off;
+        memcpy(gptr(w.at), &v, 4);
+    }
+    // The games read the screen's proportions once, when they make a camera, and keep them in it (seen in two of them, 2026-12-17: the
+    // number goes from the code straight into the object), so a camera made before the change would stay as it was. The proportions
+    // themselves, 400:240 and 16:9, are numbers nothing else is likely to hold: every copy of the one in the game's data and heaps
+    // becomes the other. Only when the patch changes that number; its other numbers (a width of 400, say) are too common to look
+    // for, and wait for the game to read them again.
+    constexpr u32 k_5_3 = 0x3fd55555, k_16_9 = 0x3fe38e39;
+    u32 changed = 0;
+    bool ratio = false;
+    for (const WideWordNow &w : wide_words) ratio = ratio || (w.off == k_5_3 && w.on == k_16_9);
+    if (running && ratio) {
+        const u32 from = on ? k_5_3 : k_16_9, to = on ? k_16_9 : k_5_3;
+        for (const auto &r : kernel::writable_ranges()) {
+            const u32 lo = (r.first + 3) & ~3u;
+            if (r.second <= lo + 4 || r.second > 0x20000000u) continue;  // (rt.h's gaddr: only below that is memory laid out as it is)
+            u32 *p = (u32 *)gptr(lo);
+            for (u32 n = (r.second - lo) / 4, k = 0; k < n; k++)
+                // (0x3fd55555 is also the top half of the double 1/3: not that one)
+                if (p[k] == from && !(from == k_5_3 && k && p[k - 1] == 0x55555555)) p[k] = to, changed++;
+        }
+    }
+    LOG("[wide] the 16:9 patch is %s (layout %d)%s\n", on ? "on" : "off", l,
+        running && ratio ? (", " + std::to_string(changed) + " kept proportions changed").c_str() : "");
+}
+
 [[noreturn]] static void early_error(const char *msg) {
     consoleInit(nullptr);
     PadState pad;
@@ -1902,6 +2494,7 @@ void frontend_run() {
         }
         present_cv.notify_one();
         if (gl_presents) {
+            vblank_ns = armTicksToNs(armGetSystemTick());
             gl_present_due = true;
             kernel::frontend_wake();  // the GPU thread presents between command lists
         }
@@ -2073,6 +2666,10 @@ int launch::default_start_view = RECOMP_START_VIEW;
 #define RECOMP_FPS60 0
 #endif
 int launch::default_fps60 = RECOMP_FPS60;
+#ifndef RECOMP_FSR
+#define RECOMP_FSR 0
+#endif
+int launch::default_fsr = RECOMP_FSR;
 // how long the game's loads take when its own file doesn't say: the builder's choice (build_switch.py --fast-loads; fs.cpp)
 #ifndef RECOMP_FAST_LOADS
 #define RECOMP_FAST_LOADS 0
@@ -2134,8 +2731,18 @@ int main(int argc, char **argv) {
         setExit();
     }
     std::string layout_problems;
-    const int own_layouts = layouts::load(dir, &layout_problems);  // (before the options: they count the layouts)
-    menu_layout_rows();
+    std::string mod_dir;  // sdmc:/3ds-nx/mods/<title id>, by the game's own header: it isn't loaded yet
+    if (FILE *h = cfg.mods ? fopen((dir + "/exheader.bin").c_str(), "rb") : nullptr) {
+        u8 id[8];
+        char tid[17];
+        if (!fseek(h, 0x200, SEEK_SET) && fread(id, 1, 8, h) == 8) {
+            for (int i = 0; i < 8; i++) snprintf(tid + i * 2, 3, "%02X", id[7 - i]);
+            mod_dir = std::string("sdmc:/3ds-nx/mods/") + tid;
+        }
+        fclose(h);
+    }
+    if (!wide_words.empty()) layouts::patched_wide() = 2;  // (its two 16:9 layouts, and no other layout's top screen changed)
+    const int own_layouts = layouts::load(dir, mod_dir, &layout_problems);  // (before the options: they count the layouts)
     r3_layouts = layouts::all_bits();
     launch::Options o = launch::defaults();  // (switch.txt's, for what the game's own file doesn't have yet)
     {  // the screen before the game: settings, and which renderer's NRO starts it (launch_switch.cpp)
@@ -2160,11 +2767,14 @@ int main(int argc, char **argv) {
         rt_log_set_level(cfg.log_level);  // (the lines before this were the normal level's)
         cfg.local_play = local_play_started = o.local_play;
         cfg.one_eye = o.one_eye, kernel::gsp_set_one_eye(cfg.one_eye);
+        cfg.l3_action = o.l3_action, cfg.r3_action = o.r3_action, cfg.pointer_stick = o.pointer_stick;
         cfg.second_core = o.second_core, kernel::set_second_core(second_core_on());
         LOG("[switch] second core beside the first: %s, %s\n", second_core_on() ? "on" : "off", cfg.second_core < 0 ? "the game's own" : "chosen in the menu");
         cfg.fast_loads = o.fast_loads, kernel::fs_set_fast_loads(cfg.fast_loads);
         cfg.start_view = o.start_view;
         cfg.fps60 = o.fps60;
+        cfg.fsr = o.fsr;
+        cfg.cheats = o.cheats;
         cfg.new_3ds = new_3ds_started = o.new_3ds != 0;
         kernel::set_new_3ds(cfg.new_3ds);  // (before the game asks)
         localplay::set_mode(cfg.local_play);  // (before the services start: nwm::UDS is the one with a link, or the one without)
@@ -2204,15 +2814,27 @@ int main(int argc, char **argv) {
     measured_load();
     gpu::gl_set_effects(cfg.gpu_effects);
     gpu::gl_set_shader_wait(cfg.shader_wait, cfg.shader_wait_ms);
-    gpu::gl_fps60_set(cfg.fps60 && cfg.gl);  // (the GPU renderers only)
-    if (cfg.fps60) LOG("[switch] 60 fps: on (an in-between frame while the game holds a steady 30)\n");
+    gpu::gl_fps60_set(cfg.gl ? cfg.fps60 : 0);  // (the GPU renderers only)
+    gpu::gl_set_fsr(cfg.fsr);
+    cheats::set_enabled(cfg.cheats);
+    {  // the game's cheats: one file by its title id, as Citra's and Luma's
+        char tid[17];
+        snprintf(tid, sizeof tid, "%016llX", (unsigned long long)g_game.program_id);
+        const std::string base = std::string("sdmc:/3ds-nx/cheats/") + tid;
+        mkdir("sdmc:/3ds-nx/cheats", 0777);
+        cheats::open({base + ".txt", base + "/cheats.txt"}, "sdmc:/3ds-nx/launch/" RECOMP_GAME_NAME ".cheats.txt");
+    }
+    if (cfg.fps60) LOG("[switch] frames in between: %s (mode %d)\n", launch::fps60_name(cfg.fps60), cfg.fps60);
+    if (cfg.fsr) LOG("[switch] FSR 1: on, mode %d\n", cfg.fsr);
     cfg.layout = std::clamp(cfg.layout, 0, layouts::count() - 1);
     layout_index = cfg.layout;
+    wide_follow_layout();  // (before the game runs anything: some read the proportions once)
     std::set_terminate(on_terminate);
     atexit(on_exit);
     LOG("[switch] 3ds-nx: %s, from %s, applet type %d\n", g_game.name.c_str(), dir.c_str(), (int)at);
-    if (own_layouts || !layout_problems.empty())
-        LOG("[switch] layouts: %d of the game's own (layouts.txt) after the %d built in%s%s\n", own_layouts, layouts::BUILT_IN,
+    if (own_layouts || layouts::game_wide() || !layout_problems.empty())
+        LOG("[switch] layouts: %d of the game's own or a mod's (layouts.txt) after the %d built in%s%s%s\n", own_layouts, layouts::BUILT_IN,
+            layouts::game_wide() ? "; the top screen at 16:9" : "",
             layout_problems.empty() ? "" : "; ", layout_problems.c_str());
     {
         std::string cores;
