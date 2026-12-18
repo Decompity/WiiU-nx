@@ -1,3 +1,5 @@
+<img src="docs/images/icon.png" width="96" align="right" alt="">
+
 # 3ds-nx
 
 Turns **your own** 3DS games into native Nintendo Switch homebrew (NRO) by static recompilation: the game's ARM code

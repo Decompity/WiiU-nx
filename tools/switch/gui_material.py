@@ -863,6 +863,7 @@ class App:
         page.dark_theme = ft.Theme(color_scheme_seed=SEED, use_material3=True)
         page.theme_mode = {'light': ft.ThemeMode.LIGHT, 'dark': ft.ThemeMode.DARK}.get(self.s.get('m_theme'), ft.ThemeMode.SYSTEM)
         page.window.width, page.window.height = 1240, 860
+        page.window.icon = os.path.join(HERE, 'icon.ico')  # (the project's own: make_icon.py)
         page.window.min_width, page.window.min_height = 860, 600
         page.on_resized = self.on_resize
 
