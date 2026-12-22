@@ -835,6 +835,22 @@ def own_icon(path, out_jpg):
     return out_jpg
 
 
+def nacp_names(nacp, title, author):
+    """the title and author in UTF-8, which the console's menus read: nacptool gets its arguments in Windows' ANSI code page, and an é
+    came out as a lone 0xe9 byte (2026-12-08). Each of the 16 languages' entries (0x300 bytes: the name in 0x200, the author in 0x100)
+    is written again here"""
+    with open(nacp, 'r+b') as f:
+        data = bytearray(f.read())
+        for i in range(16):
+            for text, at, room in ((title, i * 0x300, 0x200), (author, i * 0x300 + 0x200, 0x100)):
+                b = text.encode('utf-8')
+                if len(b) >= room:
+                    b = b[:room - 1].decode('utf-8', 'ignore').encode('utf-8')  # (not a character cut in two)
+                data[at:at + room] = b + bytes(room - len(b))
+        f.seek(0)
+        f.write(data)
+
+
 def make_nro(name, elf, title, icon, version, author='3ds-nx'):
     out = f'{WORK}/{name}'
     nacp, nro = f'{out}/{name}.nacp', f'{out}/{name}.nro'
@@ -850,21 +866,7 @@ def make_nro(name, elf, title, icon, version, author='3ds-nx'):
     r = subprocess.run([TOOLS + 'nacptool' + EXE, '--create', title, author, version, nacp], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     if r.returncode:
         sys.exit(r.stdout)
-    # The title and author in UTF-8, which the homebrew menu reads: nacptool gets its arguments in Windows' ANSI code page, and
-    # "game P game P" came out with a lone 0xe9 byte for the é (its Switch 2 NRO, 2026-12-08). Each of the 16 languages' entries
-    # (0x300 bytes: the name in 0x200, the author in 0x100) is written again here.
-    with open(nacp, 'r+b') as f:
-        data = bytearray(f.read())
-        for i in range(16):
-            for text, at, room in ((title, i * 0x300, 0x200), (author, i * 0x300 + 0x200, 0x100)):
-                b = text.encode('utf-8')[:room - 1]
-                while b and (b[-1] & 0xc0) == 0x80:  # (not a character cut in two)
-                    b = b[:-1]
-                if b and b[-1] >= 0xc0:
-                    b = b[:-1]
-                data[at:at + room] = b + bytes(room - len(b))
-        f.seek(0)
-        f.write(data)
+    nacp_names(nacp, title, author)
     cmd = [TOOLS + 'elf2nro' + EXE, elf, nro, f'--nacp={nacp}']
     if icon:
         cmd.append(f'--icon={icon}')

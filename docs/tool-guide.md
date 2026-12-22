@@ -89,6 +89,9 @@ memory.
 Choose the connection (see [Sending to the console](sending.md)), **Test connection**, then **Send port**. The
 game appears in the Homebrew Menu. Open it in application mode (hold R while opening a game) for all the memory.
 
+The **NSP forwarder** puts the game in the HOME menu with the name and icon of the port you built, your own title and picture
+included (**Advanced** in Game). After changing them, build the game again and then make the NSP.
+
 **Saves on the console:** each game has 9 save slots, chosen in the console's start screen options. Here you can back a slot up to
 this PC, restore a backup, copy one slot into another, or delete one. Replacing or deleting backs the slot up first.
 Close the game on the console before you do: a running game writes its save again.
