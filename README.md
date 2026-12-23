@@ -28,7 +28,7 @@ recompiler yet.
 - **Switch and Switch 2 targets:** Switch (`deko3d` and OpenGL) and Switch 2 (`drako3d`, OpenGL over Vulkan, or CPU) as upstream `3ds-nx` defines them.
 - **Mods, textures, and layouts:** planned support for texture packs, custom screen layouts, code patches, and shader caching once a Wii U runtime exists.
 - **Sending to the console:** SD card in PC, FTP, Toronja Transfer, or local folder.
-- **On the console (aspirational):** start screen, per-game settings, save slots, GamePad/second-screen workflows, motion controls, and Mii/amiibo integration where applicable.
+- **On the console (aspirational):** start screen, per-game settings, save slots, motion controls, and Mii/amiibo integration where applicable.
 
 ## Requirements
 
@@ -57,14 +57,6 @@ On the console: a Switch or Switch 2 that runs homebrew.
 Commercial Wii U games are **not** playable through WiiU-nx yet. The sections below reflect the inherited `3ds-nx`
 architecture and notes on what would need to be re-engineered for Wii U.
 
-### GamePad & second screen (Toronja Link)
-
-[Toronja Link](https://github.com/Olmectron/toronja/tree/link-touch/tools/gameshare/receiver-nx) is a homebrew
-receiver for a second Switch or Switch 2 in the upstream `3ds-nx` ecosystem. Adapting a Wii U GamePad/TV split
-would require custom video/input streaming rather than assuming 3DS dual-screen layouts.
-
-![Screen sharing with Toronja Link](docs/images/toronja-link.png)
-
 ### Local multiplayer
 
 Local wireless and LAN modes in `3ds-nx` target 3DS-to-Switch homebrew ports; Wii U network/local services are
@@ -85,7 +77,6 @@ Upstream companion tools live in [Olmectron/toronja](https://github.com/Olmectro
 
 | App | What it is for |
 |---|---|
-| **[Toronja Link](https://github.com/Olmectron/toronja/tree/link-touch/tools/gameshare/receiver-nx)** | Second-screen receiver in the `3ds-nx` ecosystem |
 | **[Toronja Transfer](https://github.com/Olmectron/toronja/tree/main/tools/transfer-nx)** | Network transfer utility for homebrew builds (see [Sending to the console](docs/sending.md)) |
 
 ## How it works, and the Wii U catch
