@@ -1,6 +1,5 @@
 <img src="docs/images/Logo.png" width="96" align="right" alt="WiiU-nx logo">
 
-
 # WiiU-nx
 
 Experimental fork of [Olmectron/3ds-nx](https://github.com/Olmectron/3ds-nx) exploring whether parts of its builder,
