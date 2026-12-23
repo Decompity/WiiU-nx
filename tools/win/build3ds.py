@@ -295,6 +295,16 @@ def coroutine_switches(game_dir):
         t = call_target(i)
         if t is not None and is_setjmp(t) and any((u := call_target(j)) is not None and is_longjmp(u) for j in range(i + 1, min(i + 17, len(words)))):
             switches += 1
+        # or one function that does both: its registers, sp and lr into r0's buffer, then r1's, and bx lr on the other stack
+        if words[i] & 0xFFDF6000 == 0xE8806000:
+            loaded = False
+            for w in words[i + 1:i + 7]:
+                if w == 0xE12FFF1E:
+                    switches += loaded
+                    break
+                if (w >> 25) & 7 not in (4, 6):
+                    break
+                loaded |= w & 0xFFDF6000 == 0xE8916000
     return switches
 
 

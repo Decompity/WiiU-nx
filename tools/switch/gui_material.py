@@ -3838,7 +3838,7 @@ def example_requirements():
                'C:/devkitPro/msys2/usr/bin/g++.exe'),
             ok('ounce-devkit' + opt, tr('the Switch 2 NRO', 'el NRO de Switch 2'), 'ok'),
             ok('uam2' + opt, tr("a Switch 2 game's shaders compiled on this PC", 'compilar en esta PC los shaders de un juego de Switch 2'), 'uam2 0.1.0 (Mesa 26.3.0 NAK)'),
-            ok('switch-ffmpeg' + tr(' (recommended)', ' (recomendado)'), tr('AAC sound, such as the voices of some games: silent without it (Switch ports)', 'el sonido AAC, como las voces de algunos juegos: sin él quedan en silencio (ports de Switch)'), 'ok'),
+            ok('switch-ffmpeg' + tr(' (recommended)', ' (recomendado)'), tr('AAC sound, such as the voices of some games: silent without it', 'el sonido AAC, como las voces de algunos juegos: sin él quedan en silencio'), 'ok'),
             ok('Pillow' + opt, tr("the game's icon", 'el ícono del juego'), 'ok'),
             ('hacBrewPack' + opt, nsp, False, 'C:/3ds-nx/third_party/nxtools/hacbrewpack.exe',
              [(tr('How to get it', 'Cómo obtenerlo'), ('none',)), (pick, ('none',)), (tr('Page', 'Página'), ('url', ''))]),

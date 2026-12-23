@@ -44,6 +44,15 @@ static u64 boot_ns;
 static std::shared_ptr<Process> self_process = std::make_shared<Process>();
 static std::shared_ptr<ResLimit> self_reslimit = std::make_shared<ResLimit>();
 u32 heap_size, linear_used;
+
+// What the process holds of the application's memory, as the 3DS counts it: its program's pages, its stack and what it has asked for. A
+// game may take all that is left at its start for its heap. It was a round 4 MB for the program: one whose program is 2.2 MB got a heap
+// 1.8 MB smaller than on a 3DS, ran out of it and stopped with a fatal error before its first picture (2026-12-20).
+static u32 memory_used() {
+    const auto pages = [](u32 n) { return (n + 0xFFFu) & ~0xFFFu; };
+    const u32 program = pages(g_game.text_size) + pages(g_game.ro_size) + pages(g_game.data_size + g_game.bss_size) + pages(g_game.stack_size) + 0x1000;
+    return program + heap_size + linear_used;
+}
 #ifndef __WIIU__
 static thread_local Thread *tls_thread;
 #endif
@@ -1173,7 +1182,7 @@ static void svc_locked(CPU *c, u32 imm, Lock &lk) {
         u64 v = 0;
         if (type == 0) {  // memory usage by region
             // what is in use there, not the region's size: taken from the region's size, it leaves a game nothing free
-            const u64 app_used = std::min<u64>(g_game.app_memory, (u64)heap_size + linear_used + 0x00400000);
+            const u64 app_used = std::min<u64>(g_game.app_memory, (u64)memory_used());
             if (param == 1) v = app_used;              // application
             else if (param == 2) v = 0x00A00000;       // system
             else if (param == 3) v = 0x00200000;       // base
@@ -1191,7 +1200,7 @@ static void svc_locked(CPU *c, u32 imm, Lock &lk) {
     case 0x2B: {  // GetProcessInfo(handle=r1, type=r2)
         u32 type = c->r[2];
         u64 v = 0;
-        if (type == 0 || type == 2) v = heap_size + linear_used + 0x00400000;
+        if (type == 0 || type == 2) v = memory_used();
         else if (type == 20) v = mem::FCRAM_PADDR - mem::LINEAR_BASE;  // linear address offset
         c->r[1] = (u32)v;
         c->r[2] = (u32)(v >> 32);
@@ -1257,7 +1266,7 @@ static void svc_locked(CPU *c, u32 imm, Lock &lk) {
             bool limit = imm == 0x39;
             switch (name) {
             case 0: v = limit ? 0x18 : 0x18; break;                                   // priority
-            case 1: v = limit ? g_game.app_memory : heap_size + linear_used + 0x00400000; break;  // commit
+            case 1: v = limit ? g_game.app_memory : memory_used(); break;  // commit
             case 2: v = limit ? 32 : live.size(); break;  // (the ones still running: an ended thread gives its place back)
             case 3: v = limit ? 32 : 8; break;
             case 4: v = limit ? 32 : 8; break;

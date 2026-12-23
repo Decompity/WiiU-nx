@@ -176,11 +176,14 @@ class Analyzer:
 
     def switch8_index(self, t):
         """The index register of RVCT's Thumb switch helper (__ARM_common_switch8_thumb) if the ARM code at t is one, else None:
-            ldrb ip, [lr, #-1]; cmp rI, ip; ldrbhs rI, [lr, ip]; ldrblo rI, [lr, rI]; add ip, lr, rI, lsl #1; bx ip"""
+            ldrb ip, [lr, #-1]; cmp rI, ip; ldrbhs rI, [lr, ip]; ldrblo rI, [lr, rI]; add ip, lr, rI, lsl #1; bx ip
+        (the two loads in either order: the other way in a game of 2011)"""
         w = [self.img.read32(t + 4 * k) for k in range(6)]
         if None in w or w[0] != 0xE55EC001:
             return None
         ri = (w[1] >> 16) & 15
+        if w[2] >> 28 == 3:
+            w[2], w[3] = w[3], w[2]
         want = [0xE150000C | ri << 16, 0x27DE000C | ri << 12, 0x37DE0000 | ri << 12 | ri, 0xE08EC080 | ri, 0xE12FFF1C]
         return ri if ri < 12 and w[1:] == want else None
 
@@ -322,7 +325,8 @@ class Analyzer:
     def thumb_table(self, i):
         """RVCT's Thumb switch on a table of byte (or halfword) offsets right after the jump:
             cmp rI, #n ; bhs default ; movs rX, rI ; add rX, pc ; ldrb rX, [rX, #k] ; adds rX, rX, rX ; add pc, rX
-        (the halfword form indexes with `lsls rX, rI, #1` and loads with ldrh)."""
+        (the halfword form indexes with `lsls rX, rI, #1` and loads with ldrh), or, with the table's address from an adr:
+            cmp rI, #n ; bhs default ; adr rB, table ; ldrb rX, [rB, rI] ; adds rX, rX, rX ; add pc, rX."""
         img = self.img
         a = i.addr
         hw = img.read16(a)
@@ -336,6 +340,26 @@ class Analyzer:
             return None
         if h[0] not in (0x1800 | rx << 6 | rx << 3 | rx, 0x0040 | rx << 3 | rx):  # adds rX, rX, rX / lsls rX, rX, #1
             return None
+        if (h[1] & 0xFE07) == (0x5C00 | rx) and (h[2] & 0xFF00) == (0xA000 | (h[1] >> 3 & 7) << 8):
+            ri, at, n = h[1] >> 6 & 7, (a - 6 + 4 & ~3) + (h[2] & 0xFF) * 4, 0
+            if ri == h[1] >> 3 & 7:
+                return None
+            for back in range(4, 14):
+                p = img.read16(a - 2 * back)
+                if p is None:
+                    break
+                if (p & 0xFF00) == (0x2800 | ri << 8):  # cmp rI, #n, and its bhs
+                    if any((img.read16(f) or 0) & 0xFF00 == 0xD200 or img.read16(f) == 0xD300 for f in range(a - 2 * back + 2, a - 6, 2)):
+                        n = p & 0xFF
+                    break
+            targets = []
+            for idx in range(n):
+                w = img.read16(at + idx & ~1)
+                v = None if w is None else w >> 8 * (at + idx & 1) & 0xFF
+                if v is None or not img.in_text(a + 4 + 2 * v):
+                    return None
+                targets.append((a + 4 + 2 * v) | 1)
+            return targets or None
         if (h[1] & 0xF83F) == (0x7800 | rx << 3 | rx):
             size, k = 1, (h[1] >> 6) & 31
         elif (h[1] & 0xF83F) == (0x8800 | rx << 3 | rx):
@@ -344,23 +368,26 @@ class Analyzer:
             return None
         if h[2] != (0x4478 | rx):  # add rX, pc
             return None
+        first = 5
         if size == 1 and (h[3] & 0xFFC7) == rx:  # movs rX, rI
             ri = (h[3] >> 3) & 7
+        elif size == 1:  # no movs: the index is in rX already
+            ri, first = rx, 4
         elif size == 2 and (h[3] & 0xFFC7) == (0x0040 | rx):  # lsls rX, rI, #1
             ri = (h[3] >> 3) & 7
         else:
             return None
         n = None
-        for back in range(5, 14):
+        for back in range(first, 14):
             p = img.read16(a - 2 * back)
             if p is None:
                 break
             if (p & 0xFF00) == (0x2800 | ri << 8):  # cmp rI, #n
                 q = img.read16(a - 2 * back + 2)
                 # the bhs/bcs to the default case (possibly a few instructions later)
-                for f in range(a - 2 * back + 2, a - 8, 2):
+                for f in range(a - 2 * back + 2, a - (8 if first == 5 else 6), 2):
                     q = img.read16(f)
-                    if q is not None and (q & 0xFF00) == 0xD200:
+                    if q is not None and ((q & 0xFF00) == 0xD200 or q == 0xD300):  # (or a bcc over a b to the default)
                         n = p & 0xFF
                         break
                 break
@@ -613,6 +640,23 @@ class Analyzer:
         if ranges:
             self.log('VFP short vectors: %d stretches of code (%s)' % (len(ranges), ' '.join('%08x' % s for s, _ in ranges)))
 
+    def follows_end(self, key):
+        """whether the instruction before key's is one nothing runs on from: bx, a pop into pc, b. Up to 8 words can be between them,
+        constants or padding: none that would always run"""
+        a = key & ~1
+        if not self.img.in_text(a) or (not key & 1 and a & 3):
+            return False
+        if key & 1:
+            h = self.img.read16(a - 2)
+            return h is not None and ((h & 0xFF87) == 0x4700 or (h & 0xFF00) == 0xBD00)
+        for k in range(1, 10):
+            w = self.img.read32(a - 4 * k)
+            if w is None:
+                break
+            if w >> 28 == 0xE:
+                return (w & 0xFFFFFFF0) == 0xE12FFF10 or (w & 0xFFFF8000) == 0xE8BD8000 or w == 0xE49DF004 or w >> 24 == 0xEA
+        return False
+
     def discover(self):
         img = self.img
         self.find_setjmp()
@@ -630,6 +674,12 @@ class Analyzer:
             d = s.data
             for v in set(struct.unpack_from('<%dI' % (len(d) // 4), d)):
                 if img.in_text(v & ~1):
+                    candidates.add(v)
+            # and in tables with no padding, where a pointer can be at a halfword: only to what follows a return or a jump, as any two
+            # halfwords of text or sound can look like an address
+            n = max(0, (len(d) - 2) // 4)
+            for v in set(struct.unpack_from('<%dI' % n, d, 2)) if n else ():
+                if self.follows_end(v):
                     candidates.add(v)
         done = set()
         gap_done = False
@@ -874,7 +924,7 @@ class Emitter:
                 labels.add(a + i.size) if False else None
         resume = [] if abi else sorted(set(resume))
         labels |= set(resume)
-        fr = self.frame_facts(key, insts, th, start, out_mask)
+        fr = self.fr = self.frame_facts(key, insts, th, start, out_mask)
         regs, vregs, uses_flags, uses_q, uses_ge, uses_fpsr, leaves, unloaded = (
             fr[k] for k in ('regs', 'vregs', 'uses_flags', 'uses_q', 'uses_ge', 'uses_fpsr', 'leaves', 'unloaded'))
         self.cur_regs, self.cur_vregs = regs, vregs
@@ -1118,6 +1168,13 @@ class Emitter:
                     body.append('if (tpc == lr0) { c->pc = tpc; SOR(); return; } c->pc = tpc; SO(); '
                                 'if (%s) __attribute__((musttail)) return rt_dispatch(c, 0); { %s rt_dispatch(c, 0); %s return; }' % (
                                     self.in_safe_c('tpc'), self.KEEP, self.BACK))
+                elif mask_regs(self.fr['out_mask']) & set(range(4, 12)):
+                    # whoever calls this function reads some of r4-r11 back from c->r after it (custom_out), and what it leaves into through
+                    # a register isn't known to be read so and leaves its own values there: called instead, and this function's put back.
+                    # A game of 2012 whose failed checks are followed by their file's name, read here as code that writes r5, drew a layout
+                    # that wasn't there
+                    body.append('if (tpc == lr0) { c->pc = tpc; SOR(); return; } c->pc = tpc; SO(); rt_dispatch(c, 0); %s return;' % ' '.join(
+                        'c->r[%d] = r%d;' % (r, r) for r in sorted(mask_regs(self.fr['out_mask']) & set(range(4, 12)))))
                 else:
                     body.append('if (tpc == lr0) { c->pc = tpc; SOR(); return; } c->pc = tpc; SO(); __attribute__((musttail)) return rt_dispatch(c, 0);')
                 self.stats['indirect_jumps'] += 1

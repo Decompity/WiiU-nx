@@ -46,6 +46,16 @@ try:
     j = gen.Analyzer(image.Image(d), log=lambda *a: None)
     j.img.text.data = j.img.text.data[:0x24] + struct.pack('<I', 0xE1A00000) + j.img.text.data[0x28:]
     assert j.decode(0x100004, 1).kind != JMP, 'a call to another function stays a call'
+    # the helper with its two loads the other way round is the helper too
+    j.img.text.data = j.img.text.data[:0x28] + struct.pack('<2I', 0x37DE3003, 0x27DE300C) + j.img.text.data[0x30:]
+    j.img.text.data = j.img.text.data[:0x24] + struct.pack('<I', 0xE153000C) + j.img.text.data[0x28:]
+    assert gen.Analyzer.switch8_index(j, 0x100020) == 3, 'the helper of another compiler version'
+    # the table's address from an adr: 100000: cmp r0, #3; bhs 100016; adr r3, 10000c; ldrb r3, [r3, r0]; adds r3, r3, r3; add pc, r3;
+    # the offsets at 10000c (2, 3 and 4 halfwords from 10000e), then the cases
+    adr = struct.pack('<6H', 0x2803, 0xD208, 0xA301, 0x5C1B, 0x18DB, 0x449F) + bytes([2, 3, 4, 0]) + struct.pack('<8H', 0, 0x4770, 0x4770, 0x4770, 0x4770, 0x4770, 0, 0)
+    j = gen.Analyzer(image.Image(d), log=lambda *a: None)
+    j.img.text.data = adr + bytes(len(code) - len(adr))
+    assert j.thumb_table(j.decode(0x10000A, 1)) == [0x100013, 0x100015, 0x100017], 'a table found through an adr'
     print('armcc switch: ok')
 finally:
     shutil.rmtree(d, ignore_errors=True)

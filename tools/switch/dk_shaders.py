@@ -82,6 +82,11 @@ def uam2_command():
     return ['wsl'] + (['-d', distro] if distro else []) + ['-e', exe]
 
 
+def uam2_version(out):
+    """uam2's version line in what it printed, or '': WSL can print a warning of its own before it, on its first start"""
+    return next((l.strip() for l in out.replace('\0', '').splitlines() if l.strip().lower().startswith('uam2 ')), '')
+
+
 def uam2_available():
     """uam2's version line when it runs on this PC (in WSL on Windows), else None: the Switch 2's drako3d renderer needs it"""
     cmd = uam2_command() if os.name == 'nt' or shutil.which(os.environ.get('THREEDS_NX_UAM2') or 'uam2') else None
@@ -94,8 +99,8 @@ def uam2_available():
             r = subprocess.run(cmd + ['--version'], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace', timeout=60)
         except (OSError, subprocess.SubprocessError):
             continue
-        line = next((l.strip() for l in r.stdout.replace('\0', '').splitlines() if l.strip()), '')
-        if r.returncode == 0 and line.lower().startswith('uam2'):
+        line = uam2_version(r.stdout)
+        if r.returncode == 0 and line:
             return line.split('. Built')[0]
     return None
 
@@ -275,8 +280,8 @@ def uam_tool():
             r = subprocess.run(cmd + ['--version'], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace', timeout=120)
         except (OSError, subprocess.SubprocessError) as e:
             sys.exit(f'uam2 did not start ({" ".join(cmd)}): {e}')
-        line = next((l.strip() for l in r.stdout.splitlines() if l.strip()), '')
-        if r.returncode or 'uam2' not in line.lower():
+        line = uam2_version(r.stdout)
+        if r.returncode or not line:
             sys.exit(f'uam2 did not start ({" ".join(cmd)}): {r.stdout[-500:]}')
         UAM, UAM_ID = cmd, line.split('. Built')[0]  # ("uam2 0.1.0 (Mesa 26.3.0 NAK)": not its build date, which changes nothing it makes)
         return UAM
@@ -1141,7 +1146,7 @@ def export_shaders(link, tid, out_file, log=print):
                 parts = line.split()
                 if len(parts) == 3:
                     try:
-                        names.add((int(parts[2], 16), 0 if parts[0] == 'f' else 1))
+                        names.add((int(parts[2], 16), 0 if parts[0][0] in 'fF' else 1))
                     except ValueError:
                         pass
         count = from_pack = 0

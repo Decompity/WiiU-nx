@@ -64,7 +64,7 @@ TOOLS = f'{DKP}/tools/bin/'
 PORTLIBS = f'{DKP}/portlibs/switch'  # switch-mesa, switch-libdrm_nouveau, switch-glad: OpenGL for gl_backend.cpp
 
 ARCH = ['-march=armv8-a+crc+crypto', '-mtune=cortex-a57', '-mtp=soft', '-fPIE']
-DEFS = ['-D__SWITCH__']
+DEFS = ['-D__SWITCH__'] + (['-DRECOMP_EMULATOR'] if os.environ.get('RECOMP_EMULATOR') == '1' else [])
 LIBDIRS = [f'-L{PORTLIBS}/lib', f'-L{LIBNX}/lib']
 TARGET = 'switch'
 BACKEND = 'gl'
@@ -440,9 +440,7 @@ def aac_decoder():
     (runtime/audio/dsp_core.cpp, pipe 3) is then port/aac/aac_ffmpeg.cpp, and games that speak through it (a role-playing game's voices
     are AAC) have their sound. Without it those sounds are silence, as before. Only its AAC decoder is linked (ff_aac_decoder, not
     FFmpeg's list of every codec). True when the library has it."""
-    if TARGET != 'switch':
-        return False
-    lib = f'{PORTLIBS}/lib/libavcodec.a'
+    lib = f'{PORTLIBS}/lib/libavcodec.a'  # (the same library on the Switch 2: plain AArch64 code over newlib)
     if not os.path.isfile(lib) or not os.path.isfile(f'{PORTLIBS}/lib/libavutil.a'):
         return False
     r = subprocess.run([A64 + 'nm' + EXE, '-g', '--defined-only', lib], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, errors='replace')
@@ -462,8 +460,6 @@ def build_runtime(name, jobs):
     aac = aac_decoder()
     if aac:
         sources.append(PORT + '/aac/aac_ffmpeg.cpp')
-    elif TARGET != 'switch':
-        print("  (no AAC decoder in a Switch 2 port yet: sounds a game plays as AAC, such as some games' voices, are silent)", flush=True)
     else:
         print("  (no AAC decoder: devkitPro's switch-ffmpeg isn't installed, so sounds a game plays as AAC, such as some games' voices, "
               'are silent. pacman -S switch-ffmpeg adds it)', flush=True)
@@ -722,7 +718,8 @@ def link(name, objs):
     elf = f'{out}/{name}.elf'
     rsp = f'{out}/link.rsp'
     aac = ['-lavcodec', '-lavutil'] if any(o.endswith('aac_ffmpeg.cpp.o') for o in objs) else []
-    cmd = [A64 + 'g++' + EXE, f'-specs={LIBNX}/switch.specs', '-g0'] + ARCH + ['-Wl,--gc-sections', f'@{rsp}'] + LIBDIRS + GL_LIBS + aac + [
+    cmd = [A64 + 'g++' + EXE, f'-specs={LIBNX}/switch.specs', '-g0'] + ARCH + ['-Wl,--gc-sections', f'@{rsp}'] + LIBDIRS + GL_LIBS + aac + (
+        ['-lkaihen'] if TARGET == 'switch2' else []) + [
                                                                            '-lnx', '-lm',
                                                                            f'-Wl,-Map,{out}/{name}.map', '-o', elf]
     # Nothing to link when the last link was of these objects, with this command and these libraries, and no object was compiled

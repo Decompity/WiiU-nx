@@ -14,7 +14,7 @@ The list shows what is ready and what is missing: Python, devkitPro (devkitA64),
 (OpenGL), deko3d and uam (they come with 3ds-nx as sources), a C++ compiler for this PC (g++, which the *Fast* build method needs and which makes the deko3d
 shaders; **Install the Switch packages** adds it to devkitPro's shell), and the optional items (hacBrewPack and `prod.keys` for the NSP forwarder, your 3DS keys for encrypted
 dumps). Each row says **Required**, **Recommended** or **Optional**, by what **Game** has chosen. A build goes on without a
-recommended item, but a game can lose something: switch-ffmpeg gives a Switch port its AAC sound (some games' voices are
+recommended item, but a game can lose something: switch-ffmpeg gives a port its AAC sound (some games' voices are
 silent without it), and the 3DS system files are what a game that uses the shared font or Miis needs to build and start. Of the rest: ounce-devkit is required only for a
 Switch 2 port, deko3d and uam only for a Switch port with deko3d, and the PC's g++ for the *Fast* method or deko3d. uam2 is
 always optional: without it a Switch 2 console compiles the game's shaders while you play. Optional items are only needed for what their row says. Use the button on a row to fix it, then

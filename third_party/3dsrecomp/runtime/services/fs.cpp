@@ -683,6 +683,14 @@ static void romfs_read_delay(IPC &ipc, u32 len, u64 spent_ns) {
     if (on && spent_ns < on_a_3ds) romfs_waited_ns += on_a_3ds - spent_ns, sleep_current(on_a_3ds - spent_ns, *ipc.lk);
 }
 
+// Making or deleting a whole save takes a 3DS a moment, and the thread that asked waits meanwhile. Answered at once, a game that does it in
+// a thread of its own saw that thread end before the one that started it had gone on: it noted "under way" over the "done" and waited for
+// the end for ever, on its "creating the game data" screen (2026-12-20). The thread sleeps after the reply, as after a read.
+static void save_made_delay(IPC &ipc) {
+    static const bool on = !getenv("RECOMP_FS_DELAY") || atoi(getenv("RECOMP_FS_DELAY")) != 0;
+    if (on) sleep_current(50000000, *ipc.lk);
+}
+
 static std::string archive_dir(u32 id, const LowPath &p) {
     std::string root = save_data_root();
     switch (id) {
@@ -1110,8 +1118,12 @@ struct FsUser : Service {
                 fs->gamedata = true;
                 fs->fd = open((g_game.dir + "/update_romfs.bin").c_str(), O_RDONLY);
                 fs->update_romfs = true;
-                VLOG("[fs] SelfNCCH update RomFS -> %s\n", fs->fd >= 0 ? "ok" : "missing");
-                if (fs->fd < 0) return ERR_NOT_FOUND;
+                VLOG("[fs] SelfNCCH update RomFS -> %s\n", fs->fd >= 0 ? "ok" : "missing: the game's own");
+                // Without an update, the game's own RomFS: a game that always opens its update's (a fighting game of 2014) ends on any error
+                if (fs->fd < 0) {
+                    fs->romfs = true;
+                    fs->gamedata = fs->update_romfs = false;
+                }
             } else if (p.data.size() >= 4 && p.word(0) != 0) {
                 LOG("[fs] SelfNCCH open of non-RomFS section %u\n", p.word(0));
                 return ERR_NOT_FOUND;
@@ -1303,6 +1315,7 @@ struct FsUser : Service {
             LOG("[fs] formatted save data at %s\n", d.c_str());
             save_changed(d);
             ipc.ok();
+            save_made_delay(ipc);
             break;
         }
         case 0x0845: {  // GetFormatInfo(archive id, path type, size, desc, ptr)
@@ -1320,11 +1333,15 @@ struct FsUser : Service {
             break;
         }
         case 0x0851:    // CreateExtSaveData(info: media type, save id u64, unknown; directories, files, size limit u64, icon size, [icon])
-        case 0x0852: {  // DeleteExtSaveData(info)
+        case 0x0852:    // DeleteExtSaveData(info)
+        // The forms before system version 5, with the counts in the same places. Unanswered, a game of 2012 was told its extra data was made
+        // and asked to make it again at every start (2026-12-20).
+        case 0x0830:    // CreateExtSaveData(media type, save id u64, icon size, directories, files, [icon])
+        case 0x0835: {  // DeleteExtSaveData(media type, save id's low word)
             char b[64];
-            snprintf(b, sizeof b, "/extdata/%08x%08x", ipc[3], ipc[2]);
+            snprintf(b, sizeof b, "/extdata/%08x%08x", ipc.cmd() == 0x0835 ? 0 : ipc[3], ipc[2]);
             const std::string d = save_data_root() + b;
-            if (ipc.cmd() == 0x0852) {  // what a game does before it makes its extra data anew ("initialize")
+            if (ipc.cmd() == 0x0852 || ipc.cmd() == 0x0835) {  // what a game does before it makes its extra data anew ("initialize")
                 std::error_code ec;
                 SAVE_SETTLE(d, true);
                 fsys::remove_all(d, ec);
@@ -1337,6 +1354,7 @@ struct FsUser : Service {
             }
             save_changed(d);
             ipc.ok();
+            save_made_delay(ipc);
             break;
         }
         case 0x0812:  // GetFreeBytes

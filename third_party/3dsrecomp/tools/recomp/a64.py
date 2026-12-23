@@ -1460,7 +1460,13 @@ class Fn:
                 self.out.append(other + ':')
                 self.e('str %s, [x19, #%d]' % (TPC, O_PC))
                 self.SO()
-                self.tail('rt_dispatch', 0)
+                back = gen_mask_regs(self.fr['out_mask']) & set(range(4, 12))
+                if back:  # its callers read these back from the CPU: what this leaves into isn't known to keep them there (emit.cpp, hands_back)
+                    self.call('rt_dispatch')
+                    self.store_regs(self.regs_in(back))
+                    self.ret_plain()
+                else:
+                    self.tail('rt_dispatch', 0)
         elif k == SVC:
             self.SO()
             self.mov_imm('w16', i.addr + i.size)

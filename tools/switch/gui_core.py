@@ -32,7 +32,7 @@ import webbrowser
 import zipfile
 import zlib
 
-VERSION = '0.9.0'  # the tool's release (0.x.y: y for small updates, x for larger ones)
+VERSION = '0.9.1'  # the tool's release (0.x.y: y for small updates, x for larger ones)
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 HOME = os.path.join(os.path.expanduser('~'), '.3ds-nx')
@@ -260,7 +260,8 @@ def check_items(s):
                   tr("the Fast build method, and deko3d's shaders", 'el método de compilación Rápido, y los shaders de deko3d'),
                   bool(cxx), cxx or cxx_none, cxx_fix))
     # the Switch 2's devkit, beside devkitPro's: libounce (libnx's place) and OunceVK (OpenGL)
-    need2 = [dkp_path(s, 'libounce', 'lib', 'libnx.a'), dkp_path(s, 'libounce', 'switch2_rules'), dkp_path(s, 'portlibs', 'switch2', 'lib', 'libEGL.a')]
+    need2 = [dkp_path(s, 'libounce', 'lib', 'libnx.a'), dkp_path(s, 'libounce', 'switch2_rules'), dkp_path(s, 'portlibs', 'switch2', 'lib', 'libEGL.a'),
+             dkp_path(s, 'portlibs', 'switch2', 'lib', 'libkaihen.a')]  # (code made on the console: runtime/gpu/shader_jit.h)
     miss2 = [p for p in need2 if not os.path.isfile(p)]
     opt, page, pick_file = tr(' (optional)', ' (opcional)'), tr('Page', 'Página'), tr('Choose file…', 'Elegir archivo…')
     items.append(('ounce-devkit' + ('' if target == 'switch2' else opt), tr('the Switch 2 NRO', 'el NRO de Switch 2'), not miss2,
@@ -281,10 +282,9 @@ def check_items(s):
                   [(page, ('url', LINKS['uam2']))]))
     # FFmpeg's AAC decoder (build_switch.aac_decoder): sounds a game plays as AAC, such as some games' voices, are silent without it
     av = [l for l in ('libavcodec.a', 'libavutil.a') if not os.path.isfile(dkp_path(s, 'portlibs', 'switch', 'lib', l))]
-    # (a Switch 2 port has no AAC decoder yet, with or without it: build_switch.aac_decoder)
-    items.append(('switch-ffmpeg' + (opt if target == 'switch2' else recommended),
-                  tr('AAC sound, such as the voices of some games: silent without it (Switch ports)',
-                     'el sonido AAC, como las voces de algunos juegos: sin él quedan en silencio (ports de Switch)'), not av,
+    items.append(('switch-ffmpeg' + recommended,
+                  tr('AAC sound, such as the voices of some games: silent without it',
+                     'el sonido AAC, como las voces de algunos juegos: sin él quedan en silencio'), not av,
                   missing + ', '.join(av) if av else 'ok', pkg_fix))
     try:
         import PIL  # noqa: F401
