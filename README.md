@@ -25,7 +25,7 @@ recompiler yet.
 ## Planned capabilities (target design)
 
 - **One window for everything** (Windows and Linux; macOS experimental): requirement checks, dump/update/DLC/mod inspection, build orchestration, and console transfer.
-- **Switch and Switch 2 targets:** Switch (`deko3d` and OpenGL) and Switch 2 (`drako3d`, OpenGL over Vulkan, or CPU) as upstream `3ds-nx` defines them.
+- **Switch and Switch 2 targets:** Switch (`deko3d` and OpenGL) and Switch 2 (`drako3d`, OpenGL over Vulkan, or CPU) as upstream `WiiU-nx` defines them.
 - **Mods, textures, and layouts:** planned support for texture packs, custom screen layouts, code patches, and shader caching once a Wii U runtime exists.
 - **Sending to the console:** SD card in PC, FTP, or local folder.
 - **On the console (aspirational):** start screen, per-game settings, save slots, motion controls, and Mii/amiibo integration where applicable.
