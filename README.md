@@ -1,4 +1,4 @@
-<img src="docs/images/icon.png" width="96" align="right" alt="">
+<img src="docs/images/Logo.png" width="96" align="right" alt="">
 
 # WiiU-nx
 
