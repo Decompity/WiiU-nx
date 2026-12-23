@@ -27,7 +27,7 @@ recompiler yet.
 - **One window for everything** (Windows and Linux; macOS experimental): requirement checks, dump/update/DLC/mod inspection, build orchestration, and console transfer.
 - **Switch and Switch 2 targets:** Switch (`deko3d` and OpenGL) and Switch 2 (`drako3d`, OpenGL over Vulkan, or CPU) as upstream `3ds-nx` defines them.
 - **Mods, textures, and layouts:** planned support for texture packs, custom screen layouts, code patches, and shader caching once a Wii U runtime exists.
-- **Sending to the console:** SD card in PC, FTP, Toronja Transfer, or local folder.
+- **Sending to the console:** SD card in PC, FTP, or local folder.
 - **On the console (aspirational):** start screen, per-game settings, save slots, motion controls, and Mii/amiibo integration where applicable.
 
 ## Requirements
@@ -52,33 +52,6 @@ On the console: a Switch or Switch 2 that runs homebrew.
 4. Inspect `ARCHITECTURE.md`, `phase0/`, `tools/`, and `port/switch/` before changing build pipelines.
 5. For actual Wii U binary work, start with `.rpx` ELF big-endian header/section parsing and isolated PowerPC lifting tests.
 
-## Playing on the console
-
-Commercial Wii U games are **not** playable through WiiU-nx yet. The sections below reflect the inherited `3ds-nx`
-architecture and notes on what would need to be re-engineered for Wii U.
-
-### Local multiplayer
-
-Local wireless and LAN modes in `3ds-nx` target 3DS-to-Switch homebrew ports; Wii U network/local services are
-not implemented here.
-
-![Local multiplayer](docs/images/local-play.png)
-
-### amiibo & peripherals
-
-NFC/amiibo handling in `3ds-nx` hooks into 3DS service stubs. Any Wii U NFC, Pro Controller, or motion mapping
-would need dedicated Cafe OS service translation.
-
-![amiibo](docs/images/amiibo.png)
-
-### Companion apps
-
-Upstream companion tools live in [Olmectron/toronja](https://github.com/Olmectron/toronja):
-
-| App | What it is for |
-|---|---|
-| **[Toronja Transfer](https://github.com/Olmectron/toronja/tree/main/tools/transfer-nx)** | Network transfer utility for homebrew builds (see [Sending to the console](docs/sending.md)) |
-
 ## How it works, and the Wii U catch
 
 Static recompilation translates guest functions ahead of time, with fallback/logging for unresolved indirect
@@ -96,7 +69,7 @@ functions:
 - [Screen layouts](docs/layouts.md): inherited layout system
 - [On the console](docs/on-the-console.md): inherited console behavior notes
 - [When something goes wrong](docs/troubleshooting.md): diagnostics and reporting
-- [Sending to the console](docs/sending.md): SD card, FTP, Toronja Transfer, local folder
+- [Sending to the console](docs/sending.md): SD card, FTP, local folder
 - [Sharing shaders](docs/shaders.md): inherited shader cache notes
 - [Switch port reference](port/switch/README.md) (Spanish): `switch.txt`, CLI, forwarder, `deko3d`, Switch 2
 - [Architecture](ARCHITECTURE.md) and [the Wii U port](docs/wiiu.md): upstream architecture notes
@@ -120,7 +93,7 @@ Full notices are in [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
 - **Your own games only.** Use only dumps from games and consoles you own; do not share or distribute copyrighted binaries, keys, or system files.
 - **Not affiliated with Nintendo.** WiiU-nx is an independent experimental fork, not affiliated with, endorsed by, or sponsored by Nintendo.
 - **Third-party content.** Mods, texture packs, and upstream tools belong to their respective authors.
-- **Network transfers** (FTP, Toronja Transfer) are unauthenticated; use them only on trusted local networks.
+- **Network transfers** (FTP) are unauthenticated; use them only on trusted local networks.
 
 ## License
 
