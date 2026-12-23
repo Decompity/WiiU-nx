@@ -1,9 +1,4 @@
-<table>
-  <tr>
-    <td><h1>WiiU-nx</h1></td>
-    <td align="right"><img src="docs/images/Logo.png" width="96" alt="WiiU-nx logo"></td>
-  </tr>
-</table>
+<img src="docs/images/Logo.png" width="96" align="right" alt="WiiU-nx logo">
 
 # WiiU-nx
 
