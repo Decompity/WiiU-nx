@@ -1,179 +1,135 @@
 <img src="docs/images/icon.png" width="96" align="right" alt="">
 
-# 3ds-nx
+# WiiU-nx
 
-Turns **your own** 3DS games into native Nintendo Switch homebrew (NRO) by static recompilation: the game's ARM code
-is translated to the Switch's own machine code, and the 3DS GPU, audio and services are reimplemented. It is not an
-emulator: each game becomes a program of its own.
+Experimental fork of [Olmectron/3ds-nx](https://github.com/Olmectron/3ds-nx) exploring whether parts of its builder,
+packaging, and Nintendo Switch homebrew workflow can be adapted toward static recompilation experiments for
+**your own** Wii U games: translating Espresso (PowerPC, big-endian) code toward Switch machine code and
+reimplementing Latte GPU, audio, and Cafe OS services. It is **not** an emulator and **not** a working commercial
+recompiler yet.
 
 > [!WARNING]
-> **Use at your own risk.** 3ds-nx is unofficial software provided "as is", with no warranty of any kind. The authors
-> are not responsible for any damage, data loss, lost saves, bricked consoles, bans or other consequences of using it.
-> **Back up your SD card and your saves before you start**, and only use dumps of games you own. See
-> [Disclaimer](#disclaimer).
+> **Experimental / WIP — Use at your own risk.** WiiU-nx is unofficial software provided "as is", with no warranty
+> of any kind. The authors and contributors are not responsible for any damage, data loss, lost saves, bricked
+> consoles, bans, or other consequences of using it. **Back up your SD card and saves before you start**, and only
+> use dumps of games you own. See [Disclaimer](#disclaimer).
 
-![The 3ds-nx window](docs/images/en-home.png)
+![The WiiU-nx window](docs/images/en-home.png)
 
-## What it does
+## Current status
 
-- **One window for everything** (Windows and Linux; macOS experimental): checks the requirements, reads your dump with its update, DLC and mods,
-  builds the port and sends it to the console.
-- **Builds in seconds:** a game's code is translated straight to machine code. The two earlier, much slower methods stay as
-  options.
-- **Switch and Switch 2.** Switch: deko3d (the fastest, the default) and OpenGL in one NRO. Switch 2: drako3d
-  (the default), OpenGL over Vulkan, or CPU.
-- **Texture packs** in the Citra/Azahar format, managed from the window, with no rebuild.
-- **Screen layouts:** eight in every game, plus your own, drawn in the window and sent with no rebuild.
-- **16:9 top screen:** a wider camera in the games 3ds-nx has a patch for, or with your own patch. It can show graphical glitches.
-- **Code mods** (code.ips/.bps, exheader, RomFS) built into the port; RomFS files, IPS/BPS patches and **cheats** from the SD card.
-- **Shaders ready from the first start**, and shareable between your consoles. A shader the card lacks is compiled by the
-  console while you play, on both.
-- **Games on the card, with no build:** cheats, mods, texture packs, layouts and shaders for any game a card has.
-- **Sending to the console** through the SD card in your PC, FTP, Toronja Transfer, or a local folder.
-- **On the console:** a start screen with the game's 3D banner and jingle and its settings (save slot, resolution,
-  layout, language, New 3DS mode for games that use the C-stick and ZL/ZR), buttons you can touch, and an in-game menu
-  per game.
-- **What the games can use:** amiibo, local multiplayer between consoles (Download Play rooms included), motion
-  controls, the console's own Miis, and a second console as the other screen through Toronja Link. See
-  [Playing on the console](#playing-on-the-console).
+- **Phase 0 / research fork:** inherited from `3ds-nx` (which itself builds on `3dsrecomp` and `3Dii U`, a 3DS-to-Wii U port).
+- **What exists right now:** the `3ds-nx` desktop builder (`builder/`), Switch packaging/transfer flow, and documentation scaffolding.
+- **What is missing:** PowerPC/Espresso static lifting, `.rpx`/`.rpl` relocation handling, Latte GPU/shader translation, and Cafe OS runtime stubs.
+
+## Planned capabilities (target design)
+
+- **One window for everything** (Windows and Linux; macOS experimental): requirement checks, dump/update/DLC/mod inspection, build orchestration, and console transfer.
+- **Switch and Switch 2 targets:** Switch (`deko3d` and OpenGL) and Switch 2 (`drako3d`, OpenGL over Vulkan, or CPU) as upstream `3ds-nx` defines them.
+- **Mods, textures, and layouts:** planned support for texture packs, custom screen layouts, code patches, and shader caching once a Wii U runtime exists.
+- **Sending to the console:** SD card in PC, FTP, Toronja Transfer, or local folder.
+- **On the console (aspirational):** start screen, per-game settings, save slots, GamePad/second-screen workflows, motion controls, and Mii/amiibo integration where applicable.
 
 ## Requirements
 
-3ds-nx **includes no games, keys or Nintendo files**. You need:
+WiiU-nx **includes no games, keys, or Nintendo files**. Target requirements (inherited from `3ds-nx`, pending Wii U lifter integration):
 
 | What | For |
 |---|---|
-| Your own dumps (`.3ds`, `.cci`, `.cia`), plus update and DLC if you have them | The game |
-| `boot9.bin` and `seeddb.bin` from your 3DS | Encrypted dumps only |
-| System files from your 3DS (shared font, Mii) | Most games load some of them from the console: a GodMode9 script copies them ([how](docs/tool-guide.md#3ds-system-files)) |
-| `prod.keys` from your Switch | Only for the NSP forwarder (a HOME menu icon) |
+| Your own Wii U dumps (`.wud`/`.wux`/extracted `.rpx` + `code`/`content`/`meta`), plus updates and DLC if you have them | Future game builds (unimplemented) |
+| Wii U system/title keys or dump metadata (handled locally by you) | Decrypting/extracting your own dumps |
+| Cafe OS / system font & Mii assets from your own console | Future runtime parity (unimplemented) |
+| `prod.keys` from your Switch | Only for NSP forwarders (a HOME menu icon) |
 
-On the PC: Windows 10 or later, Linux, or macOS (experimental), with Python 3.10+ and devkitPro. The window checks all of this
-and tells you what is missing. On Linux and macOS also a C++ compiler for the PC (`sudo apt install g++` or your
-distribution's; `xcode-select --install` on macOS), and devkitPro through its own pacman
-([devkitPro's guide](https://devkitpro.org/wiki/devkitPro_pacman)). The Wii U builder (`builder/`) is Windows only.
+On the PC: Windows 10 or later, Linux, or macOS (experimental), with Python 3.10+, a C++ compiler, and devkitPro (see [devkitPro's guide](https://devkitpro.org/wiki/devkitPro_pacman)). The builder (`builder/`) is Windows-oriented in the upstream layout.
 On the console: a Switch or Switch 2 that runs homebrew.
 
-## Quick start
+## Quick start (fork scaffolding)
 
 1. **Back up** your SD card and your saves.
-2. Double-click **`3ds-nx.bat`** (Windows), or run **`./3ds-nx.sh`** (Linux) or open **`3ds-nx.command`** (macOS).
-   The first time it installs the window's library (Flet; on Linux and macOS in `~/.3ds-nx/venv`, which needs
-   Python's venv module: `sudo apt install python3-venv` on Debian and Ubuntu). On Linux the window needs GTK 3
-   (`sudo apt install libgtk-3-0`).
-3. **Home:** install whatever the list says is missing, then **Check again**.
-4. **Game:** choose your dump, optionally its update, DLC and mods, then **Build**.
-5. **Console:** choose how to reach the SD card and **Send port**.
-6. On the console, open the game from the Homebrew Menu (preferably in application mode: hold R while opening a game).
-
-Texture packs: **Textures** section, see [Mods and texture packs](docs/mods-and-textures.md). Your own screen layouts:
-**Layouts** section, see [Screen layouts](docs/layouts.md).
+2. Work on a feature branch (e.g., `git checkout -b wiiu-proto`) rather than assuming `main` builds Wii U games.
+3. Run **`3ds-nx.bat`** (Windows), **`./3ds-nx.sh`** (Linux), or **`3ds-nx.command`** (macOS) only to inspect the inherited builder UI and requirement checks.
+4. Inspect `ARCHITECTURE.md`, `phase0/`, `tools/`, and `port/switch/` before changing build pipelines.
+5. For actual Wii U binary work, start with `.rpx` ELF big-endian header/section parsing and isolated PowerPC lifting tests.
 
 ## Playing on the console
 
-What a port can do once it runs. Each has its section in [On the console](docs/on-the-console.md).
+Commercial Wii U games are **not** playable through WiiU-nx yet. The sections below reflect the inherited `3ds-nx`
+architecture and notes on what would need to be re-engineered for Wii U.
 
-### amiibo
+### GamePad & second screen (Toronja Link)
 
-The console's own NFC reader stands in for the 3DS's. When the game looks for an amiibo the reader opens by itself:
-hold the figure to the right Joy-Con's stick or the middle of the Pro Controller. The game reads the figure and writes
-to it as on a 3DS. A figure with no owner or nickname yet is set up in the console's own amiibo settings, which open
-when the game asks.
-
-![amiibo](docs/images/amiibo.png)
-
-### Local multiplayer
-
-Games with local wireless multiplayer, Download Play rooms included, play between consoles that each run their own
-port of the same game. It works between consoles running 3ds-nx ports, not with a real 3DS. Two ways, chosen in the
-in-game menu (**Advanced options > Local play**):
-
-- **Local wireless** (the default): no router. Both consoles must open the game **as the same title**: the same
-  forwarder (the NSP the tool makes) installed on both, or the Homebrew Menu opened over the same game on both.
-- **Same network**: both consoles on the same Wi-Fi or LAN. Any title will do.
-
-![Local multiplayer](docs/images/local-play.png)
-
-### A second console as the other screen (Toronja Link)
-
-[Toronja Link](https://github.com/Olmectron/toronja/tree/link-touch/tools/gameshare/receiver-nx) is a small homebrew
-app for a second Switch or Switch 2. It shows the game's top or bottom screen, and sends back its touches, buttons,
-motion and amiibo reader, so two consoles work as the 3DS's two screens. The second console needs no game. Turn it on
-from the in-game menu (+ and −): **Share screens**.
-
-- **Same network:** nothing else to set up.
-- **Local wireless** (no router): open Toronja Link from the Album's Homebrew Menu, or as the same title as the game.
+[Toronja Link](https://github.com/Olmectron/toronja/tree/link-touch/tools/gameshare/receiver-nx) is a homebrew
+receiver for a second Switch or Switch 2 in the upstream `3ds-nx` ecosystem. Adapting a Wii U GamePad/TV split
+would require custom video/input streaming rather than assuming 3DS dual-screen layouts.
 
 ![Screen sharing with Toronja Link](docs/images/toronja-link.png)
 
+### Local multiplayer
+
+Local wireless and LAN modes in `3ds-nx` target 3DS-to-Switch homebrew ports; Wii U network/local services are
+not implemented here.
+
+![Local multiplayer](docs/images/local-play.png)
+
+### amiibo & peripherals
+
+NFC/amiibo handling in `3ds-nx` hooks into 3DS service stubs. Any Wii U NFC, Pro Controller, or motion mapping
+would need dedicated Cafe OS service translation.
+
+![amiibo](docs/images/amiibo.png)
+
 ### Companion apps
 
-Both come with each [release](https://github.com/Olmectron/3ds-nx/releases), for the Switch and the Switch 2, and are
-open source in [Olmectron/toronja](https://github.com/Olmectron/toronja):
+Upstream companion tools live in [Olmectron/toronja](https://github.com/Olmectron/toronja):
 
 | App | What it is for |
 |---|---|
-| **[Toronja Link](https://github.com/Olmectron/toronja/tree/link-touch/tools/gameshare/receiver-nx)** | The second console of screen sharing (above) |
-| **[Toronja Transfer](https://github.com/Olmectron/toronja/tree/main/tools/transfer-nx)** | Receives the port from the tool over the network, faster than FTP. See [Sending to the console](docs/sending.md) |
+| **[Toronja Link](https://github.com/Olmectron/toronja/tree/link-touch/tools/gameshare/receiver-nx)** | Second-screen receiver in the `3ds-nx` ecosystem |
+| **[Toronja Transfer](https://github.com/Olmectron/toronja/tree/main/tools/transfer-nx)** | Network transfer utility for homebrew builds (see [Sending to the console](docs/sending.md)) |
 
-### Also
+## How it works, and the Wii U catch
 
-- **Motion controls** from the Joy-Con or Pro Controller, for games that use the 3DS's gyroscope.
-- **Miis:** games get the ones made in the Switch's own Mii editor; the first one is the player's.
-- **New 3DS mode** (start screen > Settings > Controls): the right stick as the C-stick, and ZL/ZR, for games made
-  for them. Turn it on only for games that use them.
-- **9 save slots** per game, and the game's language, chosen before it starts.
+Static recompilation translates guest functions ahead of time, with fallback/logging for unresolved indirect
+targets (`missing_functions.txt` in `3ds-nx`). For Wii U, the catch is much larger than occasional missing
+functions:
 
-## How it works, and its one catch
-
-The game's code is translated on your PC, before it runs. The tool reads the whole program to find every function, and
-finds nearly all of them. Now and then a game reaches code that could only be found while running: it then **keeps
-running**, that code interpreted slowly on the console, and notes the address on the SD card (`missing_functions.txt`).
-
-The fix takes a few minutes and no skill: in **Game**, press **Crashed on the console?**, then **Build** (only what
-changed is compiled) and **Send port** again, and that code runs at full speed. Most games never need it.
-Details in [When something goes wrong](docs/troubleshooting.md).
+- **CPU & endianness:** Espresso (PowerPC, big-endian) vs. Switch ARM64 (little-endian).
+- **GPU & shaders:** Latte GPU command/shader model vs. `deko3d` / OpenGL / `drako3d`.
+- **OS & memory:** Cafe OS threading, IPC, RPL dynamic linking, and Switch RAM budgets.
 
 ## Documentation
 
-- [Using the tool](docs/tool-guide.md): every section of the window, step by step
-- [Mods and texture packs](docs/mods-and-textures.md): what needs a rebuild and what doesn't
-- [Screen layouts](docs/layouts.md): the eight every game has, and how to make your own
-- [On the console](docs/on-the-console.md): start screen, in-game menu, controls, local play, Miis, amiibo, screen
-  sharing
-- [When something goes wrong](docs/troubleshooting.md): a game that closes (missing code), looks wrong or runs slow, and
-  how to report it
+- [Using the tool](docs/tool-guide.md): inherited builder UI reference
+- [Mods and texture packs](docs/mods-and-textures.md): inherited asset/patch notes
+- [Screen layouts](docs/layouts.md): inherited layout system
+- [On the console](docs/on-the-console.md): inherited console behavior notes
+- [When something goes wrong](docs/troubleshooting.md): diagnostics and reporting
 - [Sending to the console](docs/sending.md): SD card, FTP, Toronja Transfer, local folder
-- [Sharing shaders](docs/shaders.md) between your consoles
-- [Switch port reference](port/switch/README.md) (Spanish): `switch.txt`, command line, forwarder, deko3d, Switch 2
-- [Architecture](ARCHITECTURE.md) and [the Wii U port](docs/wiiu.md) this project comes from
+- [Sharing shaders](docs/shaders.md): inherited shader cache notes
+- [Switch port reference](port/switch/README.md) (Spanish): `switch.txt`, CLI, forwarder, `deko3d`, Switch 2
+- [Architecture](ARCHITECTURE.md) and [the Wii U port](docs/wiiu.md): upstream architecture notes
 
 ## Built on
 
-- **[3dsrecomp](https://github.com/nathsou/3dsrecomp)** by Nathan Soufflet (EUPL-1.2): the recompiler and runtime.
-- **[3Dii U](https://github.com/J-Glitch2502/3dii-u)**: the Wii U port this one starts from.
-- **[devkitPro](https://devkitpro.org/)**, libnx, switch-mesa, **[deko3d](https://github.com/devkitPro/deko3d)** and
-  **[UAM](https://github.com/devkitPro/uam)**.
-- **[drako3d](https://github.com/ouncebrew/drako3d)** by PalindromicBreadLoaf (Zlib): deko3d's API on the Switch 2.
+- **[3ds-nx](https://github.com/Olmectron/3ds-nx)** by Olmectron (EUPL-1.2): upstream fork base.
+- **[3dsrecomp](https://github.com/nathsou/3dsrecomp)** by Nathan Soufflet (EUPL-1.2): upstream 3DS recompiler and runtime.
+- **[3Dii U](https://github.com/J-Glitch2502/3dii-u)**: upstream Wii U port referenced by `3ds-nx` (converts 3DS games to Wii U, not a Wii U-to-Switch recompiler).
+- **[devkitPro](https://devkitpro.org/)**, libnx, switch-mesa, **[deko3d](https://github.com/devkitPro/deko3d)**, and **[UAM](https://github.com/devkitPro/uam)**.
+- **[drako3d](https://github.com/ouncebrew/drako3d)** by PalindromicBreadLoaf (Zlib): `deko3d`-compatible API for Switch 2.
 
 Full notices are in [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
 
+> Sincere appreciation to **Olmectron** for their remarkable work on `3ds-nx`. If any code from your repository has been incorporated without proper attribution, please notify me and I will rectify it promptly.
+
 ## Disclaimer
 
-- **No warranty.** The software is provided "as is", without warranty of any kind. You use it at your own risk. The
-  authors and contributors are not liable for any damage to your hardware, software or data, lost saves, corrupted SD
-  cards, console bans, or any other harm resulting from its use.
-- **Your own backups.** Keep backups of your SD card, saves and NAND before installing or running homebrew. Running
-  homebrew on a console may carry risks of its own; follow the instructions of the tools you use for that.
-- **Your own games only.** Use only dumps you made yourself from games and consoles you own. A built port contains
-  code from your game: it is for your own consoles, **do not share or distribute it**, and do not share keys, dumps or
-  system files.
-- **Not affiliated with Nintendo.** 3ds-nx is an independent project, not affiliated with, endorsed or sponsored by
-  Nintendo. "Nintendo Switch", "Nintendo 3DS" and other names are trademarks of their respective owners, used only to
-  describe compatibility.
-- **Mods are third-party content.** Mods and texture packs belong to their authors and come with their own terms;
-  3ds-nx only applies them to your own copy.
-- **Network transfers** (FTP, Toronja Transfer) have no password: use them only on a local network you trust.
+- **No warranty.** The software is provided "as is", without warranty of any kind. You use it at your own risk. The authors and contributors are not liable for hardware damage, data loss, lost saves, corrupted SD cards, console bans, or other harm.
+- **Your own backups.** Back up your SD card, saves, and NAND before running homebrew.
+- **Your own games only.** Use only dumps from games and consoles you own; do not share or distribute copyrighted binaries, keys, or system files.
+- **Not affiliated with Nintendo.** WiiU-nx is an independent experimental fork, not affiliated with, endorsed by, or sponsored by Nintendo.
+- **Third-party content.** Mods, texture packs, and upstream tools belong to their respective authors.
+- **Network transfers** (FTP, Toronja Transfer) are unauthenticated; use them only on trusted local networks.
 
 ## License
 
