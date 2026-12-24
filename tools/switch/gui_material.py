@@ -23,7 +23,7 @@ sys.path.insert(0, HERE)
 import gui_core as core  # noqa: E402
 
 SEED = '#E65100'  # a deep teal: the seed every Material colour of the window is made from
-SECTIONS = ('inicio', 'juego', 'consola', 'tarjeta', 'layouts', 'texturas', 'shaders', 'ajustes', 'ayuda')
+SECTIONS = ('inicio', 'juego', 'consola', 'layouts', 'texturas', 'shaders', 'ajustes', 'ayuda')
 LY_K = 0.625  # the Layouts editor's picture: 1280x720 at this scale
 LY_W, LY_H = 800, 450
 LY_TOP, LY_BOTTOM = '#3B82F6', '#F59E0B'
@@ -50,11 +50,11 @@ STRINGS = {'en': {
     'home_intro': ('Turns your own WiiU dumps into native Switch homebrew (NRO) by static recompilation. '
                    'Three steps: check what is needed here, build your game and send it to the console.'),
     'home_go_game': 'Build a game', 'home_go_console': 'Send to the console',
-    'req_title': 'Requirements', 'req_sub': 'What is required goes by the console, renderer and build method chosen in Game. Recommended items are not needed to build, but a game can lose something without them. Optional items are only needed for what their row says.',
+    'req_title': 'Requirements', 'req_sub': 'Optional items are only needed for what their row says.',
     'req_recheck': 'Check again', 'req_devkitpro': 'devkitPro in',
     'req_all_ok': 'Everything needed to build is installed.',
     'req_missing': 'Something required is missing: use the button on its row, then "Check again".',
-    'req_for': 'for {use}', 'req_optional': 'Optional', 'req_required': 'Required', 'req_recommended': 'Recommended',
+    'req_for': 'for {use}', 'req_optional': 'Optional',
     'req_dump_note': 'The dump can be encrypted if you have boot9.bin and seeddb.bin from your WiiU (Settings); if not, decrypt it first with GodMode9.',
     'req_decrypt_page': 'Dump decryptor',
     'req_ok_count': '{ok} of {n} ready',
@@ -65,19 +65,18 @@ STRINGS = {'en': {
     'need_dkp_first': 'Install devkitPro first: its installer brings the console for the packages.',
     'sysarc_pick': 'The 0004009b folder GodMode9 copied from your WiiU (or Azahar\'s user folder)',
     'sysarc_task': 'System files', 'installing': 'Installing {what}',
-    'gm9_pick': "Your WiiU's SD card (the GodMode9 script goes to its gm9/scripts)", 'gm9_task': 'GodMode9 script',
     # game
     'game_title': 'Build a game', 'game_sub': 'Your own dump, or a game already extracted in games/<name>.',
     'game_card': 'Your game', 'game_card_sub': 'Its name and icon come from the dump itself.',
     'game_pick_dump': 'Choose dump…', 'game_pick_folder': 'Choose extracted folder…',
-    'game_none': 'No game chosen', 'game_none_hint': 'A .WiiU, .cci, .cia, .cxi or .app of your own, or a games/<name> folder.',
+    'game_none': 'No game chosen', 'game_none_hint': 'A .wud, .wux, .wua or .app of your own, or a games/ folder.',
     'game_reading': 'Reading the game…',
     'game_short': 'Short name', 'game_short_hint': 'lowercase, digits or _',
     'game_kind_dump': 'Dump', 'game_kind_folder': 'Extracted folder', 'game_encrypted': 'Encrypted', 'game_extracted': 'Already extracted',
     'extras_title': 'Update, DLC and mods',
     'extras_folder_note': ('To add an update, DLC or mods that are built in, choose the game\'s dump (it is extracted again with '
                            'them). With an extracted folder only what goes to the card (texture packs) can be added.'),
-    'extra_update': 'Update', 'extra_dlc': 'DLC', 'extra_mod': 'Mods and cheats',
+    'extra_update': 'Update', 'extra_dlc': 'DLC', 'extra_mod': 'Mods',
     'extra_found': 'Found in the same folder', 'extra_found_dlc': 'Found in the same folder',
     'extra_none_update': 'None in the game\'s folder', 'extra_none_dlc': 'None in the game\'s folder',
     'extra_pick': 'Choose…', 'extra_remove': 'Remove',
@@ -91,7 +90,7 @@ STRINGS = {'en': {
     'step_cardmods': 'Prepare the mods for the card',
     'target_title': 'Console', 'target_switch': 'Switch (original)', 'target_switch2': 'Switch 2',
     'target_switch_desc': 'Switch, Switch Lite and OLED: OpenGL or deko3d.',
-    'target_switch2_desc': 'Needs ounce-devkit (Home). The NRO is named <name>-switch2.nro: drako3d (the default) and OpenGL through Zink. With uam2 on this PC the game\'s shaders are compiled here; without it, the console compiles them while you play.',
+    'target_switch2_desc': 'Needs ounce-devkit (Home). The NRO is named <name>-switch2.nro; the Switch 2 uses OpenGL.',
     'renderer_title': 'Renderer',
     'renderer_both': 'Both (recommended): choose at start',
     'renderer_both_desc': 'Builds both. Before the game, a screen lets you switch between them.',
@@ -105,39 +104,7 @@ STRINGS = {'en': {
     'start_icon': "The game's icon",
     'start_desc': ("What the screen before the game shows, as a WiiU's HOME Menu: the game's 3D banner, moving, or its icon on a plate of "
                    "glass. The banner's jingle plays with either. Both are on the card: the game's menu (Advanced) changes it later."),
-    'loads_title': 'Loads',
-    'loads_WiiU': 'As on a WiiU',
-    'loads_2x': '2x',
-    'loads_4x': '4x',
-    'loads_max': 'Fastest',
-    'loads_desc': ("How long the game's loads take until the player chooses on the console (the screen before the game, or the game's "
-                   "menu, Advanced). As on a WiiU is how the game was made for; a game that loads while it plays may misbehave with the "
-                   "faster ones."),
-    'fps60_title': 'Frames in between',
-    'fps60_off': 'Off', 'fps60_30': '30 fps, drops filled', 'fps60_30all': '30 fps, forced', 'fps60_on': '60 fps, from 30',
-    'fps60_drops': '60 fps, drops filled', 'fps60_120': 'Up to 120 fps',
-    'fps60_desc': ('Frames made between the game\'s own, its models moved part of the way. 30 fps, drops filled: those that a game of 30 '
-                   'misses. 30 fps, forced: 30 always, up to three made frames for each of the game\'s. 60 fps, from 30: one between each '
-                   'two of a game that runs at 30. 60 fps, drops filled: also those that a game of 60 misses. Up to 120: Switch 2 only, '
-                   'where the screen runs at 120 Hz. The picture comes later and the GPU draws the top screen again for each made frame. '
-                   'Off by default; the game\'s menus change it later.'),
-    'fps60_warn': 'Made frames can show graphical glitches: flicker, or parts out of place.',
-    'fsr_title': 'FSR 1',
-    'fsr_off': 'Off', 'fsr_light': 'Light', 'fsr_on': 'Full', 'fsr_sharp': 'Full, sharper',
-    'fsr_desc': ('The GPU enlarges the game\'s picture to the screen\'s with AMD\'s filter, with cleaner edges than the plain one. Light looks '
-                 'close to the full one for a good part less of the GPU\'s time: the one to try first on a Switch 1. It does something only '
-                 'where the picture is enlarged: at 1x or 2x, mostly. The game\'s menus change it later.'),
-    'wide_title': '16:9 for the top screen',
-    'wide_off': 'Off', 'wide_included': 'Included patch', 'wide_own': 'Your own patch', 'wide_layouts': 'The game already does it',
-    'wide_desc': ('A patch that makes the game\'s camera wider, so the top screen fills the picture and shows more at the sides. '
-                  'The game gets two layouts over the whole picture: the top screen alone, and with the bottom one small in a corner. The included patch is on only in those and in your own layouts with a 16:9 top screen; every other layout shows the game as it was made. With the other two choices every layout\'s top screen is 16:9. Your own: a code .ips or .bps, or the mod that has it. '
-                  'The game already does it: for one that has 16:9 in its own options, or from a mod. It is built in: build the game again '
-                  'after changing it.'),
-    'wide_warn': 'A wider picture can show graphical glitches, mostly at the sides.',
-    'wide_switch': '16:9 patch for this game (adds the two 16:9 layouts)', 'wide_yes': 'WiiU-nx has a patch for this game: it is on unless you turn it off.', 'wide_other': 'WiiU-nx has a patch for this game, but for another version of it.',
-    'wide_no': 'WiiU-nx has no patch for this game: you can add your own.', 'wide_pick': 'Choose patch…', 'wide_mine': 'Your patch: {name}',
-    'wide_need': 'Choose your 16:9 patch first.', 'wide_need_game': 'Choose a game to see whether there is a patch for it.',
-    'renderer_s2_note': 'On Switch 2 the game has both renderers: drako3d (deko3d\'s twin, the default) and OpenGL. Its start screen chooses.',
+    'renderer_s2_note': 'On Switch 2 the game uses OpenGL: deko3d is for the original Switch only.',
     'shaders_title': 'Shaders',
     'shaders_switch': 'Compile shaders on this PC (recommended)',
     'shaders_desc': ('The first time for a game takes several minutes; after that only what changed is compiled. Even so, the first play '
@@ -145,12 +112,9 @@ STRINGS = {'en': {
     'shaders_gl_note': 'deko3d only: OpenGL compiles its shaders on the console.',
     'adv_title': 'Advanced', 'adv_sub': 'Threads, generated code, optimization, title, icon and work folder',
     'adv_jobs': 'Build threads: {n}', 'adv_gen': 'Generated C code', 'adv_gen_auto': 'Automatic (gen_mixed)',
-    'adv_opt': 'Optimization', 'adv_title_f': 'Title in the console\'s menus', 'adv_title_hint': 'the game\'s own if left empty',
+    'adv_opt': 'Optimization', 'adv_title_f': 'Title in the Homebrew Menu', 'adv_title_hint': 'the game\'s own if left empty',
     'adv_icon': 'Icon (JPEG or PNG, fitted to 256×256)', 'adv_icon_hint': 'the game\'s own if left empty',
     'adv_work': 'Work folder', 'adv_work_hint': 'build_switch/ (or THREEDS_NX_WORK) if left empty: a short path',
-    'method_title': 'Build method', 'method_fast': 'Fast', 'method_a64': 'Direct AArch64 (slower)', 'method_gcc': 'gcc (slowest)',
-    'method_desc': ('Fast is the one to use: it makes the game\'s code in seconds. The other two are the earlier methods, kept as options, and are much slower: '
-                    'minutes for a small game, an hour or more for the largest ones with gcc. Choose one only if a game crashes or doesn\'t build with Fast.'),
     'adv_no_gen': 'Don\'t recompile to C', 'adv_no_gen_desc': 'uses the existing C even if the entries change (--no-gen)',
     'adv_entries': 'Find entries again', 'adv_entries_desc': 'find_entries.py and cro_entries.py before building',
     'adv_reextract': 'Extract the dump again', 'adv_reextract_desc': 'even if games/<name> already has code.bin',
@@ -183,14 +147,6 @@ STRINGS = {'en': {
     'q_same': '{name} is already in the queue, waiting: replaced with the options it has now',
     'step_extract': 'Extract', 'step_entries': 'Entries', 'step_cro': 'CRO entries', 'step_build': 'Build', 'step_gl': 'OpenGL',
     'step_dk': 'deko3d', 'step_nsp': 'NSP forwarder', 'step_send': 'Send', 'step_export': 'Export', 'step_import': 'Import',
-    'q_first': 'first build (the longest)', 'q_again': 'built before (quicker)',
-    'build_first': 'First build of this game: everything is made, so it takes the longest (often 20 minutes to over an hour). '
-                   'Building it again later is much quicker.',
-    'build_missing': 'Missing before building: {what}. Install it in Home, press "Check again", then build.',
-    'build_step': 'Step {n} of {total}: {what}', 'build_elapsed': '{t} so far', 'build_eta': 'about {t} left in this step',
-    'build_gen_wait': 'no percentage for this step, but it is working',
-    'build_again': 'Built before: only what changed is compiled again, so it takes less than the first time.',
-    'build_again_tool': 'Built before, but the tool changed since: its part is compiled again (still less than the first time).',
     'phase_gen': 'Recompiling the game to C', 'phase_runtime': 'Building the runtime', 'phase_game': 'Building the game code',
     'phase_link': 'Making the NRO', 'phase_shaders': 'Compiling the shaders', 'phase_ready': 'Preparing the folder for the SD',
     'phase_extract': 'Extracting the dump', 'phase_entries': 'Finding entries',
@@ -250,39 +206,19 @@ STRINGS = {'en': {
     'sh_export': 'Export…', 'sh_import_title': 'Import to a console',
     'sh_import_desc': 'A .WiiUnx-shaders file, added to what the game already has (close the game first).',
     'sh_file': '.WiiUnx-shaders file', 'sh_import': 'Import', 'sh_need_file': 'Choose the .WiiUnx-shaders file.',
-    'sh_sync_title': 'Compile the new shaders',
+    'sh_sync_title': 'Compile the new shaders (deko3d)',
     'sh_sync_desc': ('The ones the game asked for on the console and didn\'t have yet: they are fetched, compiled here and sent back. '
-                     'The next time you open the game it uses them. For Switch and Switch 2, by SD card or FTP.'),
+                     'The next time you open the game it uses them. By SD card or FTP.'),
     'sh_sync': 'Compile the new ones', 'sh_sync_ttx': 'Not with Toronja Transfer: choose SD card or FTP.',
     'sh_unknown': 'Unknown game',
-    'sh_deko_only': ('For deko3d (Switch) and drako3d (Switch 2). Each console\'s shaders only work on its own kind, so a file from a Switch '
-                     'is for another Switch, and one from a Switch 2 for another Switch 2. OpenGL keeps its own cache, which is not shared.'),
+    'sh_deko_only': ('deko3d only, and only between Switch 1 consoles: Switch 2 ports have no deko3d renderer, and these shaders are '
+                     'compiled for the Switch 1\'s GPU. OpenGL keeps its own cache, which is not shared.'),
     'sh_count': '{n} shaders', 'sh_file_info': 'For {game} ({tid}): {n} shaders.',
     'sh_file_bad': 'This is not a shader file from WiiU-nx: {err}', 'sh_target': 'Add them to',
     'sh_target_note': 'Another region of the same game can take them too: pick it here.',
-    # the games on the card
-    'nav_tarjeta': 'SD games',
-    'sg_title': 'Games on the card', 'sg_sub': 'Add cheats, mods, textures, layouts and shaders to any game there: the ones built here, and the ones Toronja Loader plays straight from their .WiiU or .cia.',
-    'sg_list': 'Games', 'sg_list_desc': 'Everything goes to the card: nothing is built. Close the game first.',
-    'sg_read': 'Find games', 'sg_reading': 'Looking for games', 'sg_not_read': 'Press "Find games" to see what the card has.',
-    'sg_empty': 'No games on that card. Toronja Loader\'s go in WiiU-nx/roms (.WiiU, .cia); the ones built here are sent from Console.',
-    'sg_pc': 'Built here', 'sg_direct': 'Toronja Loader', 'sg_new': 'Not opened yet', 'sg_cheats': '{n} cheats', 'sg_layouts': '{n} layouts', 'sg_textures': 'Textures',
-    'sg_textures_of': 'Textures: {name}', 'sg_always': 'Mod always on', 'sg_update': 'Update', 'sg_dlc': 'DLC',
-    'sg_file': 'Add file…', 'sg_dir': 'Add folder…', 'sg_file_tip': 'Cheats (.txt), a layouts.txt, or a mod or texture pack (.zip, .7z, .rar): it goes where it belongs.',
-    'sg_dir_tip': 'A mod or a texture pack, already unpacked.', 'sg_my_layouts': 'My layouts', 'sg_my_layouts_tip': 'The ones ticked in Layouts, into this game.',
-    'sg_no_layouts': 'You have no ticked layouts: make one in Layouts.',
-    'sg_wide_tip': 'The included 16:9 patch, with two layouts: the top screen alone, and with the bottom one in a corner.',
-    'sg_mods': 'Mods (click one to turn it on or off):', 'sg_adding': 'Adding to {name}', 'sg_added': 'Added to {name}. It is there the next time the game starts.',
-    'sg_left': 'Sent, but part of the mod changes the code of the game built here: add it in "Build a game" for that part.',
-    'sg_step_layouts': 'Sending layouts', 'sg_step_wide': '16:9', 'sg_step_mod': 'Changing the mods',
-    'sg_wide_done': '16:9 is on, with its two layouts.', 'sg_wide_off': '16:9 is off.', 'sg_mod_done': 'Done. It counts from the next start.',
-    'sg_first': 'Choose the card or the console above, then find its games.', 'sg_found': '{n} games on the card.',
-    'sg_shaders': 'Shaders', 'sg_shaders_tip': ('Every shader the game\'s files show, compiled on this PC into the game\'s pack on the card, as a port '
-                                             'built here carries them. It takes minutes. An encrypted game needs your WiiU\'s keys on this PC.'),
-    'sg_step_shaders': 'Compiling the shaders of {name}', 'sg_shaders_done': 'Shaders compiled and added to the game\'s pack on the card.',
     # your own screen layouts
     'nav_layouts': 'Layouts',
-    'ly_title': 'Screen layouts', 'ly_sub': 'Where the two screens go on the console: make your own, beside the eight every game has.',
+    'ly_title': 'Screen layouts', 'ly_sub': 'Where the two screens go on the console: make your own, beside the five every game has.',
     'ly_mine': 'Your layouts', 'ly_mine_desc': 'The ticked ones go with the games you build and send.',
     'ly_none': 'None yet. Make one: it starts with both screens side by side.',
     'ly_new': 'New layout', 'ly_copy': 'Copy this one', 'ly_delete': 'Delete this layout',
@@ -296,20 +232,15 @@ STRINGS = {'en': {
     'ly_row': 'In a row', 'ly_column': 'In a column', 'ly_grid': 'In a grid', 'ly_center_h': 'Centre across', 'ly_center_v': 'Centre down',
     'ly_largest': 'As large as fits', 'ly_keep': 'Keep proportion', 'ly_w': 'Width', 'ly_h': 'Height', 'ly_resize': 'Drag to change the size',
     'ly_pick': 'Click a screen', 'ly_no_screens': 'No screens: add one above.',
-    'ly_turn': 'Turn 90°', 'ly_opacity': 'Opacity', 'ly_opacity_tip': 'Less than 100%: the screens behind this one show through it. Bring it to the front to put it over another.',
     'ly_many': ('Three screens or more: fine with the GPU renderer. The software renderer draws each one on the CPU, '
                 'so a game that is already slow there can lose a little speed. Touch works on every bottom screen shown.'),
-    'ly_wide': ('A top screen at 16:9: a game patched for it can show graphical glitches, mostly at the sides. In a game without the '
-                'patch it keeps its own 5:3, or is stretched if you gave it that size by hand.'),
-    'ly_169': '16:9', 'ly_169_tip': 'For the games with a 16:9 patch (Game, 16:9 for the top screen).',
-    'ly_169_games': 'Your games with 16:9: {names}.', 'ly_169_none': 'None of your games has 16:9 on yet: turn it on in Game.',
     'ly_max_screens': 'A layout takes {n} screens at most.',
     'ly_send_title': 'Games already on the console',
     'ly_send_desc': 'Your ticked layouts into every game the console has, with no build: they are there at the game\'s next start.',
-    'ly_send': 'Send layouts', 'ly_send_task': 'Sending layouts', 'ly_send_none': 'There are no games on that console or card.',
+    'ly_send': 'Send layouts', 'ly_send_task': 'Sending layouts', 'ly_send_none': 'None of your games are on that console or card.',
     'ly_send_done': '{m} layouts sent to {n} games.',
-    'ly_game_title': 'Your screen layouts', 'ly_game_desc': 'The ones that go with this build, after the eight every game has.',
-    'ly_game_edit': 'Edit layouts', 'ly_game_none': 'You have made none: the game has its eight. Make your own in Layouts.',
+    'ly_game_title': 'Your screen layouts', 'ly_game_desc': 'The ones that go with this build, after the five every game has.',
+    'ly_game_edit': 'Edit layouts', 'ly_game_none': 'You have made none: the game has its five. Make your own in Layouts.',
     # texture packs
     'nav_texturas': 'Textures',
     'tx_title': 'Texture mods', 'tx_sub': 'Citra or Azahar texture packs: sent once, then turned on or off without building again.',
@@ -324,16 +255,8 @@ STRINGS = {'en': {
     'tx_game': 'Game', 'tx_tid': 'Title ID', 'tx_name': 'Pack name', 'tx_count': '{n} textures',
     'tx_no_textures': 'This mod has no textures.',
     'tx_code_title': 'This mod changes the game\'s code or data',
-    'tx_code': ('That part (code.bin/.ips/.bps, exheader or romfs) isn\'t a texture pack. Its files (romfs) and the patches that fit go to '
-                'the card with "Cheats and mods without a build", below; what changes the game\'s code has to go in with a build.'),
-    'cm_title': 'Cheats and mods without a build', 'cm_desc': ('A .txt of cheat codes ([name] and its lines, as for Gateway or Citra), or a mod: '
-                                                                'its romfs files, IPS/BPS patches to them, and a code.ips/.bps that changes only numbers or data.'),
-    'cm_pick_cheats': 'Cheats…', 'cm_pick_file': 'Mod archive…', 'cm_pick_dir': 'Mod folder…', 'cm_none': 'Nothing chosen.',
-    'cm_names': '{n} cheats: {names}', 'cm_mod': 'A mod with files or patches for the game.',
-    'cm_note': ('Cheats start off: turn each on in the game\'s menu (+ and −), Cheats. The mod is there the next time the game starts. '
-                'The cheats that were on the card are kept beside the new ones.'),
-    'cm_send': 'Send to the console', 'step_cm_send': 'Send cheats or a mod', 'cm_sent': 'On the console. It is there the next time the game starts.',
-    'cm_left': 'Sent, but {left} changes the game\'s code: add the mod to the build for that part.',
+    'tx_code': ('That part (code.bin/.ips/.bps, exheader or romfs) can\'t be applied from here: it has to go in when the port is made, because '
+                'the game\'s code is already recompiled. Add it to the build and build the game again.'),
     'tx_code_also': 'Its textures can still be sent from here.',
     'tx_add_build': 'Add to the build', 'tx_added_build': 'Added to the mods in "Build a game".',
     'tx_added_other': 'Added to the mods in "Build a game"; choose the game {tid} there before building.',
@@ -400,11 +323,11 @@ STRINGS = {'en': {
     'home_intro': ('Convierte tus propios dumps de WiiU en homebrew nativo para Switch (NRO) por recompilación estática. '
                    'Tres pasos: revisa lo que hace falta aquí, compila tu juego y envíalo a la consola.'),
     'home_go_game': 'Compilar un juego', 'home_go_console': 'Enviar a la consola',
-    'req_title': 'Requisitos', 'req_sub': 'Lo obligatorio depende de la consola, el renderer y el método de compilación elegidos en Juego. Lo recomendado no hace falta para compilar, pero sin ello un juego puede perder algo. Lo opcional solo hace falta para lo que dice su fila.',
+    'req_title': 'Requisitos', 'req_sub': 'Lo opcional solo hace falta para lo que dice su fila.',
     'req_recheck': 'Volver a revisar', 'req_devkitpro': 'devkitPro en',
     'req_all_ok': 'Todo lo necesario para compilar está instalado.',
     'req_missing': 'Falta algo necesario: usa el botón de su fila y luego «Volver a revisar».',
-    'req_for': 'para {use}', 'req_optional': 'Opcional', 'req_required': 'Obligatorio', 'req_recommended': 'Recomendado',
+    'req_for': 'para {use}', 'req_optional': 'Opcional',
     'req_dump_note': 'El dump puede estar cifrado si tienes boot9.bin y seeddb.bin de tu WiiU (Ajustes); si no, descífralo antes con GodMode9.',
     'req_decrypt_page': 'Descifrador de dumps',
     'req_ok_count': '{ok} de {n} listos',
@@ -415,7 +338,6 @@ STRINGS = {'en': {
     'need_dkp_first': 'Primero instala devkitPro: su instalador trae la consola para los paquetes.',
     'sysarc_pick': 'La carpeta 0004009b que GodMode9 copió de tu WiiU (o la carpeta de usuario de Azahar)',
     'sysarc_task': 'Archivos de sistema', 'installing': 'Instalando {what}',
-    'gm9_pick': 'La SD de tu WiiU (el script de GodMode9 va a su gm9/scripts)', 'gm9_task': 'Script de GodMode9',
     # game
     'game_title': 'Compilar un juego', 'game_sub': 'Tu propio dump, o un juego ya extraído en games/<nombre>.',
     'game_card': 'Tu juego', 'game_card_sub': 'Su nombre e ícono salen del propio dump.',
@@ -427,7 +349,7 @@ STRINGS = {'en': {
     'extras_title': 'Actualización, DLC y mods',
     'extras_folder_note': ('Para añadir actualización, DLC o mods que se compilan dentro, elige el dump del juego (se extrae de nuevo con '
                            'ellos). Con una carpeta ya extraída solo se añaden los que van a la tarjeta (texture packs).'),
-    'extra_update': 'Actualización', 'extra_dlc': 'DLC', 'extra_mod': 'Mods y trucos',
+    'extra_update': 'Actualización', 'extra_dlc': 'DLC', 'extra_mod': 'Mods',
     'extra_found': 'Encontrada en la misma carpeta', 'extra_found_dlc': 'Encontrado en la misma carpeta',
     'extra_none_update': 'No hay una en la carpeta del juego', 'extra_none_dlc': 'No hay en la carpeta del juego',
     'extra_pick': 'Elegir…', 'extra_remove': 'Quitar',
@@ -441,7 +363,7 @@ STRINGS = {'en': {
     'step_cardmods': 'Preparar los mods para la tarjeta',
     'target_title': 'Consola', 'target_switch': 'Switch (original)', 'target_switch2': 'Switch 2',
     'target_switch_desc': 'Switch, Switch Lite y OLED: OpenGL o deko3d.',
-    'target_switch2_desc': 'Necesita ounce-devkit (Inicio). El NRO queda como <nombre>-switch2.nro: drako3d (el predeterminado) y OpenGL con Zink. Con uam2 en esta PC los shaders del juego se compilan aquí; sin él, la consola los compila mientras juegas.',
+    'target_switch2_desc': 'Necesita ounce-devkit (Inicio). El NRO queda como <nombre>-switch2.nro; en Switch 2 se usa OpenGL.',
     'renderer_title': 'Renderizador',
     'renderer_both': 'Ambos (recomendado): elige al iniciar',
     'renderer_both_desc': 'Compila los dos. Antes del juego, una pantalla deja cambiar entre ellos.',
@@ -456,39 +378,7 @@ STRINGS = {'en': {
     'start_desc': ('Lo que muestra la pantalla antes del juego, como el menú HOME de un WiiU: el banner 3D del juego, en movimiento, o su '
                    'ícono sobre una placa de vidrio. El audio del banner suena con cualquiera. Ambos van en la tarjeta: el menú del juego '
                    '(Avanzado) lo cambia después.'),
-    'loads_title': 'Cargas',
-    'loads_WiiU': 'Como en un WiiU',
-    'loads_2x': '2x',
-    'loads_4x': '4x',
-    'loads_max': 'Lo más rápido',
-    'loads_desc': ('Cuánto tardan las cargas del juego hasta que el jugador elija en la consola (la pantalla antes del juego, o el menú '
-                   'del juego, Avanzado). Como en un WiiU es como se hizo el juego; uno que carga mientras se juega puede fallar con las '
-                   'más rápidas.'),
-    'fps60_title': 'Cuadros intermedios',
-    'fps60_off': 'Apagado', 'fps60_30': '30 fps, sin bajones', 'fps60_30all': '30 fps, forzado', 'fps60_on': '60 fps, desde 30',
-    'fps60_drops': '60 fps, sin bajones', 'fps60_120': 'Hasta 120 fps',
-    'fps60_desc': ('Cuadros creados entre los del juego, con sus modelos movidos a medio camino. 30 fps, sin bajones: los que pierde un juego '
-                   'de 30. 30 fps, forzado: siempre 30, con hasta tres cuadros creados por cada uno del juego. 60 fps, desde 30: uno entre '
-                   'cada dos de un juego que corre a 30. 60 fps, sin bajones: también los que pierde un juego de 60. Hasta 120: solo en '
-                   'Switch 2, donde la pantalla corre a 120 Hz. La imagen llega más tarde y la GPU dibuja otra vez la pantalla de arriba por '
-                   'cada cuadro creado. Apagado por defecto; los menús del juego lo cambian después.'),
-    'fps60_warn': 'Los cuadros creados pueden mostrar glitches gráficos: parpadeos o partes fuera de lugar.',
-    'wide_title': '16:9 en la pantalla superior',
-    'wide_off': 'Apagado', 'wide_included': 'Parche incluido', 'wide_own': 'Tu propio parche', 'wide_layouts': 'El juego ya lo hace',
-    'wide_desc': ('Un parche que hace más ancha la cámara del juego: la pantalla superior llena la imagen y muestra más a los lados. El juego '
-                  'recibe dos layouts a pantalla completa: solo la superior, y con la inferior pequeña en una esquina. El parche incluido se activa solo en esos y en tus layouts con pantalla superior 16:9; los demás muestran el juego como es. Con las otras dos opciones, la pantalla superior de todos los layouts queda en 16:9. Tu propio parche: un .ips o '
-                  '.bps del código, o el mod que lo trae. El juego ya lo hace: para uno que tiene 16:9 en sus opciones o por un mod. Va '
-                  'dentro del juego: vuelve a compilarlo después de cambiarlo.'),
-    'wide_warn': 'Una imagen más ancha puede mostrar glitches gráficos, sobre todo a los lados.',
-    'wide_switch': 'Parche 16:9 para este juego (agrega los dos layouts 16:9)', 'wide_yes': 'WiiU-nx tiene un parche para este juego: va activo a menos que lo apagues.', 'wide_other': 'WiiU-nx tiene un parche para este juego, pero es para otra versión.',
-    'wide_no': 'WiiU-nx no tiene parche para este juego: puedes agregar el tuyo.', 'wide_pick': 'Elegir parche…', 'wide_mine': 'Tu parche: {name}',
-    'wide_need': 'Elige primero tu parche 16:9.', 'wide_need_game': 'Elige un juego para ver si hay un parche para él.',
-    'fsr_title': 'FSR 1',
-    'fsr_off': 'Apagado', 'fsr_light': 'Ligero', 'fsr_on': 'Completo', 'fsr_sharp': 'Completo, más nítido',
-    'fsr_desc': ('La GPU agranda la imagen del juego a la de la pantalla con el filtro de AMD, con bordes más limpios que el normal. El ligero '
-                 'se ve parecido al completo y le cuesta bastante menos a la GPU: el primero que conviene probar en un Switch 1. Solo hace '
-                 'algo donde la imagen se agranda: sobre todo a 1x o 2x. Los menús del juego lo cambian después.'),
-    'renderer_s2_note': 'En Switch 2 el juego lleva los dos renderers: drako3d (el gemelo de deko3d, el predeterminado) y OpenGL. Se elige en su pantalla de inicio.',
+    'renderer_s2_note': 'En Switch 2 el juego usa OpenGL: deko3d es solo para la Switch original.',
     'shaders_title': 'Shaders',
     'shaders_switch': 'Compilar shaders en esta PC (recomendado)',
     'shaders_desc': ('La primera vez para un juego tarda varios minutos; luego solo se compila lo que cambió. Aun así, la primera partida '
@@ -496,12 +386,9 @@ STRINGS = {'en': {
     'shaders_gl_note': 'Solo con deko3d: OpenGL compila sus shaders en la consola.',
     'adv_title': 'Avanzado', 'adv_sub': 'Hilos, código generado, optimización, título, ícono y carpeta de trabajo',
     'adv_jobs': 'Hilos de compilación: {n}', 'adv_gen': 'Código C generado', 'adv_gen_auto': 'Automático (gen_mixed)',
-    'adv_opt': 'Optimización', 'adv_title_f': 'Título en los menús de la consola', 'adv_title_hint': 'el del juego si lo dejas vacío',
+    'adv_opt': 'Optimización', 'adv_title_f': 'Título en el Homebrew Menu', 'adv_title_hint': 'el del juego si lo dejas vacío',
     'adv_icon': 'Ícono (JPEG o PNG, se ajusta a 256×256)', 'adv_icon_hint': 'el del juego si lo dejas vacío',
     'adv_work': 'Carpeta de trabajo', 'adv_work_hint': 'build_switch/ (o THREEDS_NX_WORK) si la dejas vacía: una ruta corta',
-    'method_title': 'Método de compilación', 'method_fast': 'Rápido', 'method_a64': 'AArch64 directo (más lento)', 'method_gcc': 'gcc (el más lento)',
-    'method_desc': ('Rápido es el recomendado: hace el código del juego en segundos. Los otros dos son los métodos anteriores, que siguen como opción, y son bastante más lentos: '
-                    'minutos en un juego chico, una hora o más en los más grandes con gcc. Elige uno solo si un juego se cierra o no compila con Rápido.'),
     'adv_no_gen': 'No recompilar a C', 'adv_no_gen_desc': 'usa el C que ya hay aunque cambien las entradas (--no-gen)',
     'adv_entries': 'Buscar entradas otra vez', 'adv_entries_desc': 'find_entries.py y cro_entries.py antes de compilar',
     'adv_reextract': 'Extraer el dump otra vez', 'adv_reextract_desc': 'aunque games/<nombre> ya tenga code.bin',
@@ -534,14 +421,6 @@ STRINGS = {'en': {
     'q_same': '{name} ya estaba en la cola esperando: se reemplazó con sus opciones actuales',
     'step_extract': 'Extraer', 'step_entries': 'Entradas', 'step_cro': 'Entradas CRO', 'step_build': 'Compilar', 'step_gl': 'OpenGL',
     'step_dk': 'deko3d', 'step_nsp': 'Forwarder NSP', 'step_send': 'Enviar', 'step_export': 'Exportar', 'step_import': 'Importar',
-    'q_first': 'primera compilación (la más larga)', 'q_again': 'ya compilado antes (más rápido)',
-    'build_first': 'Primera compilación de este juego: se hace todo, así que es la que más tarda (a menudo de 20 minutos a más de una hora). '
-                   'Volver a compilarlo después es mucho más rápido.',
-    'build_missing': 'Falta antes de compilar: {what}. Instálalo en Inicio, pulsa «Volver a revisar» y compila.',
-    'build_step': 'Paso {n} de {total}: {what}', 'build_elapsed': 'llevas {t}', 'build_eta': 'faltan unos {t} en este paso',
-    'build_gen_wait': 'este paso no muestra porcentaje, pero está trabajando',
-    'build_again': 'Ya se había compilado: solo se vuelve a compilar lo que cambió, así que tarda menos que la primera vez.',
-    'build_again_tool': 'Ya se había compilado, pero la herramienta cambió desde entonces: su parte se compila de nuevo (aun así, menos que la primera vez).',
     'phase_gen': 'Recompilando el juego a C', 'phase_runtime': 'Compilando el runtime', 'phase_game': 'Compilando el código del juego',
     'phase_link': 'Creando el NRO', 'phase_shaders': 'Compilando los shaders', 'phase_ready': 'Preparando la carpeta para la SD',
     'phase_extract': 'Extrayendo el dump', 'phase_entries': 'Buscando entradas',
@@ -601,39 +480,19 @@ STRINGS = {'en': {
     'sh_export': 'Exportar…', 'sh_import_title': 'Importar a una consola',
     'sh_import_desc': 'Un archivo .WiiUnx-shaders, añadido a lo que el juego ya tenga (cierra el juego antes).',
     'sh_file': 'Archivo .WiiUnx-shaders', 'sh_import': 'Importar', 'sh_need_file': 'Elige el archivo .WiiUnx-shaders.',
-    'sh_sync_title': 'Compilar los shaders nuevos',
+    'sh_sync_title': 'Compilar los shaders nuevos (deko3d)',
     'sh_sync_desc': ('Los que el juego pidió en la consola y aún no tenía: se traen, se compilan aquí y se devuelven. '
-                     'La próxima vez que abras el juego ya los usa. Para Switch y Switch 2, por tarjeta SD o FTP.'),
+                     'La próxima vez que abras el juego ya los usa. Por tarjeta SD o FTP.'),
     'sh_sync': 'Compilar los nuevos', 'sh_sync_ttx': 'Con Toronja Transfer no: elige Tarjeta SD o FTP.',
     'sh_unknown': 'Juego desconocido',
-    'sh_deko_only': ('Para deko3d (Switch) y drako3d (Switch 2). Los shaders de cada consola solo sirven en las de su tipo: un archivo de una '
-                     'Switch es para otra Switch, y uno de una Switch 2 para otra Switch 2. OpenGL tiene su propia caché, que no se comparte.'),
+    'sh_deko_only': ('Solo deko3d, y solo entre consolas Switch 1: los ports de Switch 2 no tienen el renderizador deko3d, y estos shaders '
+                     'están compilados para la GPU del Switch 1. OpenGL tiene su propia caché, que no se comparte.'),
     'sh_count': '{n} shaders', 'sh_file_info': 'Para {game} ({tid}): {n} shaders.',
     'sh_file_bad': 'No es un archivo de shaders de WiiU-nx: {err}', 'sh_target': 'Añadirlos a',
     'sh_target_note': 'Otra región del mismo juego también puede usarlos: elígela aquí.',
-    # the games on the card
-    'nav_tarjeta': 'Juegos SD',
-    'sg_title': 'Juegos en la tarjeta', 'sg_sub': 'Agrega trucos, mods, texturas, layouts y shaders a cualquier juego de ahí: los compilados aquí, y los que Toronja Loader abre directo de su .WiiU o .cia.',
-    'sg_list': 'Juegos', 'sg_list_desc': 'Todo va a la tarjeta: no se compila nada. Cierra antes el juego.',
-    'sg_read': 'Buscar juegos', 'sg_reading': 'Buscando juegos', 'sg_not_read': 'Pulsa «Buscar juegos» para ver lo que tiene la tarjeta.',
-    'sg_empty': 'No hay juegos en esa tarjeta. Los de Toronja Loader van en WiiU-nx/roms (.WiiU, .cia); los compilados aquí se envían desde Consola.',
-    'sg_pc': 'Compilado aquí', 'sg_direct': 'Toronja Loader', 'sg_new': 'Sin abrir todavía', 'sg_cheats': '{n} trucos', 'sg_layouts': '{n} layouts', 'sg_textures': 'Texturas',
-    'sg_textures_of': 'Texturas: {name}', 'sg_always': 'Mod siempre activo', 'sg_update': 'Actualización', 'sg_dlc': 'DLC',
-    'sg_file': 'Agregar archivo…', 'sg_dir': 'Agregar carpeta…', 'sg_file_tip': 'Trucos (.txt), un layouts.txt, o un mod o pack de texturas (.zip, .7z, .rar): va a donde corresponde.',
-    'sg_dir_tip': 'Un mod o un pack de texturas ya descomprimido.', 'sg_my_layouts': 'Mis layouts', 'sg_my_layouts_tip': 'Los marcados en Layouts, a este juego.',
-    'sg_no_layouts': 'No tienes layouts marcados: crea uno en Layouts.',
-    'sg_wide_tip': 'El parche 16:9 incluido, con dos layouts: solo la pantalla superior, y con la inferior en una esquina.',
-    'sg_mods': 'Mods (haz clic en uno para activarlo o desactivarlo):', 'sg_adding': 'Agregando a {name}', 'sg_added': 'Agregado a {name}. Estará la próxima vez que abras el juego.',
-    'sg_left': 'Enviado, pero parte del mod cambia el código del juego compilado aquí: agrégalo en «Compilar un juego» para esa parte.',
-    'sg_step_layouts': 'Enviando layouts', 'sg_step_wide': '16:9', 'sg_step_mod': 'Cambiando los mods',
-    'sg_wide_done': '16:9 activado, con sus dos layouts.', 'sg_wide_off': '16:9 desactivado.', 'sg_mod_done': 'Listo. Cuenta desde el próximo inicio.',
-    'sg_first': 'Elige arriba la tarjeta o la consola y busca sus juegos.', 'sg_found': '{n} juegos en la tarjeta.',
-    'sg_shaders': 'Shaders', 'sg_shaders_tip': ('Todos los shaders que muestran los archivos del juego, compilados en esta PC y agregados al pack del juego en la '
-                                             'tarjeta, como los trae un port compilado aquí. Tarda minutos. Un juego cifrado necesita las claves de tu WiiU en esta PC.'),
-    'sg_step_shaders': 'Compilando los shaders de {name}', 'sg_shaders_done': 'Shaders compilados y agregados al pack del juego en la tarjeta.',
     # your own screen layouts
     'nav_layouts': 'Layouts',
-    'ly_title': 'Layouts de pantallas', 'ly_sub': 'Dónde van las dos pantallas en la consola: crea los tuyos, además de los ocho que trae cada juego.',
+    'ly_title': 'Layouts de pantallas', 'ly_sub': 'Dónde van las dos pantallas en la consola: crea los tuyos, además de los cinco que trae cada juego.',
     'ly_mine': 'Tus layouts', 'ly_mine_desc': 'Los marcados van con los juegos que generas y envías.',
     'ly_none': 'Aún no hay. Crea uno: empieza con las dos pantallas lado a lado.',
     'ly_new': 'Nuevo layout', 'ly_copy': 'Copiar este', 'ly_delete': 'Borrar este layout',
@@ -647,20 +506,15 @@ STRINGS = {'en': {
     'ly_row': 'En fila', 'ly_column': 'En columna', 'ly_grid': 'En cuadrícula', 'ly_center_h': 'Centrar a lo ancho', 'ly_center_v': 'Centrar a lo alto',
     'ly_largest': 'Lo más grande que quepa', 'ly_keep': 'Mantener proporción', 'ly_w': 'Ancho', 'ly_h': 'Alto', 'ly_resize': 'Arrastra para cambiar el tamaño',
     'ly_pick': 'Haz clic en una pantalla', 'ly_no_screens': 'Sin pantallas: añade una arriba.',
-    'ly_turn': 'Girar 90°', 'ly_opacity': 'Opacidad', 'ly_opacity_tip': 'Menos de 100%: las pantallas de atrás se ven a través de esta. Tráela al frente para ponerla sobre otra.',
     'ly_many': ('Tres pantallas o más: sin problema con el renderizador por GPU. El de software dibuja cada una con la CPU, '
                 'así que un juego que ya va lento ahí puede perder un poco de velocidad. El táctil funciona en cada pantalla inferior mostrada.'),
-    'ly_wide': ('Una pantalla superior en 16:9: un juego con parche para eso puede mostrar glitches gráficos, sobre todo a los lados. En un '
-                'juego sin parche conserva su 5:3, o se estira si le diste ese tamaño a mano.'),
-    'ly_169': '16:9', 'ly_169_tip': 'Para los juegos con parche 16:9 (Juego, 16:9 en la pantalla superior).',
-    'ly_169_games': 'Tus juegos con 16:9: {names}.', 'ly_169_none': 'Ninguno de tus juegos tiene 16:9 activado: actívalo en Juego.',
     'ly_max_screens': 'Un layout admite {n} pantallas como máximo.',
     'ly_send_title': 'Juegos que ya están en la consola',
     'ly_send_desc': 'Tus layouts marcados a cada juego que tenga la consola, sin compilar: aparecen la próxima vez que abras el juego.',
     'ly_send': 'Enviar layouts', 'ly_send_task': 'Enviando layouts', 'ly_send_none': 'Ninguno de tus juegos está en esa consola o tarjeta.',
     'ly_send_done': '{m} layouts enviados a {n} juegos.',
-    'ly_game_title': 'Tus layouts de pantallas', 'ly_game_desc': 'Los que van con esta generación, después de los ocho que trae cada juego.',
-    'ly_game_edit': 'Editar layouts', 'ly_game_none': 'No has creado ninguno: el juego trae sus ocho. Crea los tuyos en Layouts.',
+    'ly_game_title': 'Tus layouts de pantallas', 'ly_game_desc': 'Los que van con esta generación, después de los cinco que trae cada juego.',
+    'ly_game_edit': 'Editar layouts', 'ly_game_none': 'No has creado ninguno: el juego trae sus cinco. Crea los tuyos en Layouts.',
     # texture packs
     'nav_texturas': 'Texturas',
     'tx_title': 'Mods de texturas', 'tx_sub': 'Packs de texturas de Citra o Azahar: se envían una vez y se activan o desactivan sin volver a compilar.',
@@ -675,16 +529,8 @@ STRINGS = {'en': {
     'tx_game': 'Juego', 'tx_tid': 'Title ID', 'tx_name': 'Nombre del pack', 'tx_count': '{n} texturas',
     'tx_no_textures': 'Este mod no trae texturas.',
     'tx_code_title': 'Este mod cambia el código o los datos del juego',
-    'tx_code': ('Esa parte (code.bin/.ips/.bps, exheader o romfs) no es un pack de texturas. Sus archivos (romfs) y los parches que sirvan van a '
-                'la tarjeta con «Trucos y mods sin compilar», más abajo; lo que cambia el código del juego tiene que ir en una compilación.'),
-    'cm_title': 'Trucos y mods sin compilar', 'cm_desc': ('Un .txt con trucos ([nombre] y sus líneas, como los de Gateway o Citra), o un mod: sus '
-                                                          'archivos de romfs, parches IPS/BPS para ellos, y un code.ips/.bps que solo cambie números o datos.'),
-    'cm_pick_cheats': 'Trucos…', 'cm_pick_file': 'Mod en archivo…', 'cm_pick_dir': 'Carpeta del mod…', 'cm_none': 'Nada elegido.',
-    'cm_names': '{n} trucos: {names}', 'cm_mod': 'Un mod con archivos o parches para el juego.',
-    'cm_note': ('Los trucos empiezan apagados: se encienden uno por uno en el menú del juego (+ y −), Cheats. El mod está la próxima vez que se '
-                'abra el juego. Los trucos que había en la tarjeta se guardan junto a los nuevos.'),
-    'cm_send': 'Enviar a la consola', 'step_cm_send': 'Enviar trucos o un mod', 'cm_sent': 'Ya está en la consola, para la próxima vez que se abra el juego.',
-    'cm_left': 'Enviado, pero {left} cambia el código del juego: agrega el mod a la compilación para esa parte.',
+    'tx_code': ('Esa parte (code.bin/.ips/.bps, exheader o romfs) no se puede poner desde aquí: tiene que ir al generar el port, porque el '
+                'código del juego ya está recompilado. Agrégalo a la compilación y vuelve a compilar el juego.'),
     'tx_code_also': 'Sus texturas sí se pueden enviar desde aquí.',
     'tx_add_build': 'Agregar a la compilación', 'tx_added_build': 'Agregado a los mods de «Compilar un juego».',
     'tx_added_other': 'Agregado a los mods de «Compilar un juego»; elige ahí el juego {tid} antes de compilar.',
@@ -740,15 +586,6 @@ def set_language(lang):
     global LANG
     LANG = lang if lang in STRINGS else 'en'
     core.LANG = LANG
-
-
-# the Loads choices (build_switch.py --fast-loads): the value kept in the settings, and its text
-# and the in-between frames' (--fps60) and FSR 1's (--fsr), in the order the console's menus have them
-FPS60_CHOICES = (('0', 'fps60_off'), ('4', 'fps60_30'), ('5', 'fps60_30all'), ('1', 'fps60_on'), ('2', 'fps60_drops'), ('3', 'fps60_120'))
-FSR_CHOICES = (('0', 'fsr_off'), ('3', 'fsr_light'), ('1', 'fsr_on'), ('2', 'fsr_sharp'))
-METHOD_CHOICES = (('fast', 'method_fast'), ('a64', 'method_a64'), ('gcc', 'method_gcc'))
-WIDE_CHOICES = (('off', 'wide_off'), ('included', 'wide_included'), ('own', 'wide_own'), ('layouts', 'wide_layouts'))
-LOADS_CHOICES = (('0', 'loads_WiiU'), ('1', 'loads_2x'), ('2', 'loads_4x'), ('3', 'loads_max'))
 
 
 def t(key, **kw):
@@ -851,7 +688,6 @@ class App:
         self.began = time.time()
         self.task_name = ''
         self.game = None
-        self.wide_state, self.wide_name = ('off', 'no'), ''  # (wide_read)
         self.extras = {}
         self.ready = self.s.get('m_ready') or ''
         self.picker_cb = None
@@ -863,7 +699,6 @@ class App:
         page.dark_theme = ft.Theme(color_scheme_seed=SEED, use_material3=True)
         page.theme_mode = {'light': ft.ThemeMode.LIGHT, 'dark': ft.ThemeMode.DARK}.get(self.s.get('m_theme'), ft.ThemeMode.SYSTEM)
         page.window.width, page.window.height = 1240, 860
-        page.window.icon = os.path.join(HERE, 'icon.ico')  # (the project's own: make_icon.py)
         page.window.min_width, page.window.min_height = 860, 600
         page.on_resized = self.on_resize
 
@@ -873,11 +708,10 @@ class App:
         self.build_status_panel()
         self.sections = {}
         self.mod_info = {}  # (a mod's path, the game's title id) -> core.mod_summary
-        self.section_builders = {'inicio': self.build_home, 'juego': self.build_game, 'consola': self.build_console, 'tarjeta': self.build_card_games, 'layouts': self.build_layouts, 'texturas': self.build_textures,
+        self.section_builders = {'inicio': self.build_home, 'juego': self.build_game, 'consola': self.build_console, 'layouts': self.build_layouts, 'texturas': self.build_textures,
                                  'shaders': self.build_shaders, 'ajustes': self.build_settings, 'ayuda': self.build_help}
         icons = {'inicio': (ft.Icons.HOME_OUTLINED, ft.Icons.HOME), 'juego': (ft.Icons.VIDEOGAME_ASSET_OUTLINED, ft.Icons.VIDEOGAME_ASSET),
                  'consola': (ft.Icons.SEND_TO_MOBILE_OUTLINED, ft.Icons.SEND_TO_MOBILE),
-                 'tarjeta': (ft.Icons.SD_STORAGE_OUTLINED, ft.Icons.SD_STORAGE),
                  'layouts': (ft.Icons.DASHBOARD_OUTLINED, ft.Icons.DASHBOARD),
                  'texturas': (ft.Icons.WALLPAPER_OUTLINED, ft.Icons.WALLPAPER),
                  'shaders': (ft.Icons.AUTO_AWESOME_OUTLINED, ft.Icons.AUTO_AWESOME),
@@ -1005,7 +839,7 @@ class App:
             self.sections[key] = self.section_builders[key]()
         elif key == 'inicio':
             self.refresh_requirements()
-        elif key in ('consola', 'tarjeta', 'layouts', 'texturas', 'shaders'):
+        elif key in ('consola', 'layouts', 'texturas', 'shaders'):
             for c in self.conn_pickers:
                 c.refresh()
         elif key == 'juego':
@@ -1155,6 +989,8 @@ class App:
         self.draw_steps(names, 0)
         self.status_set(what + '…', '', None)
         self.out(f'=== {what}')
+        if not self.log_open:
+            self.toggle_log(True)
         self.update()
 
         def run():
@@ -1291,14 +1127,10 @@ class App:
                 icon = ft.Icon(ft.Icons.CHECK_CIRCLE, color=ft.Colors.PRIMARY, size=22)
             elif required:
                 icon = ft.Icon(ft.Icons.CANCEL, color=ft.Colors.ERROR, size=22)
-            elif core.is_recommended(name):
-                icon = ft.Icon(ft.Icons.ERROR_OUTLINE, color=ft.Colors.TERTIARY, size=22)
             else:
                 icon = ft.Icon(ft.Icons.REMOVE_CIRCLE_OUTLINE, color=ft.Colors.OUTLINE, size=22)
             title = ft.Row([ft.Text(label, size=14, weight=ft.FontWeight.W_500)] +
-                           [chip(t('req_recommended'), None, ft.Colors.ON_TERTIARY_CONTAINER, ft.Colors.TERTIARY_CONTAINER) if core.is_recommended(name) else
-                            chip(t('req_optional'), None, ft.Colors.ON_SURFACE_VARIANT, ft.Colors.SURFACE_CONTAINER_HIGHEST) if not required else
-                            chip(t('req_required'), None, ft.Colors.ON_PRIMARY_CONTAINER, ft.Colors.PRIMARY_CONTAINER)],
+                           ([chip(t('req_optional'), None, ft.Colors.ON_SURFACE_VARIANT, ft.Colors.SURFACE_CONTAINER_HIGHEST)] if not required else []),
                            spacing=8, wrap=True)
             text = ft.Column([title, soft(f'{t("req_for", use=use)} · {short_path(detail, 70)}', size=12, no_wrap=True,
                                           overflow=ft.TextOverflow.ELLIPSIS, tooltip=detail)], spacing=2, expand=True)
@@ -1335,7 +1167,7 @@ class App:
                 self.refresh_requirements()
             (self.pick_file if kind == 'pick_file' else self.pick_dir)(got)
         elif kind == 'pip':
-            self.run_task(t('installing', what=action[1]), [('pip', 'proc', ([sys.executable, '-m', 'pip', 'install'] + core.pip_user() + [action[1]], None,
+            self.run_task(t('installing', what=action[1]), [('pip', 'proc', ([sys.executable, '-m', 'pip', 'install', '--user', action[1]], None,
                                                                              t('installing', what=action[1])))], on_done=self.refresh_requirements)
         elif kind == 'devkitpro':
             self.run_task('devkitPro', [('devkitPro', 'fn', lambda task: core.get_devkitpro(self.out, self.download_status))])
@@ -1345,10 +1177,6 @@ class App:
             self.later()
         elif kind == 'ounce':
             self.confirm(t('ounce_confirm_title'), t('ounce_confirm'), self.install_ounce)
-        elif kind == 'hostcxx':  # (off Windows: the system's own compiler, through its package manager)
-            msg = core.open_dkp_console(self.s, core.host_compiler_command())
-            self.out(msg) if msg else None
-            self.later()
         elif kind == 'hacbrewpack':
             def get(task):
                 dest = core.get_hacbrewpack(self.out, self.download_status)
@@ -1360,9 +1188,6 @@ class App:
                           on_done=self.refresh_requirements)
         elif kind == 'keys_ftp':
             self.run_task('prod.keys', [('prod.keys', 'fn', lambda task: core.get_keys(self.s, self.out))], on_done=self.refresh_requirements)
-        elif kind == 'gm9script':
-            self.pick_dir(lambda dest: self.run_task(t('gm9_task'), [(t('gm9_task'), 'fn', lambda task: core.save_gm9_script(dest, self.out))]),
-                          t('gm9_pick'))
         elif kind == 'sysarc':
             self.pick_dir(lambda src: self.run_task(t('sysarc_task'), [(t('step_import'), 'fn', lambda task: core.import_archives(src, self.out))],
                                                     on_done=self.refresh_requirements), t('sysarc_pick'))
@@ -1432,7 +1257,7 @@ class App:
             ft.Row([ft.Icon(ft.Icons.BRUSH_OUTLINED, size=20, color=ft.Colors.ON_SURFACE_VARIANT),
                     ft.Column([ft.Text(t('extra_mod'), size=14, weight=ft.FontWeight.W_500), self.mod_sub], spacing=1, expand=True),
                     ft.TextButton(t('mod_zip'), icon=ft.Icons.FOLDER_ZIP_OUTLINED,
-                                  on_click=lambda e: self.pick_file(self.add_mod, t('extra_mod'), core.MOD_EXTS + ['txt'])),
+                                  on_click=lambda e: self.pick_file(self.add_mod, t('extra_mod'), core.MOD_EXTS)),
                     ft.TextButton(t('mod_folder'), icon=ft.Icons.FOLDER_OPEN_OUTLINED,
                                   on_click=lambda e: self.pick_dir(self.add_mod, t('extra_mod')))],
                    spacing=12, vertical_alignment=ft.CrossAxisAlignment.CENTER),
@@ -1470,46 +1295,12 @@ class App:
         target_card = card(t('target_title'), [self.tg_seg, self.tg_desc], icon=ft.Icons.DEVICES_OTHER_OUTLINED)
         self.renderer_card = card(t('renderer_title'), [self.rd_grid, self.rd_s2], icon=ft.Icons.PALETTE_OUTLINED)
         self.shaders_card = card(t('shaders_title'), [self.sh_switch, self.sh_desc, self.sh_gl], icon=ft.Icons.AUTO_AWESOME_OUTLINED)
-        # how the game's code is built (build_switch.py --fast, --a64 or --gcc)
-        self.md_seg = ft.SegmentedButton(selected={s.get('m_build') or 'fast'}, allow_empty_selection=False, show_selected_icon=True,
-                                         segments=[ft.Segment(v, label=ft.Text(t(k))) for v, k in METHOD_CHOICES],
-                                         on_change=lambda e: (self.set('m_build', next(iter(e.control.selected))), self.wide_method_changed(), self.update()))
-        self.method_card = card(t('method_title'), [self.md_seg, soft(t('method_desc'), size=12.5)], icon=ft.Icons.BUILD_OUTLINED)
         # what the screen before the game shows until the player chooses (build_switch.py --start-view)
         self.sv_seg = ft.SegmentedButton(selected={s.get('m_start_view') or 'banner'}, allow_empty_selection=False, show_selected_icon=False,
                                          segments=[ft.Segment('banner', label=ft.Text(t('start_banner'))),
                                                    ft.Segment('icon', label=ft.Text(t('start_icon')))],
                                          on_change=lambda e: self.set('m_start_view', next(iter(e.control.selected))))
         self.start_card = card(t('start_title'), [self.sv_seg, soft(t('start_desc'), size=12.5)], icon=ft.Icons.VIEW_IN_AR_OUTLINED)
-        # how long the game's loads take until the player chooses (build_switch.py --fast-loads)
-        self.fl_seg = ft.SegmentedButton(selected={str(s.get('m_fast_loads') or '0')}, allow_empty_selection=False, show_selected_icon=False,
-                                         segments=[ft.Segment(v, label=ft.Text(t(k))) for v, k in LOADS_CHOICES],
-                                         on_change=lambda e: self.set('m_fast_loads', next(iter(e.control.selected))))
-        self.loads_card = card(t('loads_title'), [self.fl_seg, soft(t('loads_desc'), size=12.5)], icon=ft.Icons.SPEED)
-        # the game's 60 fps option until the player chooses (build_switch.py --fps60)
-        self.f60_seg = ft.Dropdown(value=str(s.get('m_fps60') or '0'), dense=True, width=300, text_size=14,
-                                   options=[ft.dropdown.Option(v, t(k)) for v, k in FPS60_CHOICES],
-                                   on_change=lambda e: self.set('m_fps60', e.control.value))
-        self.fps60_card = card(t('fps60_title'), [self.f60_seg, note(t('fps60_warn'), ft.Icons.WARNING_AMBER_ROUNDED, ft.Colors.AMBER),
-                                                  soft(t('fps60_desc'), size=12.5)], icon=ft.Icons.SPEED)
-        # and its FSR 1 (build_switch.py --fsr)
-        self.fsr_seg = ft.SegmentedButton(selected={str(s.get('m_fsr') or '0')}, allow_empty_selection=False, show_selected_icon=False,
-                                          segments=[ft.Segment(v, label=ft.Text(t(k))) for v, k in FSR_CHOICES],
-                                          on_change=lambda e: self.set('m_fsr', next(iter(e.control.selected))))
-        # 16:9 for the top screen (build_switch.py --wide): this game's own choice, as its folder says
-        self.wide_dd = ft.Dropdown(value=s.get('m_wide') or 'off', dense=True, width=300, text_size=14,
-                                   options=[ft.dropdown.Option(v, t(k)) for v, k in WIDE_CHOICES],
-                                   on_change=lambda e: self.wide_changed(e.control.value))
-        self.wide_btn = ft.TextButton(t('wide_pick'), icon=ft.Icons.FOLDER_ZIP_OUTLINED,
-                                      on_click=lambda e: self.pick_file(self.wide_own, t('wide_own'), sorted(set(core.MOD_EXTS) | {'ips', 'bps'})))
-        self.wide_has = soft('', size=12.5)
-        # (a game WiiU-nx has a patch for starts with it on: a switch in plain sight to turn it off)
-        self.wide_sw = ft.Switch(label=t('wide_switch'), value=False, visible=False,
-                                 on_change=lambda e: self.wide_changed('included' if e.control.value else 'off'))
-        self.wide_note = ft.Container(note(t('wide_warn'), ft.Icons.WARNING_AMBER_ROUNDED, ft.Colors.AMBER), visible=False)
-        self.wide_card = card(t('wide_title'), [self.wide_sw, ft.Row([self.wide_dd, self.wide_btn], spacing=12, wrap=True), self.wide_has, self.wide_note,
-                                                soft(t('wide_desc'), size=12.5)], icon=ft.Icons.ASPECT_RATIO)
-        self.fsr_card = card(t('fsr_title'), [self.fsr_seg, soft(t('fsr_desc'), size=12.5)], icon=ft.Icons.AUTO_AWESOME_OUTLINED)
 
         # advanced
         cpu = os.cpu_count() or 4
@@ -1578,8 +1369,8 @@ class App:
             border=ft.border.all(1, ft.Colors.with_opacity(0.6, ft.Colors.TERTIARY)))
         self.refresh_game(update=False)
         self.target_changed(s.get('m_target', 'switch'), update=False)
-        return ft.Column([heading(t('game_title'), t('game_sub')), game_card, extras_card, target_card, self.renderer_card, self.method_card, self.shaders_card, self.start_card, self.loads_card,
-                          self.fps60_card, self.fsr_card, self.wide_card, self.ly_game_card, adv_box, actions, self.queue_card, self.ready_card], spacing=18)
+        return ft.Column([heading(t('game_title'), t('game_sub')), game_card, extras_card, target_card, self.renderer_card, self.shaders_card, self.start_card,
+                          self.ly_game_card, adv_box, actions, self.queue_card, self.ready_card], spacing=18)
 
     def jobs_changed(self, n):
         self.set('m_jobs', n)
@@ -1630,14 +1421,12 @@ class App:
             info = core.game_info(path, self.s.get('m_WiiU_keys'))
             found = core.nearby_extras(path) if info['kind'] == 'dump' and not info['error'] else {}
             self.game, self.extras = info, found
-            self.wide_read()
             if not quiet:
                 if info.get('short'):
                     self.set('m_name', info['short'] if info['kind'] == 'dump' else core.slug(os.path.basename(os.path.normpath(path))))
                 for k in ('update', 'dlc'):
                     if k in found:
                         self.set('m_' + k, found[k])
-                self.wide_read()  # (the folder goes by the name)
             if hasattr(self, 'g_name'):
                 self.refresh_game()
         threading.Thread(target=read, daemon=True).start()
@@ -1685,7 +1474,6 @@ class App:
             else:
                 sub.value = t('extra_none_' + kind)
         self.refresh_mods()
-        self.wide_refresh()
         self.refresh_ready(update=False)
         if update:
             self.later()
@@ -1763,63 +1551,6 @@ class App:
                 self.update()
             threading.Thread(target=read, daemon=True).start()
 
-    # -- 16:9 for the top screen (wide.py): the choice is the game's, kept in its folder by the build
-    def wide_read(self):
-        import wide
-        d = self.game_dir()
-        state = wide.read_state(d)
-        self.wide_state = wide.about(d, (self.game or {}).get('title_id') or None)
-        self.wide_name = state.get('name', '')
-        # (no choice made yet: the included patch on by itself only with the Fast method, which turns it on and off with the layout)
-        self.wide_defaulted = 'use' not in state
-        fast = (self.s.get('m_build') or 'fast') == 'fast'
-        self.set('m_wide', self.wide_state[0] if fast or not self.wide_defaulted else 'off')
-        self.set('m_wide_patch', '')
-
-    def wide_method_changed(self):
-        """the build method changed: a 16:9 choice nobody made goes by it (on by itself only with Fast)"""
-        if getattr(self, 'wide_defaulted', False) and self.game:
-            self.wide_read()
-            self.wide_refresh()
-            self.ly_game_refresh()
-
-    def wide_changed(self, value):
-        self.wide_defaulted = False
-        self.set('m_wide', value)
-        self.wide_refresh()
-        self.ly_game_refresh()
-        self.update()
-
-    def wide_own(self, path):
-        if path:
-            self.set('m_wide_patch', path)
-            self.wide_changed('own')
-
-    def wide_refresh(self):
-        if not hasattr(self, 'wide_dd'):
-            return
-        if self.shot and self.game and self.wide_state == ('off', 'no'):  # (--screenshot: the made-up game has a patch, on by itself)
-            self.wide_state = ('included', 'yes')
-            self.s['m_wide'] = 'included'
-        use = self.s.get('m_wide') or 'off'
-        self.wide_dd.value = use
-        self.wide_btn.visible = use == 'own'
-        self.wide_sw.visible = bool(self.game) and self.wide_state[1] == 'yes' and use in ('off', 'included')
-        self.wide_sw.value = use == 'included'
-        self.wide_note.visible = use != 'off'
-        name = os.path.basename(self.s.get('m_wide_patch') or '') or (self.wide_name if self.wide_state[0] == 'own' else '')
-        self.wide_has.value = (t('wide_need_game') if not self.game else t('wide_mine', name=name) if use == 'own' and name else
-                               t('wide_need') if use == 'own' else t('wide_' + self.wide_state[1]))
-
-    def wide_arg(self):
-        """build_switch.py's --wide"""
-        use = self.s.get('m_wide') or 'off'
-        if use == 'own':
-            if not self.s.get('m_wide_patch') and self.wide_state[0] != 'own':
-                raise ValueError(t('wide_need'))
-            return self.s.get('m_wide_patch') or 'own'
-        return use
-
     def game_dir(self):
         g = self.game
         src = self.s.get('m_source') or ''
@@ -1879,18 +1610,15 @@ class App:
         elif mods or core.mods_marker(game_dir, 'card_mods.txt'):
             if core.mods_marker(game_dir, 'card_mods.txt') != mods or s.get('m_reextract'):
                 steps.append((t('step_cardmods'), 'proc', (core.cardmods_argv(game_dir, mods), None, t('step_cardmods'))))
-        fast = (s.get('m_build') or 'fast') == 'fast'  # (it finds the entries itself, in the build)
-        if s.get('m_entries') or (not fast and (extract or not os.path.isfile(os.path.join(game_dir, 'functions.txt')))):
+        if extract or s.get('m_entries') or not os.path.isfile(os.path.join(game_dir, 'functions.txt')):
             a, b = core.entries_argvs(game_dir)
             steps.append((t('step_entries'), 'proc', (a, None, t('phase_entries'))))
             steps.append((t('step_cro'), 'proc', (b, None, t('phase_entries'))))
         target = s.get('m_target') or 'switch'
-        backend = 'both' if target == 'switch2' else (s.get('m_backend') or 'both')  # (Switch 2: Zink and drako3d)
+        backend = 'gl' if target == 'switch2' else (s.get('m_backend') or 'both')
         argv = core.build_argv(game_dir, target, backend, bool(s.get('m_shaders', True)), s.get('m_jobs'), s.get('m_work') or None,
                                s.get('m_gen') or None, s.get('m_opt') or None, s.get('m_title') or None, s.get('m_icon') or None,
-                               None, bool(s.get('m_no_gen')), start_view=s.get('m_start_view') or 'banner',
-                               fast_loads=s.get('m_fast_loads') or 0, fps60=s.get('m_fps60') or 0, fsr=s.get('m_fsr') or 0,
-                               wide=self.wide_arg(), method=s.get('m_build') or 'fast')
+                               None, bool(s.get('m_no_gen')), start_view=s.get('m_start_view') or 'banner')
         steps.append((t('step_build'), 'proc', (argv, None, t('phase_runtime'))))
         return steps
 
@@ -1949,68 +1677,18 @@ class App:
         if not os.path.isfile(core.dkp_path(self.s, 'devkitA64', 'bin', 'aarch64-none-elf-gcc' + ('.exe' if core.WIN else ''))):
             self.toast(t('build_need_dkp'), error=True)
             return
-        # (what the build needs, checked before it starts: a missing switch-mesa ended a build minutes in with "fatal error:
-        # EGL/egl.h: No such file or directory", which says nothing to most people)
-        target = self.s.get('m_target') or 'switch'
-        missing = [core.requirement_label(name) for name, _for, ok, _d, _f in core.check_items(self.s)
-                   if not ok and not core.is_optional(name)]  # (check_items marks optional by the console, renderer and method chosen)
-        if missing:
-            self.toast(t('build_missing', what=', '.join(missing)), error=True)
-            return
         prog = core.BuildProgress()
         labels = {k: t('phase_' + k) for k in core.BuildProgress.PHASES}
         self.last_shaders = None
-
-        def kind_note():  # (under the step, for the whole build: whether it's the game's first, the longest, or a quicker one again)
-            if prog.kind == 'first':
-                return t('build_first')
-            if prog.kind == 'again':
-                return t('build_again_tool' if any(w in prog.kind_text for w in ("tool's runtime changed", 'recompiler changed',
-                                                                               "runtime's compiled files aren't"))
-                         else 'build_again')
-            return ''
-
-        order = ('gen', 'runtime', 'game', 'link', 'shaders')
-        state = {'phase': None, 'since': time.time(), 'began': time.time(), 'fraction': None, 'pass': None, 'done': False}
-
-        def head_text():
-            ph = state['phase']
-            what = labels.get(ph, head or steps[-1][0]) + ({'gl': ' (OpenGL)', 'deko3d': ' (deko3d)'}.get(state['pass'], ''))
-            return t('build_step', n=order.index(ph) + 1, total=len(order), what=what) if ph in order else what
-
-        def detail_text():  # (whether it's a first build, the time so far, and the time left in the step when the step can tell)
-            now = time.time()
-            parts = [kind_note()] if kind_note() else []
-            parts.append(t('build_elapsed', t=core.clock(now - state['began'])))
-            f, spent = state['fraction'], now - state['since']
-            # (time left only on a first build, where every file is compiled: built again, the files that didn't change go by at once
-            # and the rest at their own pace, so a rate from the count would promise seconds and take minutes)
-            if prog.kind == 'first' and f and 0.03 <= f < 1 and spent >= 15:
-                parts.append(t('build_eta', t=core.clock(spent * (1 - f) / f)))
-            elif state['phase'] == 'gen':
-                parts.append(t('build_gen_wait'))
-            return '  ·  '.join(parts)
-
-        def ticker():  # (every second, so the time moves even in a step that prints nothing for minutes)
-            while True:
-                time.sleep(1)
-                if state['done'] or self.cancel_flag or not self.busy:
-                    return
-                self.status_set(head_text(), detail_text(), False)
 
         def on_line(line):
             got = prog.feed(line)
             if not got:
                 return
-            if 'kind' in got:
-                self.status_set(None, detail_text())
-                return
             if 'phase' not in got:
                 return
-            if got['phase'] != state['phase']:
-                state['phase'], state['since'] = got['phase'], time.time()
-            state['fraction'], state['pass'] = got['fraction'], got.get('pass')
-            self.status_set(head_text(), detail_text(), got['fraction'])
+            head = labels[got['phase']] + ({'gl': ' (OpenGL)', 'deko3d': ' (deko3d)'}.get(got.get('pass'), ''))
+            self.status_set(head, '', got['fraction'])
             if prog.shaders_done:
                 self.last_shaders = prog.shaders_done
             if got.get('ready'):
@@ -2024,15 +1702,10 @@ class App:
             self.status_set(head or steps[-1][0], '', None)
             self.out('> ' + ' '.join(quote(a) for a in argv))
             self.proc = core.popen(argv, env=core.build_env(self.s))
-            state['began'] = state['since'] = time.time()
-            threading.Thread(target=ticker, daemon=True).start()
-            try:
-                for line in self.proc.stdout:
-                    self.out(line)
-                    on_line(line)
-                code = self.proc.wait()
-            finally:
-                state['done'] = True
+            for line in self.proc.stdout:
+                self.out(line)
+                on_line(line)
+            code = self.proc.wait()
             self.proc = None
             if code and not self.cancel_flag:
                 raise RuntimeError(t('step_error', what=steps[-1][0], code=code))
@@ -2052,9 +1725,9 @@ class App:
     def build_queue_card(self):
         self.q_list = ft.Column([], spacing=6)
         if self.shot and self.shot[0] == 'juego-cola' and not self.queue:  # (--screenshot: made-up games in the queue)
-            self.queue = [{'name': example_short(), 'dir': 'a', 'target': 'switch', 'steps': [], 'state': 'run', 'work': '', 'kind': 'again'},
+            self.queue = [{'name': example_short(), 'dir': 'a', 'target': 'switch', 'steps': [], 'state': 'run', 'work': ''},
                           {'name': 'puzzle_quest', 'dir': 'b', 'target': 'switch2', 'steps': [], 'state': 'wait', 'work': ''},
-                          {'name': 'kart_racer', 'dir': 'c', 'target': 'switch', 'steps': [], 'state': 'ok', 'work': '', 'kind': 'first'}]
+                          {'name': 'kart_racer', 'dir': 'c', 'target': 'switch', 'steps': [], 'state': 'ok', 'work': ''}]
             self.s['m_queue_parallel'] = 2
         n = int(self.s.get('m_queue_parallel') or 1)
         self.q_par = ft.Dropdown(label=t('q_parallel'), value=str(n), dense=True, width=170, text_size=13,
@@ -2067,7 +1740,6 @@ class App:
                                                      ft.TextButton(t('q_clear'), icon=ft.Icons.CLEAR_ALL, on_click=lambda e: self.queue_clear()),
                                                      self.q_start], spacing=10, vertical_alignment=ft.CrossAxisAlignment.CENTER),
                                  self.q_warn], icon=ft.Icons.QUEUE_OUTLINED, subtitle=t('q_sub'))
-        c.key = 'build_queue'  # (Add to queue scrolls down to it: below the Build button it was out of sight)
         self.queue_refresh(update=False, box=c)
         return c
 
@@ -2094,11 +1766,6 @@ class App:
             self.queue.append(item)
             self.toast(t('q_added', name=name))
         self.queue_refresh()
-        try:  # (the queue is at the bottom of the page: shown, so it's clear where the game went)
-            self.page.update()
-            self.scroller.scroll_to(key='build_queue', duration=500, curve=ft.AnimationCurve.EASE_OUT)
-        except Exception:
-            pass
 
     def queue_remove(self, item):
         if item['state'] != 'run':
@@ -2123,9 +1790,7 @@ class App:
             pic = (ft.Image(src_base64=q['icon'], width=36, height=36, fit=ft.ImageFit.COVER, border_radius=8) if q.get('icon')
                    else ft.Icon(ft.Icons.VIDEOGAME_ASSET_OUTLINED, size=28, color=ft.Colors.ON_SURFACE_VARIANT))
             rows.append(ft.Row([pic, ft.Column([ft.Text(q['name'], size=14, weight=ft.FontWeight.W_500),
-                                                soft((t('target_switch2') if q['target'] == 'switch2' else t('target_switch'))
-                                                     + {'first': ' · ' + t('q_first'), 'again': ' · ' + t('q_again')}.get(q.get('kind'), ''),
-                                                     size=12)],
+                                                soft(t('target_switch2') if q['target'] == 'switch2' else t('target_switch'), size=12)],
                                                spacing=0, expand=True),
                                 chip(label, icon, fg, bg),
                                 ft.IconButton(ft.Icons.CLOSE, icon_size=18, tooltip=t('extra_remove'), disabled=q['state'] == 'run',
@@ -2181,9 +1846,7 @@ class App:
                         self.queue_procs.append(proc)
                     for line in proc.stdout:
                         self.out(tag + line)
-                        if 'kind' in (prog.feed(line) or {}):
-                            q['kind'] = prog.kind  # (its row says whether it's the game's first build, the longest, or one again)
-                            show()
+                        prog.feed(line)
                     code = proc.wait()
                     with lock:
                         self.queue_procs.remove(proc)
@@ -2605,11 +2268,7 @@ class App:
                           sync_card], spacing=18)
 
     def sh_known(self):
-        """{title id: (name, folder)}: the games of this PC, and the card's as SD games last found them (Toronja Loader's have no folder here)"""
-        if self.shot:
-            return example_known()
-        on_card = {g['tid'].lower(): (g['name'] or g['tid'], '') for g in getattr(self, 'sg_games', None) or []}
-        return {**on_card, **core.known_games(self.s.get('m_games') or os.path.join(core.ROOT, 'games'))}
+        return example_known() if self.shot else core.known_games(self.s.get('m_games') or os.path.join(core.ROOT, 'games'))
 
     def sh_fill_games(self, on_console=None):
         """on_console: {title id: shaders in its pack} read from a console (the games known on this PC otherwise)"""
@@ -2770,16 +2429,9 @@ class App:
                                      on_blur=lambda e, k=k: self.ly_field(k, e.control.value),
                                      on_submit=lambda e, k=k: self.ly_field(k, e.control.value))
                      for k, lab in (('x', 'X'), ('y', 'Y'), ('w', t('ly_w')), ('h', t('ly_h')))}
-        self.ly_169 = ft.Switch(label=t('ly_169'), value=False, tooltip=t('ly_169_tip'), on_change=lambda e: self.ly_wide_set(e.control.value))
-        self.ly_169_text = soft('', size=12.5)
         self.ly_which = ft.Text('', size=13, weight=ft.FontWeight.W_600, width=150)
-        self.ly_op_text = ft.Text('100%', size=13, width=44, font_family=MONO)
-        self.ly_op = ft.Slider(min=self.L.MIN_OPACITY, max=100, divisions=(100 - self.L.MIN_OPACITY) // 5, value=100, width=200,
-                               tooltip=t('ly_opacity_tip'), on_change=lambda e: self.ly_opacity(e.control.value, False),
-                               on_change_end=lambda e: self.ly_opacity(e.control.value, True))
         self.ly_warn = ft.Container(note(t('ly_many'), ft.Icons.WARNING_AMBER_ROUNDED, ft.Colors.ON_TERTIARY_CONTAINER), padding=12, border_radius=12,
                                     bgcolor=ft.Colors.TERTIARY_CONTAINER, visible=False)
-        self.ly_wide = ft.Column([note(t('ly_wide'), ft.Icons.WARNING_AMBER_ROUNDED, ft.Colors.AMBER), self.ly_169_text], spacing=4, visible=False)
         self.ly_full = ft.Container(note(t('ly_full', n=self.L.MAX_SENT), ft.Icons.WARNING_AMBER_ROUNDED, ft.Colors.ERROR), visible=False)
 
         def tool(label, icon, fn, color=None):
@@ -2788,24 +2440,21 @@ class App:
         add_row = ft.Row([tool(t('ly_add_top'), ft.Icons.ADD_BOX, lambda: self.ly_add('top'), LY_TOP),
                           tool(t('ly_add_bottom'), ft.Icons.ADD_BOX, lambda: self.ly_add('bottom'), LY_BOTTOM),
                           tool(t('ly_remove'), ft.Icons.DELETE_OUTLINE, self.ly_remove),
-                          tool(t('ly_front'), ft.Icons.FLIP_TO_FRONT, self.ly_front),
-                          tool(t('ly_turn'), ft.Icons.ROTATE_90_DEGREES_CW, self.ly_turn)], spacing=8, wrap=True)
+                          tool(t('ly_front'), ft.Icons.FLIP_TO_FRONT, self.ly_front)], spacing=8, wrap=True)
         place_row = ft.Row([tool(t('ly_row'), ft.Icons.VIEW_COLUMN_OUTLINED, lambda: self.ly_arrange('row')),
                             tool(t('ly_column'), ft.Icons.TABLE_ROWS_OUTLINED, lambda: self.ly_arrange('column')),
                             tool(t('ly_grid'), ft.Icons.GRID_VIEW, lambda: self.ly_arrange('grid')),
                             tool(t('ly_center_h'), ft.Icons.ALIGN_HORIZONTAL_CENTER, lambda: self.ly_center(True, False)),
                             tool(t('ly_center_v'), ft.Icons.ALIGN_VERTICAL_CENTER, lambda: self.ly_center(False, True)),
                             tool(t('ly_largest'), ft.Icons.FIT_SCREEN, self.ly_largest)], spacing=8, wrap=True)
-        fields = ft.Row([self.ly_which, self.ly_f['x'], self.ly_f['y'], self.ly_f['w'], self.ly_f['h'], self.ly_169,
-                         ft.Switch(label=t('ly_keep'), value=True, on_change=lambda e: setattr(self, 'ly_keep', e.control.value)),
-                         ft.Row([ft.Text(t('ly_opacity'), size=13), self.ly_op, self.ly_op_text], spacing=4, tight=True,
-                                vertical_alignment=ft.CrossAxisAlignment.CENTER)],
+        fields = ft.Row([self.ly_which, self.ly_f['x'], self.ly_f['y'], self.ly_f['w'], self.ly_f['h'],
+                         ft.Switch(label=t('ly_keep'), value=True, on_change=lambda e: setattr(self, 'ly_keep', e.control.value))],
                         spacing=8, wrap=True, vertical_alignment=ft.CrossAxisAlignment.CENTER)
         legend = ft.Row([chip(t('ly_top') + ' 400×240', ft.Icons.SQUARE_ROUNDED, '#FFFFFF', LY_TOP),
                          chip(t('ly_bottom') + ' 320×240', ft.Icons.SQUARE_ROUNDED, '#1A1205', LY_BOTTOM),
                          soft(t('ly_canvas_note'), size=12)], spacing=10, wrap=True, vertical_alignment=ft.CrossAxisAlignment.CENTER)
         self.ly_editor = ft.Column([ft.Row([self.ly_name], spacing=12), legend, add_row, place_row,
-                                    ft.Row([frame], scroll=ft.ScrollMode.AUTO), fields, self.ly_wide, self.ly_warn], spacing=12)
+                                    ft.Row([frame], scroll=ft.ScrollMode.AUTO), fields, self.ly_warn], spacing=12)
         mine = card(t('ly_mine'), [self.ly_list, self.ly_full,
                                    ft.Row([ft.FilledTonalButton(t('ly_new'), icon=ft.Icons.ADD, on_click=lambda e: self.ly_new()),
                                            ft.OutlinedButton(t('ly_copy'), icon=ft.Icons.CONTENT_COPY, on_click=lambda e: self.ly_new(True))],
@@ -2835,7 +2484,7 @@ class App:
             right=2, bottom=2, mouse_cursor=ft.MouseCursor.RESIZE_UP_LEFT_DOWN_RIGHT, drag_interval=20,
             on_pan_start=lambda e: self.ly_grab(idx), on_pan_update=lambda e: self.ly_resize(idx, e), on_pan_end=lambda e: self.ly_drop())
         body = ft.Container(ft.Stack([ft.Container(label, alignment=ft.alignment.center), handle]),
-                            bgcolor=self.ly_fill(it), border_radius=3,
+                            bgcolor=ft.Colors.with_opacity(0.85, LY_TOP if top else LY_BOTTOM), border_radius=3,
                             border=ft.border.all(3 if sel else 1, '#FFFFFF' if sel else ft.Colors.with_opacity(0.45, '#FFFFFF')))
         g = ft.GestureDetector(body, left=it['x'] * LY_K, top=it['y'] * LY_K, width=it['w'] * LY_K, height=it['h'] * LY_K,
                                mouse_cursor=ft.MouseCursor.MOVE, drag_interval=20, on_tap=lambda e: self.ly_pick(idx),
@@ -2844,28 +2493,8 @@ class App:
         self.ly_ctrls.append((g, body, label))
         return g
 
-    def ly_fill(self, it):
-        """the screen's colour in the editor, as see-through as the game will draw it"""
-        return ft.Colors.with_opacity(0.85 * self.L.opacity_of(it) / 100, LY_TOP if it['screen'] == 'top' else LY_BOTTOM)
-
     def ly_label(self, it):
-        op = self.L.opacity_of(it)
-        tn = self.L.turn_of(it)
-        return (f"{t('ly_top') if it['screen'] == 'top' else t('ly_bottom')}\n{it['w']}×{it['h']}" + (f'\n{op}%' if op < 100 else '')
-                + (f'\n↻ {tn}°' if tn else ''))
-
-    def ly_opacity(self, value, done):
-        it = self.ly_item()
-        if not it:
-            return
-        it['opacity'] = self.L.opacity_of({'opacity': value})
-        _g, body, label = self.ly_ctrls[self.ly_sel]
-        body.bgcolor = self.ly_fill(it)
-        label.value = self.ly_label(it)
-        self.ly_op_text.value = f"{it['opacity']}%"
-        if done:
-            self.ly_save()
-        self.update()
+        return f"{t('ly_top') if it['screen'] == 'top' else t('ly_bottom')}\n{it['w']}×{it['h']}"
 
     def ly_draw(self, update=True):
         lay = self.ly_now()
@@ -2884,10 +2513,6 @@ class App:
         self.ly_canvas.controls = kids
         self.ly_editor.visible = lay is not None
         self.ly_warn.visible = bool(lay) and len(lay['screens']) >= 3
-        self.ly_wide.visible = bool(lay) and self.L.wide(lay)
-        if self.ly_wide.visible:
-            names = self.ly_wide_games()
-            self.ly_169_text.value = t('ly_169_games', names=', '.join(names)) if names else t('ly_169_none')
         rows = []
         for i, l in enumerate(self.ly):
             on = i == self.ly_cur
@@ -2917,11 +2542,6 @@ class App:
             f.disabled = it is None
         self.ly_which.value = (t('ly_top') if it['screen'] == 'top' else t('ly_bottom')) + f' #{self.ly_sel + 1}' if it else t('ly_pick')
         self.ly_which.color = (LY_TOP if it['screen'] == 'top' else LY_BOTTOM) if it else None
-        self.ly_169.disabled = it is None or it['screen'] != 'top'
-        self.ly_169.value = bool(it) and self.L.is_wide(it)
-        self.ly_op.value = self.L.opacity_of(it) if it else 100
-        self.ly_op.disabled = it is None
-        self.ly_op_text.value = f'{self.L.opacity_of(it)}%' if it else ''
 
     def ly_place(self, idx):
         """one screen's rectangle and numbers on the page again, without building the rest (while it is dragged)"""
@@ -2970,8 +2590,8 @@ class App:
         L.snap(c, [o for i, o in enumerate(lay['screens']) if i != idx], moving=False)
         c['w'] = min(c['w'], L.W - it['x'])  # (the corner stays where it is: the screen grows down and to the right only)
         c['h'] = min(c['h'], L.H - it['y'])
-        if self.ly_keep and L.height_for(it, c['w']) > L.H - it['y']:
-            c['w'] = L.width_for(it, L.H - it['y'])
+        if self.ly_keep and L.height_for(it['screen'], c['w']) > L.H - it['y']:
+            c['w'] = L.width_for(it['screen'], L.H - it['y'])
         it.update(L.fit(c, keep=self.ly_keep))
         self.ly_place(idx)
 
@@ -2993,7 +2613,7 @@ class App:
             return
         it[key] = v
         if key == 'h' and self.ly_keep:
-            it['w'] = self.L.width_for(it, v)
+            it['w'] = self.L.width_for(it['screen'], v)
         self.L.fit(it, keep=self.ly_keep)
         self.ly_save()
         self.ly_draw()
@@ -3057,31 +2677,6 @@ class App:
             self.ly_save()
             self.ly_draw()
 
-    def ly_wide_set(self, on):
-        """the chosen top screen at 16:9, or its own 5:3 again"""
-        it = self.ly_item()
-        if it and it['screen'] == 'top':
-            self.L.set_wide(it, on)
-            self.ly_save()
-        self.ly_draw()
-
-    def ly_wide_games(self):
-        """the games of yours with 16:9 on, by their folders' names"""
-        import wide
-        root = self.s.get('m_games') or os.path.join(core.ROOT, 'games')
-        try:
-            return [n for n in sorted(os.listdir(root)) if wide.use(os.path.join(root, n)) != 'off']
-        except OSError:
-            return []
-
-    def ly_turn(self):
-        """the chosen screen a quarter turn clockwise (for the console held upright)"""
-        it = self.ly_item()
-        if it:
-            self.L.turn(it)
-            self.ly_save()
-            self.ly_draw()
-
     def ly_front(self):
         lay, it = self.ly_now(), self.ly_item()
         if it:
@@ -3116,13 +2711,15 @@ class App:
     def ly_send(self, conn):
         """layouts.txt into every game the console has, with no build"""
         kind = conn.kind()
+        games = self.s.get('m_games') or os.path.join(core.ROOT, 'games')
         lays = [dict(l) for l in self.ly]
         sent = []
 
         def go(_task):
             link = core.open_link(kind, self.s)
             try:
-                on = self.L.games_on(link)
+                names = sorted(n for n in os.listdir(games) if os.path.isfile(os.path.join(games, n, 'exheader.bin'))) if os.path.isdir(games) else []
+                on = self.L.games_on(link, names)
                 if not on:
                     raise RuntimeError(t('ly_send_none'))
                 sent.append(self.L.send(link, on, lays, log=lambda s: self.out(s + '\n')))
@@ -3134,9 +2731,8 @@ class App:
     def build_ly_game_card(self):
         """the Game section's part: which of your layouts go with what is built"""
         self.ly_game_box = ft.Row([], spacing=8, wrap=True, vertical_alignment=ft.CrossAxisAlignment.CENTER)
-        self.ly_game_wide = ft.Container(note(t('ly_wide'), ft.Icons.WARNING_AMBER_ROUNDED, ft.Colors.AMBER), visible=False)
         self.ly_game_refresh()
-        return card(t('ly_game_title'), [self.ly_game_box, self.ly_game_wide], icon=ft.Icons.DASHBOARD_OUTLINED, subtitle=t('ly_game_desc'),
+        return card(t('ly_game_title'), [self.ly_game_box], icon=ft.Icons.DASHBOARD_OUTLINED, subtitle=t('ly_game_desc'),
                     trailing=ft.TextButton(t('ly_game_edit'), icon=ft.Icons.EDIT_OUTLINED, on_click=lambda e: self.show('layouts')))
 
     def ly_game_refresh(self):
@@ -3146,8 +2742,6 @@ class App:
         self.ly_game_box.controls = [ft.Chip(label=ft.Text(l['name'], size=13), selected=l['send'], show_checkmark=True,
                                              on_select=lambda e, l=l: self.ly_game_mark(l, e.control.selected))
                                      for l in lays if l['screens']] or [soft(t('ly_game_none'), size=13)]
-        if hasattr(self, 'ly_game_wide'):
-            self.ly_game_wide.visible = (self.s.get('m_wide') or 'off') != 'off' or any(self.L.wide(l) for l in self.L.sent(lays))
 
     def ly_game_mark(self, lay, on):
         lay['send'] = bool(on)
@@ -3155,115 +2749,6 @@ class App:
         if 'layouts' in self.sections:
             self.ly_draw(update=False)
         self.update()
-
-    # ---------------------------------------------------------------- the games on the card (card_games.py)
-    def build_card_games(self):
-        if not hasattr(self, 'conn_pickers'):
-            self.conn_pickers = []
-        conn = ConnectionPicker(self)
-        self.conn_pickers.append(conn)
-        self.sg_conn, self.sg_games = conn, example_card_games() if self.shot else None
-        self.sg_list = ft.Column([], spacing=10)
-        self.sg_draw()
-        return ft.Column([heading(t('sg_title'), t('sg_sub')), conn.control,
-                          card(t('sg_list'), [self.sg_list], icon=ft.Icons.SD_STORAGE_OUTLINED, subtitle=t('sg_list_desc'),
-                               trailing=ft.FilledButton(t('sg_read'), icon=ft.Icons.SEARCH, on_click=lambda e: self.sg_read()))], spacing=18)
-
-    def sg_task(self, what, work=None, done=None):
-        """work(card_games, link, log, progress), then the card's games read again; done: the words for the end"""
-        kind, said = self.sg_conn.kind(), []
-
-        def go(_task):
-            import card_games
-            link = core.open_link(kind, self.s)
-            log = lambda line: self.out(line + '\n')
-            try:
-                if work:
-                    said.append(work(card_games, link, log, lambda d, n: self.status_set(what + '…', f'{core.size_text(d)} / {core.size_text(n)}', d / max(n, 1))))
-                self.status_set(t('sg_reading') + '…', '', None)
-                self.sg_games = card_games.find(link, log, lambda k, n: self.status_set(t('sg_reading') + '…', f'{k} / {n}', k / max(n, 1)))
-            finally:
-                link.close()
-            self.sg_draw()
-        self.run_task(what, [(what, 'fn', go)], on_done=lambda: self.toast(
-            (said and isinstance(said[0], str) and said[0]) or done or t('sg_found', n=len(self.sg_games or []))))
-
-    def sg_read(self):
-        self.sg_task(t('sg_reading'))
-
-    def sg_name(self, g):
-        return g['name'] or g['tid']
-
-    def sg_add(self, g, path):
-        if path:
-            self.sg_task(t('sg_adding', name=self.sg_name(g)),
-                         lambda cg, link, log, prog: t('sg_left') if cg.add(link, g, path, log, prog) else None, t('sg_added', name=self.sg_name(g)))
-
-    def sg_layouts(self, g):
-        mine = self.ly_all()
-        if not self.L.sent(mine):
-            self.toast(t('sg_no_layouts'), error=True)
-            return
-        self.sg_task(t('sg_step_layouts'), lambda cg, link, log, prog: cg.own_layouts(link, g, log=log), t('sg_added', name=self.sg_name(g)))
-
-    def sg_wide(self, g, on):
-        self.sg_task(t('sg_step_wide'), lambda cg, link, log, prog: cg.set_wide(link, g, on, log), t('sg_wide_done' if on else 'sg_wide_off'))
-
-    def sg_shaders(self, g):
-        """a Toronja Loader game's shaders, compiled here from its file on the card (card_games.py shaders), as its own process: the
-        compiler's lines show as they come"""
-        kind = self.sg_conn.kind()
-        try:
-            where = core.link_target(kind, self.s)
-        except RuntimeError as e:
-            self.toast(str(e), error=True)
-            return
-        what = t('sg_step_shaders', name=self.sg_name(g))
-        argv = [sys.executable, '-u', os.path.join(HERE, 'card_games.py'), where, 'shaders', g['tid'], '--else=' + (self.s.get('m_target') or 'switch')]
-        argv += ['--keys=' + self.s['m_WiiU_keys']] if self.s.get('m_WiiU_keys') else []
-        self.run_task(what, [(what, 'proc', (argv, None, what))], on_done=lambda: self.toast(t('sg_shaders_done')))
-
-    def sg_mod(self, g, name, on):
-        self.sg_task(t('sg_step_mod'), lambda cg, link, log, prog: cg.set_mod(link, g['tid'], name, on, log), t('sg_mod_done'))
-
-    def sg_draw(self):
-        if self.sg_games is None:
-            self.sg_list.controls = [soft(t('sg_first'), size=13)]
-            return
-        self.sg_list.controls = [self.sg_row(g) for g in self.sg_games] or [soft(t('sg_empty'), size=13)]
-
-    def sg_row(self, g):
-        import wide
-        mark = lambda text: chip(text, bg=ft.Colors.PRIMARY_CONTAINER, color=ft.Colors.ON_PRIMARY_CONTAINER)
-        chips = ([chip(t('sg_pc'), ft.Icons.COMPUTER)] if g['pc'] else []) + ([chip(t('sg_direct'), ft.Icons.INSERT_DRIVE_FILE_OUTLINED)] if g['direct'] else [])
-        chips += [chip(t('sg_new'))] if g['direct'] and not g['opened'] else []
-        chips += [chip(t('sg_' + k)) for k in ('update', 'dlc') if g[k]]
-        chips += [mark(t('sg_cheats', n=g['cheats']))] if g['cheats'] else []
-        chips += [mark(t('sg_always'))] if g['always'] else []
-        chips += [mark(t('sg_textures_of', name=g['textures']) if g['textures'] else t('sg_textures'))] if g['textures'] is not None else []
-        chips += [mark(t('sg_layouts', n=g['layouts']))] if g['layouts'] else []
-        icon = ft.Image(src_base64=g['icon'], width=48, height=48, filter_quality=ft.FilterQuality.NONE) if g['icon'] else \
-            ft.Icon(ft.Icons.VIDEOGAME_ASSET_OUTLINED, size=28, color=ft.Colors.ON_SURFACE_VARIANT)
-        button = lambda text, ic, tip, go: ft.OutlinedButton(text, icon=ic, tooltip=tip, on_click=lambda e: go())
-        buttons = [button(t('sg_file'), ft.Icons.ADD, t('sg_file_tip'), lambda: self.pick_file(lambda p: self.sg_add(g, p), t('sg_adding', name=self.sg_name(g)), ['txt'] + core.MOD_EXTS)),
-                   button(t('sg_dir'), ft.Icons.CREATE_NEW_FOLDER_OUTLINED, t('sg_dir_tip'), lambda: self.pick_dir(lambda p: self.sg_add(g, p), t('sg_adding', name=self.sg_name(g)))),
-                   button(t('sg_my_layouts'), ft.Icons.DASHBOARD_OUTLINED, t('sg_my_layouts_tip'), lambda: self.sg_layouts(g))]
-        if g['direct'] and g['files']:
-            buttons.append(button(t('sg_shaders'), ft.Icons.AUTO_AWESOME_OUTLINED, t('sg_shaders_tip'), lambda: self.sg_shaders(g)))
-        if g['wide'] or wide.entries(g['tid']) or self.shot:
-            buttons.append(ft.Row([ft.Switch(value=g['wide'], tooltip=t('sg_wide_tip'), on_change=lambda e: self.sg_wide(g, e.control.value)), ft.Text('16:9', size=14)],
-                                  spacing=4, tight=True))
-        rows = [ft.Row([ft.Container(icon, width=48, height=48, border_radius=10, alignment=ft.alignment.center, clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
-                                     bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST),
-                        ft.Column([ft.Row([ft.Text(self.sg_name(g), size=15, weight=ft.FontWeight.W_600),
-                                           ft.Text(g['tid'], size=12, font_family=MONO, color=ft.Colors.ON_SURFACE_VARIANT)], spacing=10, wrap=True),
-                                   ft.Row(chips, spacing=6, run_spacing=6, wrap=True)], spacing=6, expand=True)], spacing=14, vertical_alignment=ft.CrossAxisAlignment.START)]
-        if g['mods']:
-            rows.append(ft.Row([soft(t('sg_mods'))] + [ft.Chip(label=ft.Text(n, size=13), selected=on, show_checkmark=True, on_select=lambda e, n=n: self.sg_mod(g, n, e.control.selected))
-                                                       for n, on in g['mods']], spacing=8, run_spacing=6, wrap=True, vertical_alignment=ft.CrossAxisAlignment.CENTER))
-        rows.append(ft.Row(buttons, spacing=8, run_spacing=8, wrap=True, vertical_alignment=ft.CrossAxisAlignment.CENTER))
-        return ft.Container(ft.Column(rows, spacing=10), padding=14, border_radius=12, bgcolor=SURF,
-                            border=ft.border.all(1, ft.Colors.with_opacity(0.6, ft.Colors.OUTLINE_VARIANT)))
 
     # ---------------------------------------------------------------- 4. Texturas
     def build_textures(self):
@@ -3311,96 +2796,10 @@ class App:
                              '000400000F800200': {'stored': [core.tr('test-pack', 'pack-de-prueba')], 'active': None}}
             self.tx_draw()
         self.tx_show()
-        return ft.Column([heading(t('tx_title'), t('tx_sub')), info, conn.control, add_card, self.build_cm_card(conn), console_card], spacing=18)
-
-    # ---- cheats, and the mods that need no build (card_mods.py)
-    def build_cm_card(self, conn):
-        self.cm_path, self.cm_info = None, None  # what was chosen, and card_mods.probe of it or {'error': ...}
-        self.cm_path_text = soft(t('cm_none'), size=13, expand=True, no_wrap=True, overflow=ft.TextOverflow.ELLIPSIS)
-        self.cm_found = ft.Column([], spacing=8)
-        known = self.tx_known()
-        self.cm_tid = ft.TextField(label=t('tx_tid'), dense=True, width=220, border_radius=10, text_size=13, text_style=ft.TextStyle(font_family=MONO))
-        self.cm_games = ft.Dropdown(label=t('tx_game'), dense=True, expand=True, text_size=13,
-                                    options=[ft.dropdown.Option(x, known[x][0]) for x in known], on_change=lambda e: self.cm_game(e.control.value))
-        self.cm_send_btn = ft.FilledButton(t('cm_send'), icon=ft.Icons.UPLOAD, disabled=True, on_click=lambda e: self.cm_send(conn))
-        pick = lambda text, icon, go: ft.OutlinedButton(text, icon=icon, on_click=lambda e: go())
-        return card(t('cm_title'), [
-            ft.Row([pick(t('cm_pick_cheats'), ft.Icons.KEY_OUTLINED, lambda: self.pick_file(self.cm_pick, t('cm_title'), ['txt'])),
-                    pick(t('cm_pick_file'), ft.Icons.FOLDER_ZIP_OUTLINED, lambda: self.pick_file(self.cm_pick, t('cm_title'), core.MOD_EXTS)),
-                    pick(t('cm_pick_dir'), ft.Icons.FOLDER_OPEN_OUTLINED, lambda: self.pick_dir(self.cm_pick, t('cm_title'))),
-                    self.cm_path_text], spacing=10, vertical_alignment=ft.CrossAxisAlignment.CENTER),
-            self.cm_found, ft.Row([self.cm_games, self.cm_tid], spacing=12),
-            ft.Row([soft(t('cm_note'), size=12.5, expand=True), self.cm_send_btn], spacing=12, vertical_alignment=ft.CrossAxisAlignment.CENTER)],
-            icon=ft.Icons.EXTENSION_OUTLINED, subtitle=t('cm_desc'))
-
-    def cm_game(self, tid):
-        self.cm_tid.value = (tid or '').upper()
-        self.update()
-
-    def cm_pick(self, path):
-        if not path:
-            return
-        self.cm_path, self.cm_info = path, None
-        self.cm_path_text.value = self.cm_path_text.tooltip = path
-        self.cm_send_btn.disabled = True
-        self.cm_found.controls = [ft.Row([ft.ProgressRing(width=16, height=16, stroke_width=2), soft(t('tx_reading'), size=13)], spacing=8)]
-        self.update()
-
-        def read():
-            import card_mods
-            try:
-                info = card_mods.probe(path)
-            except Exception as e:
-                info = {'error': str(e)}
-            if self.cm_path != path:  # (another one was chosen meanwhile)
-                return
-            self.cm_info = info
-            if info.get('error'):
-                self.cm_found.controls = [ft.Text(t('mod_bad', why=info['error']), size=13, color=ft.Colors.ERROR)]
-            else:
-                names = info.get('names') or []
-                self.cm_found.controls = [soft(t('cm_names', n=len(names), names=', '.join(names[:6]) + ('…' if len(names) > 6 else '')) if names
-                                               else t('cm_mod'), size=13)]
-                if len(info['tids']) == 1:
-                    tid = info['tids'][0]
-                    self.cm_tid.value = tid.upper()
-                    self.cm_games.value = tid if tid in self.tx_known() else None
-                    self.cm_found.controls.append(chip(t('tx_found', name=self.tx_game_label(tid)), ft.Icons.CHECK_CIRCLE_OUTLINE))
-                else:
-                    self.cm_found.controls.append(note(t('tx_ask_game'), ft.Icons.HELP_OUTLINE, ft.Colors.PRIMARY))
-            self.cm_send_btn.disabled = bool(info.get('error'))
-            self.update()
-        threading.Thread(target=read, daemon=True).start()
-
-    def cm_send(self, conn):
-        tid = (self.cm_tid.value or '').strip().lower().removeprefix('0x')
-        if not core.re.fullmatch(r'[0-9a-f]{16}', tid):
-            self.toast(t('tx_need_tid'), error=True)
-            return
-        kind, path, cheats, left = conn.kind(), self.cm_path, self.cm_info['kind'] == 'cheats', []
-        games = self.s.get('m_games') or os.path.join(core.ROOT, 'games')
-        what = t('step_cm_send')
-
-        def go(_task):
-            import card_mods
-            link = core.open_link(kind, self.s)
-            log = lambda line: self.out(line + '\n')
-            try:
-                if cheats:
-                    card_mods.send_cheats(link, path, tid, log)
-                else:
-                    left.append(card_mods.send_mod(link, path, tid, games, log, lambda d, n: self.status_set(
-                        what + '…', f'{core.size_text(d)} / {core.size_text(n)}', d / max(n, 1)))[1])
-            finally:
-                link.close()
-        self.run_task(what, [(what, 'fn', go)],
-                      on_done=lambda: self.toast(t('cm_left', left=left[0]) if left and left[0] else t('cm_sent')))
+        return ft.Column([heading(t('tx_title'), t('tx_sub')), info, conn.control, add_card, console_card], spacing=18)
 
     def tx_known(self):
-        if self.shot:
-            return example_known()
-        on_card = {g['tid'].lower(): (g['name'] or g['tid'], '') for g in getattr(self, 'sg_games', None) or []}
-        return {**on_card, **core.known_games(self.s.get('m_games') or os.path.join(core.ROOT, 'games'))}
+        return example_known() if self.shot else core.known_games(self.s.get('m_games') or os.path.join(core.ROOT, 'games'))
 
     def tx_game_label(self, tid):
         name = self.tx_known().get(tid.lower(), (None, ''))[0]
@@ -3601,29 +3000,17 @@ class App:
             return ft.SegmentedButton(selected={self.s.get(key)}, allow_empty_selection=False, show_selected_icon=False,
                                       segments=[ft.Segment(v, label=ft.Text(l)) for v, l in choices],
                                       on_change=lambda e: self.default_changed(key, next(iter(e.control.selected))))
-        def drop(key, choices):  # (four choices in a row don't fit the card in every language)
-            return ft.Dropdown(value=str(self.s.get(key) or '0'), dense=True, width=260, text_size=13,
-                               options=[ft.dropdown.Option(v, t(k)) for v, k in choices],
-                               on_change=lambda e: self.default_changed(key, e.control.value))
         defaults = card(t('set_defaults'), [
             ft.Row([ft.Text(t('target_title'), size=14, width=120), seg('m_target', [('switch', t('target_switch')), ('switch2', t('target_switch2'))])],
                    vertical_alignment=ft.CrossAxisAlignment.CENTER),
             ft.Row([ft.Text(t('renderer_title'), size=14, width=120),
                     seg('m_backend', [('both', t('renderer_both_short')), ('deko3d', 'deko3d'), ('gl', 'OpenGL')])],
                    vertical_alignment=ft.CrossAxisAlignment.CENTER),
-            ft.Row([ft.Text(t('method_title'), size=14, width=120), seg('m_build', [(v, t(k)) for v, k in METHOD_CHOICES])],
-                   vertical_alignment=ft.CrossAxisAlignment.CENTER),
             ft.Row([ft.Text(t('shaders_title'), size=14, width=120),
                     ft.Switch(label=t('shaders_switch'), value=bool(self.s.get('m_shaders', True)),
                               on_change=lambda e: self.default_changed('m_shaders', e.control.value))], vertical_alignment=ft.CrossAxisAlignment.CENTER),
             ft.Row([ft.Text(t('start_title'), size=14, width=120),
                     seg('m_start_view', [('banner', t('start_banner')), ('icon', t('start_icon'))])],
-                   vertical_alignment=ft.CrossAxisAlignment.CENTER),
-            ft.Row([ft.Text(t('loads_title'), size=14, width=120), drop('m_fast_loads', LOADS_CHOICES)],
-                   vertical_alignment=ft.CrossAxisAlignment.CENTER),
-            ft.Row([ft.Text(t('fps60_title'), size=14, width=120), drop('m_fps60', FPS60_CHOICES)],
-                   vertical_alignment=ft.CrossAxisAlignment.CENTER),
-            ft.Row([ft.Text(t('fsr_title'), size=14, width=120), drop('m_fsr', FSR_CHOICES)],
                    vertical_alignment=ft.CrossAxisAlignment.CENTER),
             note(t('set_saved'), ft.Icons.SAVE_OUTLINED)], icon=ft.Icons.TUNE)
         classic = card(t('set_classic'), [ft.Row([soft(t('set_classic_desc'), size=13, expand=True),
@@ -3639,18 +3026,10 @@ class App:
             self.target_changed(value, update=False)
         elif key == 'm_backend' and hasattr(self, 'rd_tiles'):
             self.backend_changed(value, update=False)
-        elif key == 'm_build' and hasattr(self, 'md_seg'):
-            self.md_seg.selected = {value}
         elif key == 'm_shaders' and hasattr(self, 'sh_switch'):
             self.sh_switch.value = value
         elif key == 'm_start_view' and hasattr(self, 'sv_seg'):
             self.sv_seg.selected = {value}
-        elif key == 'm_fps60' and hasattr(self, 'f60_seg'):
-            self.f60_seg.value = value
-        elif key == 'm_fsr' and hasattr(self, 'fsr_seg'):
-            self.fsr_seg.selected = {value}
-        elif key == 'm_fast_loads' and hasattr(self, 'fl_seg'):
-            self.fl_seg.selected = {value}
         self.update()
 
     def open_classic(self):
@@ -3833,20 +3212,18 @@ def example_requirements():
     return [ok(tr('Python 3.10 or newer', 'Python 3.10 o más nuevo'), tr('everything', 'todo'), sys.version.split()[0]),
             ok('devkitPro (devkitA64)', build, 'C:/devkitPro/devkitA64/bin/aarch64-none-elf-gcc.exe'),
             ok(tr('libnx and switch-tools', 'libnx y switch-tools'), build, 'ok'), ok('switch-mesa, libdrm_nouveau, glad (OpenGL)', build, 'ok'),
-            ok(tr('deko3d and uam (come with WiiU-nx)', 'deko3d y uam (vienen con WiiU-nx)'), tr("the Switch's deko3d renderer", 'el renderer deko3d de Switch'), 'ok'),
-            ok(tr('C++ compiler for this PC (g++)', 'Compilador de C++ para esta PC (g++)'), tr("the Fast build method, and deko3d's shaders", 'el método de compilación Rápido, y los shaders de deko3d'),
+            ok(tr('deko3d and uam (come with WiiU-nx)', 'deko3d y uam (vienen con WiiU-nx)'), tr('the deko3d renderer', 'el renderer deko3d'), 'ok'),
+            ok(tr('C++ compiler for this PC (g++)', 'Compilador de C++ para esta PC (g++)'), tr("deko3d's shaders", 'los shaders de deko3d'),
                'C:/devkitPro/msys2/usr/bin/g++.exe'),
             ok('ounce-devkit' + opt, tr('the Switch 2 NRO', 'el NRO de Switch 2'), 'ok'),
-            ok('uam2' + opt, tr("a Switch 2 game's shaders compiled on this PC", 'compilar en esta PC los shaders de un juego de Switch 2'), 'uam2 0.1.0 (Mesa 26.3.0 NAK)'),
-            ok('switch-ffmpeg' + tr(' (recommended)', ' (recomendado)'), tr('AAC sound, such as the voices of some games: silent without it', 'el sonido AAC, como las voces de algunos juegos: sin él quedan en silencio'), 'ok'),
             ok('Pillow' + opt, tr("the game's icon", 'el ícono del juego'), 'ok'),
             ('hacBrewPack' + opt, nsp, False, 'C:/WiiU-nx/third_party/nxtools/hacbrewpack.exe',
              [(tr('How to get it', 'Cómo obtenerlo'), ('none',)), (pick, ('none',)), (tr('Page', 'Página'), ('url', ''))]),
             ok('nx-hbloader' + opt, nsp, 'C:/WiiU-nx/third_party/nxtools/nx-hbloader'),
             (tr("Your console's prod.keys", 'prod.keys de tu consola') + opt, nsp, False, f'{example_user()}/.WiiU-nx/prod.keys',
              [(tr('Get from the console by FTP', 'Traer de la consola por FTP'), ('none',)), (pick, ('none',)), ('Lockpick_RCM', ('url', ''))]),
-            ok(tr('WiiU system files', 'Archivos de sistema del WiiU') + tr(' (recommended)', ' (recomendado)'),
-               tr("games that use the WiiU's shared font or Miis: they don't build or stop at their start without them", 'los juegos que usan la fuente compartida o los Mii del WiiU: sin ellos no compilan o se detienen al arrancar'), tr('7 imported', '7 importados'))]
+            ok(tr('WiiU system files', 'Archivos de sistema del WiiU') + opt,
+               tr('games that use the shared font or Miis', 'los juegos que usan la fuente o los Mii'), tr('7 imported', '7 importados'))]
 
 
 def example_drives():
@@ -3866,16 +3243,6 @@ def example_layouts():
 def example_known():
     return {EXAMPLE_TID.lower(): (example_name(), ''), '000400000f800200': (core.tr('Another WiiU game', 'Otro juego de WiiU'), ''),
             '000400000f800300': (core.tr('A third game', 'Un tercer juego'), '')}
-
-
-def example_card_games():
-    import card_games
-    a, b, c = (dict(card_games.new_game(tid.upper()), name=name) for tid, (name, _f) in example_known().items())
-    a.update(icon=example_icon(), pc=['game'], cheats=12, layouts=3, wide=True)
-    b.update(direct=True, opened=True, update=True, textures=core.tr('HD textures', 'Texturas HD'),
-             mods=[(core.tr('New levels', 'Niveles nuevos'), True), (core.tr('Free camera', 'Cámara libre'), False)])
-    c.update(direct=True)
-    return [a, b, c]
 
 
 def example_icon():
@@ -4069,8 +3436,6 @@ def main():
         if section.split('-')[0] not in SECTIONS + ('registro',):
             ap.error(f'section: one of {", ".join(SECTIONS)}')
         shot = (section, os.path.abspath(out))
-        if not core.WIN:
-            ap.error('--screenshot grabs the window with Windows calls: Windows only')
         if core.WIN:
             import ctypes
             try:

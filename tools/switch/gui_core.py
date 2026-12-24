@@ -32,40 +32,13 @@ import webbrowser
 import zipfile
 import zlib
 
-VERSION = '0.9.1'  # the tool's release (0.x.y: y for small updates, x for larger ones)
+VERSION = '0.9.3'  # the tool's release (0.x.y: y for small updates, x for larger ones)
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 HOME = os.path.join(os.path.expanduser('~'), '.WiiU-nx')
 SETTINGS = os.path.join(HOME, 'gui.json')
 NXTOOLS = os.path.join(ROOT, 'third_party', 'nxtools')  # hacBrewPack and nx-hbloader when the window downloads them (not in git)
 WIN = os.name == 'nt'
-
-
-def quiet_children():
-    """Windows, a window with no console (WiiU-nx.bat starts it with pythonw): every program it starts would open a console window
-    of its own, and a build's Python then one for each gcc it runs (dozens of windows popping up, a user's report of 0.7.1). So
-    every process started from here gets no window (CREATE_NO_WINDOW), unless it asks for a console of its own, and a Python step
-    runs with python.exe instead of pythonw.exe: python.exe then has a hidden console, which gcc and the rest share."""
-    if not WIN:
-        return
-    import ctypes
-    if ctypes.windll.kernel32.GetConsoleWindow():
-        return  # (started from a console: what it starts shares that one)
-    plain = subprocess.Popen.__init__
-
-    def init(self, args, *a, **kw):
-        flags = kw.get('creationflags', 0) or 0
-        if not flags & subprocess.CREATE_NEW_CONSOLE:
-            kw['creationflags'] = flags | subprocess.CREATE_NO_WINDOW
-            if isinstance(args, (list, tuple)) and args and os.path.basename(str(args[0])).lower() == 'pythonw.exe':
-                console = os.path.join(os.path.dirname(str(args[0])), 'python.exe')
-                if os.path.isfile(console):
-                    args = [console] + list(args[1:])
-        plain(self, args, *a, **kw)
-    subprocess.Popen.__init__ = init
-
-
-quiet_children()
 ARCHIVES = os.path.join(ROOT, 'games', 'system_archives')  # the WiiU's shared font, Mii data...: build_switch.py puts them on the card
 BUILD_SWITCH = os.path.join(HERE, 'build_switch.py')
 DUMP_EXTS = ('.WiiU', '.cci', '.cia', '.cxi', '.app')
@@ -83,7 +56,7 @@ def tr(en, es):
 
 # (switch-dev brings deko3d and uam too, but the build makes its own from third_party/deko3d and third_party/uam. gcc, on Windows: the
 # C++ compiler for this PC that devkitPro's shell doesn't have at first, for the programs that make the deko3d shaders here)
-DKP_PACKAGES = 'switch-dev switch-mesa switch-libdrm_nouveau switch-glad switch-ffmpeg' + (' gcc' if os.name == 'nt' else '')
+DKP_PACKAGES = 'switch-dev switch-mesa switch-libdrm_nouveau switch-glad' + (' gcc' if os.name == 'nt' else '')
 
 
 def host_compiler_path(s):
@@ -109,7 +82,6 @@ LINKS = {
     'decrypt': 'https://github.com/xxmichibxx/Batch-CIA-WiiU-Decryptor-Redux',
     'sysfiles': 'https://WiiU.hacks.guide/godmode9-usage',
     'ounce': 'https://github.com/ouncebrew/ounce-devkit',
-    'uam2': 'https://github.com/ouncebrew/uam2',
     'ounce_install': 'https://raw.githubusercontent.com/ouncebrew/ounce-devkit/main/install.sh',
 }
 
@@ -160,7 +132,7 @@ def default_settings():
         'backend': 'OpenGL',  # the classic window's renderer
         # the Material window's (m_*: kept apart from the classic window's own)
         'm_source': '', 'm_name': '', 'm_update': '', 'm_dlc': '', 'm_mod': '', 'm_mods': [], 'm_dest': '',
-        'm_target': 'switch', 'm_backend': 'both', 'm_shaders': True, 'm_start_view': 'banner', 'm_fast_loads': '0', 'm_fps60': '0', 'm_fsr': '0', 'm_wide': 'off', 'm_wide_patch': '', 'm_build': 'fast',
+        'm_target': 'switch', 'm_backend': 'both', 'm_shaders': True, 'm_start_view': 'banner',
         'm_jobs': os.cpu_count() or 4, 'm_gen': '', 'm_opt': '-O2', 'm_title': '', 'm_icon': '', 'm_version': '0.1.0',
         'm_work': '', 'm_no_gen': False, 'm_entries': False, 'm_reextract': False,
         'm_link': 'sd', 'm_sd': '', 'm_ttx_host': '192.168.1.2', 'm_ttx_port': str(TTX_PORT),
@@ -178,8 +150,6 @@ def load_settings():
     except (OSError, ValueError):
         pass
     s['devkitpro'] = find_devkitpro(s.get('devkitpro'))  # (a saved /opt/devkitpro, or a folder devkitPro is no longer in)
-    if isinstance(s.get('m_fps60'), bool):  # (a switch before it had modes)
-        s['m_fps60'] = '1' if s['m_fps60'] else '0'
     if not s.get('m_lang_picked'):  # (every save wrote m_lang 'es' with the rest before the window had a language choice: not a choice)
         s['m_lang'] = 'en'
     return s
@@ -212,15 +182,9 @@ def dkp_path(s, *p):
 
 
 def check_items(s):
-    """(name, needed for, ok, detail, [(button, action)]) for each requirement. A name ending in " (optional)" isn't needed to build:
-    which ones are goes by what Game has chosen, the console (m_target), the renderer (m_backend) and the build method (m_build)"""
+    """(name, needed for, ok, detail, [(button, action)]) for each requirement"""
     exe = '.exe' if WIN else ''
     items = []
-    target, method = s.get('m_target') or 'switch', s.get('m_build') or 'fast'
-    dk = target == 'switch' and (s.get('m_backend') or 'both') != 'gl'  # (the Switch's deko3d renderer is in the build)
-    optional = tr(' (optional)', ' (opcional)')
-    # (recommended: a build goes on without it, but something of the game is lost: is_recommended)
-    recommended = tr(' (recommended)', ' (recomendado)')
     py_ok = sys.version_info >= (3, 10)
     items.append((tr('Python 3.10 or newer', 'Python 3.10 o más nuevo'), tr('everything', 'todo'), py_ok, sys.version.split()[0],
                   [(tr('Download Python', 'Descargar Python'), ('url', LINKS['python']))]))
@@ -236,56 +200,26 @@ def check_items(s):
                   missing + ', '.join(os.path.basename(m) for m in miss) if miss else 'ok', pkg_fix))
     libs = ['libEGL.a', 'libglapi.a', 'libdrm_nouveau.a', 'libglad.a']
     miss = [l for l in libs if not os.path.isfile(dkp_path(s, 'portlibs', 'switch', 'lib', l))]
-    miss += [h for h in ('EGL/egl.h', 'GLES3/gl3.h') if not os.path.isfile(dkp_path(s, 'portlibs', 'switch', 'include', *h.split('/')))]
     items.append(('switch-mesa, libdrm_nouveau, glad (OpenGL)', build, not miss, missing + ', '.join(miss) if miss else 'ok', pkg_fix))
     # deko3d (the Switch's own renderer): its library and its shader compiler come with WiiU-nx as sources, and the shaders are made on
     # this PC by small programs the build compiles here
     need = [os.path.join(ROOT, 'third_party', 'deko3d', 'source'), os.path.join(ROOT, 'third_party', 'deko3d', 'include', 'deko3d.h'),
             os.path.join(ROOT, 'third_party', 'uam', 'sources.txt'), os.path.join(ROOT, 'third_party', 'uam', 'source')]
     miss = [p for p in need if not os.path.exists(p)]
-    items.append((tr('deko3d and uam (come with WiiU-nx)', 'deko3d y uam (vienen con WiiU-nx)') + ('' if dk else optional),
-                  tr("the Switch's deko3d renderer", 'el renderer deko3d de Switch'), not miss,
+    items.append((tr('deko3d and uam (come with WiiU-nx)', 'deko3d y uam (vienen con WiiU-nx)'), tr('the deko3d renderer', 'el renderer deko3d'), not miss,
                   missing + ', '.join(os.path.relpath(m, ROOT).replace(os.sep, '/') for m in miss) +
                   tr(': download WiiU-nx again, whole', ': descarga WiiU-nx otra vez, completo') if miss else 'ok', []))
     cxx = host_compiler_path(s)
-    if WIN:
-        cxx_fix, cxx_none = pkg_fix, tr("none on the path nor in devkitPro's shell", 'ninguno en el path ni en la consola de devkitPro')
-    else:
-        hint = host_compiler_command()
-        cxx_fix = [(tr('Install g++', 'Instalar g++') if sys.platform != 'darwin' else tr('Install the command line tools', 'Instalar las herramientas de línea de comandos'),
-                    ('hostcxx',))] if hint else []
-        cxx_none = tr('none on the path', 'ninguno en el path') + (f' ({hint})' if hint else '')
-    # (the Fast method's translator is a program of this PC, compiled here once; so are the tools that make deko3d's shaders)
-    items.append((tr('C++ compiler for this PC (g++)', 'Compilador de C++ para esta PC (g++)') + ('' if method == 'fast' or dk else optional),
-                  tr("the Fast build method, and deko3d's shaders", 'el método de compilación Rápido, y los shaders de deko3d'),
-                  bool(cxx), cxx or cxx_none, cxx_fix))
+    items.append((tr('C++ compiler for this PC (g++)', 'Compilador de C++ para esta PC (g++)'), tr("deko3d's shaders", 'los shaders de deko3d'),
+                  bool(cxx), cxx or tr("none on the path nor in devkitPro's shell", 'ninguno en el path ni en la consola de devkitPro'),
+                  pkg_fix if WIN else []))
     # the Switch 2's devkit, beside devkitPro's: libounce (libnx's place) and OunceVK (OpenGL)
-    need2 = [dkp_path(s, 'libounce', 'lib', 'libnx.a'), dkp_path(s, 'libounce', 'switch2_rules'), dkp_path(s, 'portlibs', 'switch2', 'lib', 'libEGL.a'),
-             dkp_path(s, 'portlibs', 'switch2', 'lib', 'libkaihen.a')]  # (code made on the console: runtime/gpu/shader_jit.h)
+    need2 = [dkp_path(s, 'libounce', 'lib', 'libnx.a'), dkp_path(s, 'libounce', 'switch2_rules'), dkp_path(s, 'portlibs', 'switch2', 'lib', 'libEGL.a')]
     miss2 = [p for p in need2 if not os.path.isfile(p)]
     opt, page, pick_file = tr(' (optional)', ' (opcional)'), tr('Page', 'Página'), tr('Choose file…', 'Elegir archivo…')
-    items.append(('ounce-devkit' + ('' if target == 'switch2' else opt), tr('the Switch 2 NRO', 'el NRO de Switch 2'), not miss2,
+    items.append(('ounce-devkit' + opt, tr('the Switch 2 NRO', 'el NRO de Switch 2'), not miss2,
                   missing + ', '.join(os.path.basename(m) for m in miss2) if miss2 else 'ok',
                   [(tr('Install (libounce, OunceVK)', 'Instalar (libounce, OunceVK)'), ('ounce',)), (page, ('url', LINKS['ounce']))]))
-    # uam2, drako3d's shader compiler (dk_shaders.uam2_available): a Switch 2 game's shaders compiled on this PC; without it the
-    # console compiles them as they first appear
-    try:
-        import dk_shaders
-        u2 = dk_shaders.uam2_available()
-    except (Exception, SystemExit):
-        u2 = None
-    items.append(('uam2' + opt, tr("a Switch 2 game's shaders compiled on this PC", 'compilar en esta PC los shaders de un juego de Switch 2'), bool(u2),
-                  u2 or (tr('not found: the console compiles them while you play (on Windows it runs in WSL: third_party/drako3d/README-WiiU-nx.md)',
-                            'no se encontró: la consola los compila mientras juegas (en Windows corre en WSL: third_party/drako3d/README-WiiU-nx.md)') if WIN else
-                         tr('not found on the path (or set THREEDS_NX_UAM2): the console compiles them while you play. third_party/drako3d/README-WiiU-nx.md',
-                            'no se encontró en el path (o define THREEDS_NX_UAM2): la consola los compila mientras juegas. third_party/drako3d/README-WiiU-nx.md')),
-                  [(page, ('url', LINKS['uam2']))]))
-    # FFmpeg's AAC decoder (build_switch.aac_decoder): sounds a game plays as AAC, such as some games' voices, are silent without it
-    av = [l for l in ('libavcodec.a', 'libavutil.a') if not os.path.isfile(dkp_path(s, 'portlibs', 'switch', 'lib', l))]
-    items.append(('switch-ffmpeg' + recommended,
-                  tr('AAC sound, such as the voices of some games: silent without it',
-                     'el sonido AAC, como las voces de algunos juegos: sin él quedan en silencio'), not av,
-                  missing + ', '.join(av) if av else 'ok', pkg_fix))
     try:
         import PIL  # noqa: F401
         pil = True
@@ -306,135 +240,46 @@ def check_items(s):
                   [(tr('Get from the console by FTP', 'Traer de la consola por FTP'), ('keys_ftp',)), (pick_file, ('pick_file', 'keys')),
                    ('Lockpick_RCM', ('url', LINKS['lockpick']))]))
     have = sorted(f[:-6] for f in os.listdir(ARCHIVES) if f.endswith('.romfs')) if os.path.isdir(ARCHIVES) else []
-    items.append((tr('WiiU system files', 'Archivos de sistema del WiiU') + recommended,
-                  tr("games that use the WiiU's shared font or Miis: they don't build or stop at their start without them",
-                     'los juegos que usan la fuente compartida o los Mii del WiiU: sin ellos no compilan o se detienen al arrancar'), bool(have),
+    items.append((tr('WiiU system files', 'Archivos de sistema del WiiU') + opt,
+                  tr('games that use the shared font or Miis', 'los juegos que usan la fuente o los Mii'), bool(have),
                   tr(f'{len(have)} imported', f'{len(have)} importados') if have else
                   tr('the shared font and Mii data: from your WiiU (GodMode9: CTRNAND/title/0004009b)',
                      'la fuente compartida y los Mii: de tu WiiU (GodMode9: CTRNAND/title/0004009b)'),
                   [(tr('Import from folder…', 'Importar desde carpeta…'), ('sysarc',)),
-                   (tr('GodMode9 script to a WiiU SD card…', 'Script de GodMode9 a la SD del WiiU…'), ('gm9script',)),
                    (tr('How to get them (GodMode9)', 'Cómo sacarlos (GodMode9)'), ('url', LINKS['sysfiles']))]))
     return items
 
 
 def is_optional(name):
-    """a requirement's name marked as not needed to build (in either language): optional, or recommended"""
-    return name.endswith((' (optional)', ' (opcional)')) or is_recommended(name)
-
-
-def is_recommended(name):
-    """a requirement a build goes on without, at a cost to the game: its row says which"""
-    return name.endswith((' (recommended)', ' (recomendado)'))
+    """a requirement's name marked optional (in either language)"""
+    return name.endswith((' (optional)', ' (opcional)'))
 
 
 def requirement_label(name):
     return name.rsplit(' (', 1)[0] if is_optional(name) else name
 
 
-dkp_console = None  # the devkitPro console open_dkp_console opened last, while it runs
-
-
 def open_dkp_console(s, cmd):
     """a command in devkitPro's MSYS2 shell, in a console of its own (pacman may ask; its progress is easier to follow there).
-    Returns a line for the log.
-    One at a time: each requirement row has the install button, and two pacman at once stop the second with "failed to init
-    transaction (unable to lock database)" (a user's report of 0.7.3). A lock left by a console closed halfway, with no pacman
-    running, is cleared first."""
-    global dkp_console
+    Returns a line for the log."""
     bash = dkp_path(s, 'msys2', 'usr', 'bin', 'bash.exe' if WIN else 'bash')
     if WIN and os.path.isfile(bash):
-        if dkp_console is not None and dkp_console.poll() is None:
-            return tr('The devkitPro console is still open: wait for it to finish (it installs everything missing at once), '
-                      'close it, then press "Check again".\n',
-                      'La consola de devkitPro sigue abierta: espera a que termine (instala todo lo que falta de una vez), '
-                      'ciérrala y pulsa «Volver a revisar».\n')
         done = tr('Done. Press Enter to close', 'Listo. Enter para cerrar')
-        cleared = tr('(a lock left by an earlier install, with nothing installing now: cleared)',
-                     '(un bloqueo que dejó una instalación anterior, sin nada instalándose ahora: quitado)')
-        unlock = ("if [ -f /var/lib/pacman/db.lck ] && ! ps -W | grep -qi 'pacman.exe'; then "
-                  f"rm -f /var/lib/pacman/db.lck; echo '{cleared}'; fi; ")
-        dkp_console = subprocess.Popen([bash, '-lc', f'export DEVKITPRO=/opt/devkitpro; {unlock}{cmd}; echo; read -p "{done}"'],
-                                       creationflags=subprocess.CREATE_NEW_CONSOLE)
+        subprocess.Popen([bash, '-lc', f'export DEVKITPRO=/opt/devkitpro; {cmd}; echo; read -p "{done}"'],
+                         creationflags=subprocess.CREATE_NEW_CONSOLE)
         return tr(f'A console opened with: {cmd}\nWhen it finishes, press "Check again".\n',
                   f'Se abrió una consola con: {cmd}\nCuando termine, pulsa «Volver a revisar».\n')
     if not WIN:
-        if dkp_console is not None and dkp_console.poll() is None:
-            return tr('The terminal with the last install is still open: wait for it to finish, close it, then press "Check again".\n',
-                      'La terminal de la última instalación sigue abierta: espera a que termine, ciérrala y pulsa «Volver a revisar».\n')
-        if cmd is None:
-            return None
-        env = f'export DEVKITPRO="{s["devkitpro"]}"; '
-        dkp_console = open_terminal(env + cmd)
-        if dkp_console is None:  # (no terminal program found: the command to type)
-            return tr(f'In a terminal:  {cmd}\n', f'En una terminal:  {cmd}\n')
-        return tr(f'A terminal opened with: {cmd}\nWhen it finishes, press "Check again".\n',
-                  f'Se abrió una terminal con: {cmd}\nCuando termine, pulsa «Volver a revisar».\n')
+        return tr(f'In a terminal:  {cmd}\n', f'En una terminal:  {cmd}\n')
     return None  # no devkitPro yet: its installer brings the shell
 
 
-def open_terminal(cmd):
-    """Linux and macOS: cmd (sh) in a terminal window of its own, which waits for Enter at the end. Returns the process that
-    opened it (on macOS osascript, which ends at once: Terminal runs the command), or None when no terminal program is found."""
-    done = tr('Done. Press Enter to close', 'Listo. Enter para cerrar')
-    fd, script = tempfile.mkstemp(prefix='WiiU-nx-', suffix='.sh')
-    with os.fdopen(fd, 'w', encoding='utf-8', newline='\n') as f:
-        f.write(f'#!/bin/sh\n{cmd}\necho\nprintf "%s" "{done}"\nread _\nrm -f "$0"\n')
-    os.chmod(script, 0o755)
-    if sys.platform == 'darwin':
-        return subprocess.Popen(['osascript', '-e', f'tell application "Terminal" to do script "sh \'{script}\'"',
-                                 '-e', 'tell application "Terminal" to activate'])
-    for argv in (['x-terminal-emulator', '-e', 'sh', script], ['gnome-terminal', '--wait', '--', 'sh', script],
-                 ['konsole', '-e', 'sh', script], ['xfce4-terminal', '-x', 'sh', script], ['mate-terminal', '-x', 'sh', script],
-                 ['kitty', 'sh', script], ['alacritty', '-e', 'sh', script], ['xterm', '-e', 'sh', script]):
-        if shutil.which(argv[0]):
-            return subprocess.Popen(argv, start_new_session=True)
-    os.remove(script)
-    return None
-
-
-def dkp_pacman():
-    """devkitPro's pacman off Windows: dkp-pacman (its Debian/Ubuntu and macOS packages), /opt/pacman/bin/pacman (its macOS
-    installer), or the system's pacman where devkitPro's repositories are added to it (Arch); None when there is none"""
-    p = shutil.which('dkp-pacman') or ('/opt/pacman/bin/pacman' if os.path.isfile('/opt/pacman/bin/pacman') else None)
-    if p:
-        return 'dkp-pacman' if shutil.which('dkp-pacman') else p
-    try:
-        if shutil.which('pacman') and 'dkp-libs' in open('/etc/pacman.conf', encoding='utf-8', errors='replace').read():
-            return 'pacman'
-    except OSError:
-        pass
-    return None
-
-
 def pacman_command():
-    if WIN:
-        return f'pacman -S --needed --noconfirm {DKP_PACKAGES}'
-    p = dkp_pacman()
-    return f'sudo {p} -S --needed {DKP_PACKAGES}' if p else None
-
-
-def host_compiler_command():
-    """off Windows: the command that installs a C++ compiler for this PC (for the programs that make deko3d's shaders), or None"""
-    if sys.platform == 'darwin':
-        return 'xcode-select --install'
-    for tool, cmd in (('apt-get', 'sudo apt-get install -y g++'), ('dnf', 'sudo dnf install -y gcc-c++'), ('zypper', 'sudo zypper install -y gcc-c++'),
-                      ('pacman', 'sudo pacman -S --needed gcc'), ('apk', 'sudo apk add g++')):
-        if shutil.which(tool):
-            return cmd
-    return None
-
-
-def pip_user():
-    """pip's --user, except in a virtual environment (WiiU-nx.sh's), where pip refuses it"""
-    return [] if sys.prefix != getattr(sys, 'base_prefix', sys.prefix) else ['--user']
+    return f'pacman -S --needed --noconfirm {DKP_PACKAGES}' if WIN else f'sudo dkp-pacman -S --needed {DKP_PACKAGES}'
 
 
 def ounce_command():
-    cmd = f'curl -fsSL {LINKS["ounce_install"]} -o /tmp/ounce-install.sh && sh /tmp/ounce-install.sh'
-    if not WIN and not os.access(find_devkitpro(), os.W_OK):  # (/opt/devkitpro belongs to root off Windows)
-        cmd = f'curl -fsSL {LINKS["ounce_install"]} -o /tmp/ounce-install.sh && sudo -E sh /tmp/ounce-install.sh'
-    return cmd
+    return f'curl -fsSL {LINKS["ounce_install"]} -o /tmp/ounce-install.sh && sh /tmp/ounce-install.sh'
 
 
 # ---------------------------------------------------------------- downloads (each takes log(text) and status(text) callbacks)
@@ -541,31 +386,9 @@ def get_keys(s, log):
     return False
 
 
-def save_gm9_script(dest, log):
-    """The GodMode9 script that copies the system files (and boot9.bin) off a WiiU, into its SD card's gm9/scripts: dest is that card (or
-    its gm9 or scripts folder). In the window's language."""
-    name = tr('WiiU-nx system files.gm9', 'WiiU-nx archivos de sistema.gm9')
-    d = os.path.normpath(dest)
-    if os.path.basename(d).lower() != 'scripts':
-        d = os.path.join(d if os.path.basename(d).lower() == 'gm9' else os.path.join(d, 'gm9'), 'scripts')
-    os.makedirs(d, exist_ok=True)
-    shutil.copyfile(os.path.join(HERE, name), os.path.join(d, name))
-    log(tr(f'GodMode9 script saved in {d}.\nOn the WiiU: hold START while it turns on (GodMode9), press HOME, choose Scripts... and "{name[:-4]}". '
-           'It leaves the files in gm9/out/WiiU-nx on its SD card: import that folder here.\n',
-           f'Script de GodMode9 guardado en {d}.\nEn el WiiU: mantén START al encenderlo (GodMode9), presiona HOME, elige Scripts... y "{name[:-4]}". '
-           'Deja los archivos en gm9/out/WiiU-nx de su SD: importa esa carpeta aquí.\n'))
-    return True
-
-
 def import_archives(src, log):
-    import decrypt
     import dumps  # the PC builder's importer: NCCH contents (.app), their RomFS, or <title id>.romfs files
-    # (GodMode9's copies are encrypted: the boot9.bin the script leaves beside them, in the folder chosen or the one holding it, opens them)
-    for k in (src, os.path.dirname(os.path.normpath(src))):
-        if os.path.isfile(os.path.join(k, 'boot9.bin')):
-            decrypt.use_keys(k)
-            break
-    got =dumps.import_system_archives(src, ARCHIVES, tempfile.mkdtemp(prefix='WiiU-nx-sysarc-'))
+    got = dumps.import_system_archives(src, ARCHIVES, tempfile.mkdtemp(prefix='WiiU-nx-sysarc-'))
     log(tr(f'System files imported: {len(got)} ({", ".join(got) or "none: check the folder"}) in {ARCHIVES}\n'
            'Build the games again and send them: the files go with each game.\n',
            f'Archivos de sistema importados: {len(got)} ({", ".join(got) or "ninguno: revisa la carpeta"}) en {ARCHIVES}\n'
@@ -709,10 +532,10 @@ OPTS = ('-O2', '-O3', '-Os', '-O1')
 
 
 def build_argv(game_dir, target='switch', backend='both', shaders=True, jobs=None, work=None, gen=None, opt=None, title=None, icon=None,
-               version=None, no_gen=False, python=None, start_view='banner', fast_loads=0, fps60=0, method='fast', fsr=0, wide=None):
+               version=None, no_gen=False, python=None, start_view='banner'):
     """build_switch.py's command line: unbuffered (-u), so its lines arrive as they're printed"""
-    if target == 'switch2' and backend != 'gl':
-        backend = 'both'  # (the Switch 2's: Zink and drako3d in one NRO: build_switch.py says)
+    if target == 'switch2':
+        backend = 'gl'  # (the Switch 2 has no deko3d)
     argv = [python or sys.executable, '-u', BUILD_SWITCH, game_dir, '--backend', backend, '--target', target]
     if not shaders and backend != 'gl':
         argv.append('--no-shaders')
@@ -734,16 +557,6 @@ def build_argv(game_dir, target='switch', backend='both', shaders=True, jobs=Non
         argv.append('--no-gen')
     if start_view == 'icon':  # (what the screen before the game shows: the 3D banner unless told)
         argv += ['--start-view', 'icon']
-    if int(fast_loads or 0):  # (how long the game's loads take until the player chooses: as on a WiiU unless told)
-        argv += ['--fast-loads', str(int(fast_loads))]
-    if int(fps60 or 0):  # (the game starts with its 60 fps option on: off unless told; 3, up to 120, is the Switch 2's)
-        argv += ['--fps60', str(2 if int(fps60) == 3 and target != 'switch2' else int(fps60))]
-    if int(fsr or 0):  # (and with FSR 1 on)
-        argv += ['--fsr', str(int(fsr))]
-    if wide:  # (16:9: off, included, layouts, or the player's own patch)
-        argv += ['--wide', wide]
-    if method in ('a64', 'gcc'):  # (the earlier methods: the fast one unless told)
-        argv.append('--' + method)
     return argv
 
 
@@ -794,8 +607,6 @@ class BuildProgress:
         self.total = 0
         self.ready = None
         self.shaders_done = None
-        self.kind = None  # 'first' or 'again' (build_switch.build_kind), and its line
-        self.kind_text = ''
 
     def feed(self, line):
         t = line.rstrip('\r\n')
@@ -803,11 +614,7 @@ class BuildProgress:
         if m:
             self.pass_ = m.group(1)
             return {'pass': self.pass_}
-        m = re.match(r'^build: (first|again)\b', t)
-        if m:
-            self.kind, self.kind_text = m.group(1), t[len('build: '):]
-            return {'kind': self.kind}
-        if t.startswith(('recompiling the game to C', "translating the game's code")):
+        if t.startswith('recompiling the game to C'):
             return self._set('gen', None)
         m = re.match(r'^(runtime|game code): (\d+) files', t)
         if m:
@@ -838,14 +645,10 @@ class BuildProgress:
 
 
 # ---------------------------------------------------------------- the console's card
-CARD_FS = ('vfat', 'msdos', 'exfat', 'fat', 'fat32')  # (an SD card for a console is FAT32 or exFAT)
-
-
 def removable_drives():
-    """[(root 'I:\\', label)] for the removable drives (an SD card in a reader). Off Windows, the FAT and exFAT volumes mounted
-    where the system mounts a card: /media/<user>, /run/media/<user> and /media (Linux), /Volumes (macOS); [(mount point + '/', label)]"""
+    """[(root 'I:\\', label)] for the removable drives (an SD card in a reader); [] off Windows"""
     if not WIN:
-        return mounted_cards()
+        return []
     import ctypes
     k = ctypes.windll.kernel32
     out = []
@@ -865,38 +668,6 @@ def removable_drives():
                 out.append((root, label.value or ''))
     finally:
         k.SetErrorMode(old)
-    return out
-
-
-def mounted_cards():
-    out = []
-    if sys.platform == 'darwin':
-        try:
-            text = subprocess.run(['mount'], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, errors='replace').stdout
-        except OSError:
-            return []
-        for line in text.splitlines():  # "/dev/disk4s1 on /Volumes/SWITCH SD (msdos, local, nodev, nosuid, noowners)"
-            m = re.match(r'\S+ on (/Volumes/.+) \(([^,)]+)', line)
-            if m and m.group(2).strip().lower() in CARD_FS:
-                out.append((m.group(1) + '/', os.path.basename(m.group(1))))
-        return out
-    user = os.environ.get('USER') or os.path.basename(os.path.expanduser('~'))
-    places = (f'/media/{user}/', f'/run/media/{user}/', '/media/', '/mnt/')
-    try:
-        lines = open('/proc/mounts', encoding='utf-8', errors='replace').read().splitlines()
-    except OSError:
-        return []
-    for line in lines:
-        f = line.split()
-        if len(f) < 3:
-            continue
-        where = f[1].replace('\\040', ' ').replace('\\011', '\t').replace('\\134', '\\')  # (/proc/mounts writes these in octal)
-        fs = f[2].lower()
-        # (exFAT through FUSE says fuseblk, as NTFS does: taken only where cards are mounted, under the user's folder)
-        if (fs in CARD_FS or (fs == 'fuseblk' and where.startswith(places[:2]))) and where.startswith(places) and where.count('/') >= 2:
-            if where.rstrip('/') in ('/media', '/mnt', f'/media/{user}', f'/run/media/{user}') or where.startswith('/mnt/wsl'):
-                continue
-            out.append((where.rstrip('/') + '/', os.path.basename(where.rstrip('/'))))
     return out
 
 
@@ -936,17 +707,12 @@ def console_missing(kind, s, game_dir):
         raise RuntimeError(tr('this game has not been extracted yet: build it once first', 'este juego aún no se ha extraído: compílalo una vez primero'))
     remote = f'/WiiU-nx/saves/{tid}/missing_functions.txt'
     link = open_link(kind, s)
-    tmp = os.path.join(tempfile.gettempdir(), 'WiiU-nx-tools', f'missing-{tid}.txt')
-    os.makedirs(os.path.dirname(tmp), exist_ok=True)
     try:
-        # (fetched straight away, not asked about first: an FTP server's listing can miss a file it hands out, which made the
-        # window say the console had noted nothing while the game had)
-        try:
-            link.get(remote, tmp)
-        except Exception:  # (no such file, whichever way the card is reached)
-            if os.path.exists(tmp):
-                os.remove(tmp)
+        if not link.exists(remote):
             return False, 0
+        tmp = os.path.join(tempfile.gettempdir(), 'WiiU-nx-tools', f'missing-{tid}.txt')
+        os.makedirs(os.path.dirname(tmp), exist_ok=True)
+        link.get(remote, tmp)
     finally:
         link.close()
     import build_switch
@@ -1045,11 +811,6 @@ def send_folder(link, folder, progress=None, cancelled=lambda: False, extra=()):
     with the bytes of the whole lot. A file the card has already, the same size and no older, stays (CardLink: the romfs is gigabytes)."""
     import console_link
     files = folder_files(folder)
-    for local, rel, _size in files:
-        if rel.lower().startswith('WiiU-nx/cheats/'):
-            import card_mods
-            with open(local, 'rb') as f:
-                card_mods.keep_cheats(link, '/' + rel, f.read())
     total = sum(sz for _l, _r, sz in files) + sum(os.path.getsize(l) for l, _r in extra)
     state = {'base': 0, 'file': None, 'last': 0}
 
@@ -1132,36 +893,10 @@ def open_folder(path):
 MOD_EXTS = ['zip', '7z', 'rar']
 
 
-def is_cheats(path):
-    """a file of cheat codes among a game's mods"""
-    return path.lower().endswith('.txt') and os.path.isfile(path)
-
-
-def cheats_to_card(paths, game_dir, tid):
-    """the cheats among a game's mods, one file in its card/ folder (build_switch.py puts it on the card)"""
-    import card_mods
-    texts = [card_mods.read_text(p).replace('\r\n', '\n').strip('\n') for p in paths if is_cheats(p)]
-    if texts:
-        out = os.path.join(game_dir, 'card', 'WiiU-nx', 'cheats', f'{tid:016X}.txt')
-        os.makedirs(os.path.dirname(out), exist_ok=True)
-        with open(out, 'w', encoding='utf-8', newline='\n') as f:
-            f.write('\n\n'.join(texts) + '\n')
-        n = len(card_mods.cheat_names('\n'.join(texts)))
-        print(tr(f'{n} cheats for the card', f'{n} trucos para la tarjeta'), flush=True)
-
-
 def mod_summary(path, title_id):
     """what a mod holds for a game, for the window: {'ok', 'error', 'built': [...], 'card': [...]} in words. title_id: hex text"""
     import mods
     out = {'ok': False, 'error': '', 'built': [], 'card': []}
-    if is_cheats(path):
-        import card_mods
-        try:
-            n = len(card_mods.probe(path)['names'])
-            out.update(ok=True, card=[tr(f'{n} cheats → WiiU-nx/cheats/{title_id.upper()}.txt', f'{n} trucos → WiiU-nx/cheats/{title_id.upper()}.txt')])
-        except (mods.ModError, OSError) as e:
-            out['error'] = str(e)
-        return out
     try:
         m = mods.Mod(path, int(title_id, 16))
     except (mods.ModError, OSError, ValueError) as e:
@@ -1212,10 +947,7 @@ def cmd_cardmods(a):
         shutil.rmtree(card, ignore_errors=True)
         with open(os.path.join(a.game, 'card_mods.txt'), 'w', encoding='utf-8', newline='') as f:
             f.writelines(p + chr(10) for p in a.mod)
-        cheats_to_card(a.mod, a.game, tid)
         for p in a.mod:
-            if is_cheats(p):
-                continue
             m = mods.Mod(p, tid)
             try:
                 if m.code or m.exheader or m.romfs:
@@ -1268,7 +1000,7 @@ def extract(a, decrypt, dumps, mods):
                     f'{a.keys or decrypt.KEYS_DEFAULT} (or decrypt it first with GodMode9).',
                     f'{os.path.basename(encrypted[0].path)} está cifrado: pon boot9.bin y seeddb.bin de tu WiiU en {a.keys or decrypt.KEYS_DEFAULT} '
                     '(o descífralo antes con GodMode9).'))
-    mod_list = [mods.Mod(p, game.title_id) for p in a.mod if not is_cheats(p)]
+    mod_list = [mods.Mod(p, game.title_id) for p in a.mod]
     update = next((d for d in extras if d.kind == 'update'), None)
     dlc = next((d for d in extras if d.kind == 'dlc'), None)
     game_dir = os.path.abspath(a.out)
@@ -1306,9 +1038,6 @@ def extract(a, decrypt, dumps, mods):
             n = dumps.add_dlc(dlc, sources, game_dir, prog(tr('the DLC', 'el DLC')))
             print(tr(f'DLC: {n} contents', f'DLC: {n} contenidos'), flush=True)
         mods.apply(mod_list, game_dir, lambda t: print(t, flush=True))
-        cheats_to_card(a.mod, game_dir, game.title_id)
-        import wide
-        wide.extracted(game_dir)
         for m in mod_list:
             m.close()
         with open(os.path.join(game_dir, 'mods.txt'), 'w', encoding='utf-8', newline='') as f:
