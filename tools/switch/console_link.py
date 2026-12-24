@@ -6,7 +6,7 @@ Transfer (one TCP stream, CRC-checked), then FTP.
     link = open_link('I:')                     a card or a folder laid out as one
     link = open_link('ftp://192.168.1.20:5000')
     link = open_link('ttx://192.168.1.20')
-    link.put(local_file, '/3ds-nx/cache/x/shaders.bin', progress)   link.get(remote, local_file)   link.exists(remote)
+    link.put(local_file, '/WiiU-nx/cache/x/shaders.bin', progress)   link.get(remote, local_file)   link.exists(remote)
     link.copy_tree(local_folder, '/')         every file under a folder, to the same places on the card
 Paths on the card start with '/' (its root)."""
 import ftplib

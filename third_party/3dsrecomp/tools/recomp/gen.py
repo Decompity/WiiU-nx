@@ -1,4 +1,4 @@
-"""Function discovery and C emission for a 3DS ARM11 program.
+"""Function discovery and C emission for a WiiU ARM11 program.
 
 Each guest function becomes `void f_XXXXXXXX(CPU *c, u32 entry)`. entry 0 starts at the function's address;
 entry k > 0 resumes at the k-th return site (the instruction after a call) so the dispatcher can continue a guest
@@ -443,7 +443,7 @@ class Analyzer:
             signed = True
         elif (p & 0x0FF00FF0) in (0x019000B0, 0x019000F0):
             # the halfword form, the entry at base + 2 * index: `add rb, rb, rx ; ldr[s]h rm, [rb, rx]` or
-            # `add rx, rx, rx ; ldr[s]h rm, [rb, rx]` (GCC; a 3DS game's single-screen mod, 2026-12-08: a case of its file select
+            # `add rx, rx, rx ; ldr[s]h rm, [rb, rx]` (GCC; a WiiU game's single-screen mod, 2026-12-08: a case of its file select
             # menu was never recompiled). The index's `cmp` and the base's literal load come before that add.
             signed = (p & 0xF0) == 0xF0
             size, first = 2, 3
@@ -1105,7 +1105,7 @@ class Emitter:
                 body.append('c->pad = lr0; SO(); __attribute__((musttail)) return %s(c, 0x80000000u);' % fname(t | th))
             elif t <= i.addr:
                 # a loop: give way if an interrupt readied a higher-priority thread (a busy wait for that
-                # thread would otherwise never end; the 3DS kernel preempts). The registers stay in this host thread's
+                # thread would otherwise never end; the WiiU kernel preempts). The registers stay in this host thread's
                 # locals while it waits and nothing else reads or changes them, so only pc is stored (for thread dumps):
                 # spilling them all made every loop's cold path big, and the code is far larger than the cache
                 body.append('if (__builtin_expect(rt_preempt_flag, 0)) { c->pc = 0x%xu; rt_preempt(c); } '

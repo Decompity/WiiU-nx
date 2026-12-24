@@ -19,13 +19,13 @@
 #include <whb/proc.h>
 #endif
 
-#define GUEST_SPAN 0x20000000u  // an old-3DS game's memory map fits under this, so one flat block replaces page mapping
+#define GUEST_SPAN 0x20000000u  // an old-WiiU game's memory map fits under this, so one flat block replaces page mapping
 #define CODE_BASE 0x00100000u
 #define STACK_TOP 0x0FF00000u
 #define EXIT_MAGIC 0xFFFF0000u
 #define NKERNEL 7
 #define UNALIGNED_KERNEL 6  // reads values with both byte orders in play, so native results legitimately differ
-#define TARGET_MIPS 536.0   // 2x an Old 3DS at one instruction per clock, which real ARM11 code doesn't reach
+#define TARGET_MIPS 536.0   // 2x an Old WiiU at one instruction per clock, which real ARM11 code doesn't reach
 
 extern u32 native_main(u32 kernel, u32 iters);
 extern const u8 guest_code[], guest_code_end[];
@@ -249,7 +249,7 @@ static void benchmark(void) {
         say("%-14s %9.1f %8.1f %8.1f", kernel_counts[k].name, abi, safe, native);
     }
     double overall = abi_instr / abi_secs / 1e6, overall_safe = safe_instr / safe_secs / 1e6;
-    say("OVERALL abi %.1f MIPS (%.2fx Old 3DS at 268), safe %.1f MIPS (%.2fx)", overall, overall / 268.0, overall_safe,
+    say("OVERALL abi %.1f MIPS (%.2fx Old WiiU at 268), safe %.1f MIPS (%.2fx)", overall, overall / 268.0, overall_safe,
         overall_safe / 268.0);
     say("Slowest kernel, abi: %.1f MIPS", slowest);
     double core0 = measure(lifted_abi, 0, 0, NULL, NULL), core2 = measure(lifted_abi, 0, 2, NULL, NULL);
@@ -280,13 +280,13 @@ int main(int argc, char **argv) {
     WHBLogConsoleInit();
     say("Running: about a minute. HOME won't respond until it's done.");
     run_all(0);
-    FILE *f = fopen("fs:/vol/external01/3ds_wiiu_benchmark.txt", "w");
+    FILE *f = fopen("fs:/vol/external01/WiiU_wiiu_benchmark.txt", "w");
     if (f) {
         fwrite(report, 1, report_len, f);
         fclose(f);
     }
     // The console shows 16 lines, so everything above fits on one screen.
-    say(f ? "Saved to SD: 3ds_wiiu_benchmark.txt. Press HOME to exit." : "SD save failed, please photograph this. Press HOME to exit.");
+    say(f ? "Saved to SD: WiiU_wiiu_benchmark.txt. Press HOME to exit." : "SD save failed, please photograph this. Press HOME to exit.");
     while (WHBProcIsRunning()) {
         WHBLogConsoleDraw();
         OSSleepTicks(OSMillisecondsToTicks(100));

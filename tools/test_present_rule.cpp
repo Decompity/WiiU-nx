@@ -81,7 +81,7 @@ static Result run(bool early, double phase, double swing, int every = 1, int bot
 // A game making a frame every so many VBlanks and swapping to it at that VBlank (game P's field: every other one), its picture
 // drawn here from soon after the swap before to 10 ms after its own (the game's drawing time and the GPU thread's lag), the GPU thread busy
 // at times, the bottom screen drawn (and swapped) with every frame, every other one (game M3), or once only. A frame should stay up that
-// many refreshes, as on a 3DS: how many didn't, and whether a VBlank ever saw two presents. swaps: the rule is told of the swaps.
+// many refreshes, as on a WiiU: how many didn't, and whether a VBlank ever saw two presents. swaps: the rule is told of the swaps.
 struct Pace {
     int bottom_every = 1;        // the bottom screen swapped (and drawn) in each so many frames, 0: the first only
     bool bottom_drawn = true;    // false: swapped but never drawn here (a screen this backend doesn't take as one)

@@ -40,7 +40,7 @@ third_party/cafeglsl_ppc/cafeglsl-1.0.0-rc1-wiiu-ppc: CafeGLSL v1.0.0-rc1's Wii 
   five trap instructions made no-ops by tools/win/patch_cafeglsl_traps.py.
 toolchain/aac_ppc: FFmpeg 4.4's libavcodec and libavutil with only the AAC decoder (LGPL-2.1 or later), built by
   tools/aac_build.sh. Source: https://ffmpeg.org/download.html
-builder/bin/makerom.exe: makerom v0.19.0 from Project_CTR by 3DSGuy (MIT). https://github.com/3DSGuy/Project_CTR
+builder/bin/makerom.exe: makerom v0.19.0 from Project_CTR by WiiUGuy (MIT). https://github.com/WiiUGuy/Project_CTR
 """
 
 

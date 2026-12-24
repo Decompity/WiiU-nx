@@ -34,15 +34,15 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 FROZEN = getattr(sys, 'frozen', False)
 WIN = sys.platform == 'win32'
 NO_WINDOW = 0x08000000 if WIN else 0  # the build's compilers would each open a console window otherwise
-DUMPS = '3DS games (*.3ds *.cci *.cia *.cxi *.app);;All files (*.*)'
-DUMP_EXTS = ('.3ds', '.cci', '.cia', '.cxi', '.app')
+DUMPS = 'WiiU games (*.WiiU *.cci *.cia *.cxi *.app);;All files (*.*)'
+DUMP_EXTS = ('.WiiU', '.cci', '.cia', '.cxi', '.app')
 STAGE_OF = {n: i for i, (n, _) in enumerate(pipeline.STAGES)}
 # What the art lines show of each choice: a word or two, so the Art menu's right column fits them whole
 NO_ART = "Game's icon"
 NO_ICON_ART = 'Same as art'  # the Wii U Menu icon without a picture of its own
 NO_BEZEL = 'Black'  # the GamePad beside the screens without a picture
 NO_PAD_ART = 'Same as TV'  # the GamePad's start-up screen without a picture of its own
-NO_SAVE = 'None'  # no 3DS save packed in
+NO_SAVE = 'None'  # no WiiU save packed in
 NO_GAME_SOUND = 'Default'  # a game without a start-up sound of its own: the one for every game, if there is one
 CUSTOM = 'Custom'  # a picture or sound the player chose
 BOOT_SOUND = os.path.join(os.path.dirname(pipeline.ARCHIVES), 'boot_sound.btsnd')  # where every build picks it up (tools/make_game_title.py)
@@ -51,29 +51,29 @@ LIBRARY_MAX = 40  # games the Games page remembers
 # What each of "Your Files" is and how to get it from your own consoles: the Info buttons, and the message when one is missing.
 # Testers asked what the system files were and how to get seeddb.bin (Nov 9 and 10).
 HELP = {
-    'keys': ('3DS keys',
-             'Press "Folder" and choose the folder with boot9.bin from your own 3DS (and seeddb.bin, if you have it). Only encrypted game '
+    'keys': ('WiiU keys',
+             'Press "Folder" and choose the folder with boot9.bin from your own WiiU (and seeddb.bin, if you have it). Only encrypted game '
              'dumps need them.\n\n'
-             'Get them with GodMode9 on a 3DS with custom firmware:\n'
+             'Get them with GodMode9 on a WiiU with custom firmware:\n'
              '•  boot9.bin: open [M:] MEMORY VIRTUAL, highlight boot9.bin and press Y. Open [0:] SDCARD, press Y again and choose Copy.\n'
              '•  seeddb.bin: press HOME, choose More..., then Build support files. It lands in gm9/out on the SD card. Some eShop games '
              'need it.\n\n'
-             'One folder can hold everything from your 3DS: boot9.bin, seeddb.bin, and the 0004009b and 000400db folders. Choose it here or '
-             'under 3DS system files, and the builder takes all of it.'),
+             'One folder can hold everything from your WiiU: boot9.bin, seeddb.bin, and the 0004009b and 000400db folders. Choose it here or '
+             'under WiiU system files, and the builder takes all of it.'),
     'otp': ('Wii U otp.bin',
             'A small file (exactly 1024 bytes) from your own Wii U. The game is packed with a key from it so your console installs it. The '
             'builder never shows or stores that key.\n\n'
             'It comes from a Wii U with Aroma: run Wii U NAND Dumper, choose Dump OTP, and otp.bin is written to the SD card. If you already '
             'made a NAND backup when setting up Aroma, otp.bin is in that backup.\n\n'
             'On the PC, press "File" and choose it. Keep it private: it is unique to your console.'),
-    'system': ('3DS system files',
-               'Press "Folder" and choose the folder with the 0004009b and 000400db folders from your own 3DS, or Azahar\'s user folder. '
-               'They hold the 3DS font, the parts Miis are drawn from, and the word list games check names against. Games need them, and a '
+    'system': ('WiiU system files',
+               'Press "Folder" and choose the folder with the 0004009b and 000400db folders from your own WiiU, or Azahar\'s user folder. '
+               'They hold the WiiU font, the parts Miis are drawn from, and the word list games check names against. Games need them, and a '
                'game dump doesn\'t have them.\n\n'
                'Get them one of two ways:\n'
-               '•  GodMode9 on your 3DS: open [1:] SYSNAND CTRNAND, then title. Highlight 0004009b, press Y, open [0:] SDCARD, press Y '
+               '•  GodMode9 on your WiiU: open [1:] SYSNAND CTRNAND, then title. Highlight 0004009b, press Y, open [0:] SDCARD, press Y '
                'again and choose Copy (not Move). Copy 000400db the same way, next to it.\n'
-               '•  Azahar: File > Set Up System Files, with the Artic Setup Tool running on your 3DS. The builder then finds them by itself.\n\n'
+               '•  Azahar: File > Set Up System Files, with the Artic Setup Tool running on your WiiU. The builder then finds them by itself.\n\n'
                'Copied with GodMode9 they are encrypted: put your boot9.bin in the same folder, and the builder opens them with it. It keeps '
                'them for every game after.'),
 }
@@ -117,12 +117,12 @@ def save_settings(s):
 
 
 def emulator_folders(everywhere=True):
-    """Folders with a 3DS NAND, where the system archives (shared font, Mii data) can come from: Azahar's, Citra's and Lime3DS's user folders,
+    """Folders with a WiiU NAND, where the system archives (shared font, Mii data) can come from: Azahar's, Citra's and LimeWiiU's user folders,
     then (everywhere) any folder a few levels down in Downloads, Desktop and Documents, whatever its name: a portable emulator's user folder,
     or a copy of one. A game Y built without them stopped on the console, the files being in such a copy in Downloads (Nov 9)."""
     home = os.path.expanduser('~')
     base = os.environ.get('APPDATA', '') if WIN else os.path.join(home, '.local', 'share')
-    names = ('Azahar', 'Citra', 'Lime3DS') if WIN else ('azahar-emu', 'citra-emu', 'lime3ds-emu')
+    names = ('Azahar', 'Citra', 'LimeWiiU') if WIN else ('azahar-emu', 'citra-emu', 'limeWiiU-emu')
     found = [p for p in (os.path.join(base, n) for n in names) if dumps.nand_titles(p)]
     if not everywhere:
         return found
@@ -139,7 +139,7 @@ def emulator_folders(everywhere=True):
 
 
 def nands_below(top, depth):
-    """the folders holding a 3DS NAND up to depth levels below top; one that holds a NAND isn't searched further"""
+    """the folders holding a WiiU NAND up to depth levels below top; one that holds a NAND isn't searched further"""
     found, level = [], [top]
     for _ in range(depth):
         below = []
@@ -290,7 +290,7 @@ class App(QObject):
         self.game = self.update = self.dlc = self.mod = self.art = self.icon_art = None  # the mod, the banner art and the icon art are paths
         self.bezel = None  # the GamePad's picture beside the screens, a path
         self.pad_art = self.game_sound = None  # the GamePad's start-up picture and the game's start-up sound (a .btsnd), paths
-        self.save_in = None  # the folder of a 3DS save to pack into the build (saves.py)
+        self.save_in = None  # the folder of a WiiU save to pack into the build (saves.py)
         self.refused_key = None  # the SteamGridDB key it turned down, if it did (fetch_cover)
         self.proc, self.result, self.cancelled = None, None, False
         self.lines, self.log_lines, self.dialogs, self.flow = queue.Queue(), [], [], None
@@ -303,11 +303,11 @@ class App(QObject):
         faq = [e for e in faq if isinstance(e, dict) and isinstance(e.get('q'), str) and isinstance(e.get('a'), str) and e['q'] and e['a']]             if isinstance(faq, list) else []
         theme_mode = self.st.get('theme')
         self._s = dict(hasGame=False, gameName='', maker='', badge='', known=False, icon='', meta='',
-                       note='Pick one of your 3DS games to start. The builder reads its name and icon, and asks about its update and DLC.',
+                       note='Pick one of your WiiU games to start. The builder reads its name and icon, and asks about its update and DLC.',
                        updateText='None', hasUpdate=False, dlcText='None', hasDlc=False, modText='None', hasMod=False, artText=NO_ART, hasArt=False, artUrl='', artOwn=False, iconText=NO_ART, hasIconArt=False, iconArtUrl='', tileUrl='', bezelText=NO_BEZEL, hasBezel=False, padArtText=NO_PAD_ART, hasPadArt=False, gameSoundText=NO_GAME_SOUND, hasGameSound=False, saveText=NO_SAVE, hasSave=False, artKeySet=bool(self.st.get('sgdb_key')), soundSet=os.path.isfile(BOOT_SOUND), artStyle=self.st.get('art_style', 'console'), gameMenu=self.st.get('game_menu', True) is not False, library=[], keysOk=False, keysNeeded=False, keysText='', otpOk=False,
                        otpText='', sysOk=False, sysText='', target=self.st.get('target', 'card'), destText='', cards=[], building=False, view='form', stages=[],
                        stage=-1, failed=False, progress=0.0, detail='', log='', resultText='', where='', dialog=None, version=VERSION,
-                       rootOk=bool(pipeline.ROOT) and os.path.isfile(os.path.join(pipeline.ROOT, 'tools', 'win', 'build3ds.py')),
+                       rootOk=bool(pipeline.ROOT) and os.path.isfile(os.path.join(pipeline.ROOT, 'tools', 'win', 'buildWiiU.py')),
                        games=[dict(name=g['name'], status=g['status'], note=g['note']) for k, g in compat.items() if not k.startswith('_')],
                        others=compat.get('_cemu', []),  # shown only: they build as untested games, by their own code
                        faq=faq, themeMode=theme_mode if theme_mode in ('system', 'light', 'dark') else 'system', dark=False,
@@ -420,7 +420,7 @@ class App(QObject):
         try:
             return dumps.Dump(path)
         except Exception as e:  # a truncated or foreign file can fail anywhere in its headers
-            self.tell('Can\'t read that file', f'{os.path.basename(path)}: {e if isinstance(e, (dumps.DumpError, OSError)) else "not a 3DS dump this can read"}',
+            self.tell('Can\'t read that file', f'{os.path.basename(path)}: {e if isinstance(e, (dumps.DumpError, OSError)) else "not a WiiU dump this can read"}',
                       'error')
             return None
 
@@ -428,7 +428,7 @@ class App(QObject):
     def chooseGame(self):
         if self._s['building']:
             return
-        path = QFileDialog.getOpenFileName(None, 'Choose a 3DS game', self.st.get('last_dir', ''), DUMPS)[0]
+        path = QFileDialog.getOpenFileName(None, 'Choose a WiiU game', self.st.get('last_dir', ''), DUMPS)[0]
         if path:
             self.open_game(path)
 
@@ -444,8 +444,8 @@ class App(QObject):
             self.tell('That isn\'t a game', 'It looks like a system title.', 'error')
             return
         if d.encrypted() and not decrypt.have_keys(self.st['keys']):
-            self.tell('This dump is encrypted', 'The builder needs the keys from your own 3DS to read it. Choose the folder with boot9.bin and seeddb.bin '
-                                                'under 3DS keys, then pick the game again.', 'warn')
+            self.tell('This dump is encrypted', 'The builder needs the keys from your own WiiU to read it. Choose the folder with boot9.bin and seeddb.bin '
+                                                'under WiiU keys, then pick the game again.', 'warn')
             return
         try:
             decrypt.use_keys(self.st['keys'])
@@ -556,7 +556,7 @@ class App(QObject):
             elif (yield dict(title=f'Do you have {what} for {name}?', message=f'Using it adds {why}. Choose "I have it" to pick the file.',
                              yes='I have it', no='No', tone='ask')):
                 self.chooseExtra(kind)
-        if (yield dict(title=f'Do you have a mod for {name}?', message='A mod made for Luma on a 3DS: a .zip or a folder with luma/titles/<title id>/ '
+        if (yield dict(title=f'Do you have a mod for {name}?', message='A mod made for Luma on a WiiU: a .zip or a folder with luma/titles/<title id>/ '
                        'in it (new files, code.ips, code.bps or code.bin). The builder puts it in before recompiling. Plugins (.3gx, like CTGP-7) '
                        'can\'t be built in.', yes='I have one', no='No', tone='ask')):
             self.chooseMod('zip' if (yield dict(title='A .zip or a folder?', message='How did the mod come?', yes='A .zip', no='A folder', tone='ask'))
@@ -698,8 +698,8 @@ class App(QObject):
 
     @Slot()
     def bringSave(self):
-        """a 3DS save to pack into the game's build, which the game takes in on the console (saves.py)"""
-        chosen = QFileDialog.getExistingDirectory(None, f"Choose the folder with your 3DS save of {self._s['gameName']}",
+        """a WiiU save to pack into the game's build, which the game takes in on the console (saves.py)"""
+        chosen = QFileDialog.getExistingDirectory(None, f"Choose the folder with your WiiU save of {self._s['gameName']}",
                                                   self.st.get('save_folder', ''))
         if not chosen:
             return
@@ -846,7 +846,7 @@ class App(QObject):
                 self.tell('No keys there', 'There\'s no boot9.bin in that folder.', 'warn')
             self.st['keys'] = p
             decrypt.use_keys(p)
-            # the system files, chosen before the keys that open them, or beside boot9.bin in one folder of the 3DS's files
+            # the system files, chosen before the keys that open them, or beside boot9.bin in one folder of the WiiU's files
             for folder in (self.st.get('system'), p):
                 if folder and not dumps.have_system_archives(pipeline.ARCHIVES) and dumps.nand_titles(folder):
                     self.import_system(folder)
@@ -858,14 +858,14 @@ class App(QObject):
         if p:
             if not self.import_system(p):
                 if not self.system_locked:
-                    self.tell('No 3DS system files there', HELP['system'][1], 'warn')
+                    self.tell('No WiiU system files there', HELP['system'][1], 'warn')
                 elif decrypt.have_keys(self.st['keys']):
                     self.tell('Those files didn\'t open', f'That is the right folder, but its files couldn\'t be decrypted with the boot9.bin in '
-                              f'{self.st["keys"]}. They open with the keys of the same 3DS they were copied from.', 'warn')
+                              f'{self.st["keys"]}. They open with the keys of the same WiiU they were copied from.', 'warn')
                 else:
-                    self.tell('Those files need your boot9.bin', 'That is the right folder, but a 3DS keeps these files encrypted, and they '
-                              'open with boot9.bin from your own 3DS.\n\nPut boot9.bin in this folder and choose it again, or press "Folder" '
-                              'next to 3DS keys and choose the folder boot9.bin is in.', 'warn')
+                    self.tell('Those files need your boot9.bin', 'That is the right folder, but a WiiU keeps these files encrypted, and they '
+                              'open with boot9.bin from your own WiiU.\n\nPut boot9.bin in this folder and choose it again, or press "Folder" '
+                              'next to WiiU keys and choose the folder boot9.bin is in.', 'warn')
             self.refresh_files()
 
     @Slot(str)
@@ -875,7 +875,7 @@ class App(QObject):
     def import_system(self, folder):
         """the system archives from a folder into the ones every build takes (pipeline.ARCHIVES), once: they stay for the next games. A
         boot9.bin there, or beside the 0004009b folder chosen, is taken for the keys when the builder has none: a tester kept all of the
-        3DS's files in one folder and chose it for the system files only"""
+        WiiU's files in one folder and chose it for the system files only"""
         if not decrypt.have_keys(self.st['keys']):
             for keys in (folder, os.path.dirname(os.path.normpath(folder))):
                 if decrypt.have_keys(keys):
@@ -884,7 +884,7 @@ class App(QObject):
                     save_settings(self.st)
                     break
         tmp = tempfile.mkdtemp(prefix='3diiu_sys_')  # for contents that need decrypting first
-        self.system_locked = False  # the folder has them, as a 3DS keeps them, and they didn't decrypt: two testers were told "none there"
+        self.system_locked = False  # the folder has them, as a WiiU keeps them, and they didn't decrypt: two testers were told "none there"
         try:
             got = dumps.import_system_archives(folder, pipeline.ARCHIVES, tmp)
         except decrypt.DecryptError:
@@ -1171,7 +1171,7 @@ class App(QObject):
             return
         self.find_system(True)
         if not dumps.have_system_archives(pipeline.ARCHIVES):
-            self.tell('The 3DS system files are missing', HELP['system'][1], 'warn')
+            self.tell('The WiiU system files are missing', HELP['system'][1], 'warn')
             return
         save_settings(self.st)
         argv = [sys.executable, '--pipeline'] if FROZEN else [sys.executable.replace('pythonw.exe', 'python.exe'), '-u', os.path.join(HERE, 'pipeline.py')]

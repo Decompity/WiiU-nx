@@ -84,7 +84,7 @@ static void hid_thread() {
         next += period;
         std::this_thread::sleep_until(next);
         // RECOMP_AUTOPLAY: presses A now and then and taps around the bottom screen, to walk through the game unattended. 0 is off, as
-        // build3ds.py trial --autoplay 0 sets it: scripted taps were lost among its own.
+        // buildWiiU.py trial --autoplay 0 sets it: scripted taps were lost among its own.
         static const bool autoplay = getenv("RECOMP_AUTOPLAY") && atoi(getenv("RECOMP_AUTOPLAY")) != 0;
         static u32 tick;
         u32 buttons = 0;
@@ -229,7 +229,7 @@ static void write_screen(const char *path, const kernel::FramebufferInfo &f, int
 #include <tlhelp32.h>
 
 // RECOMP_WINDOW=1: a window to play in, both screens at twice their size, the top over the bottom. Keyboard: arrows the circle pad, A/S/Z/X the
-// A/B/X/Y buttons, Q/W L and R, Enter Start, Backspace Select, I/J/K/L the d-pad; an XInput controller as a 3DS's; the mouse on the bottom screen
+// A/B/X/Y buttons, Q/W L and R, Enter Start, Backspace Select, I/J/K/L the d-pad; an XInput controller as a WiiU's; the mouse on the bottom screen
 // is the stylus. Closing it ends the run. For playing a game through on the PC, so its shaders get logged (vs_log.bin, fs_log.bin) for the
 // Wii U build without a console session for every room.
 static HWND win_hwnd;
@@ -293,12 +293,12 @@ static void window_thread() {
     WNDCLASSA wc{};
     wc.lpfnWndProc = win_proc;
     wc.hInstance = GetModuleHandleA(nullptr);
-    wc.lpszClassName = "3dsrecomp";
+    wc.lpszClassName = "WiiUrecomp";
     wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
     RegisterClassA(&wc);
     RECT r{0, 0, WIN_W, WIN_H};
     AdjustWindowRect(&r, WS_OVERLAPPEDWINDOW & ~WS_THICKFRAME & ~WS_MAXIMIZEBOX, FALSE);
-    win_hwnd = CreateWindowA("3dsrecomp", (g_game.name.empty() ? std::string("3DS game") : g_game.name).c_str(), (WS_OVERLAPPEDWINDOW & ~WS_THICKFRAME & ~WS_MAXIMIZEBOX) | WS_VISIBLE,
+    win_hwnd = CreateWindowA("WiiUrecomp", (g_game.name.empty() ? std::string("WiiU game") : g_game.name).c_str(), (WS_OVERLAPPEDWINDOW & ~WS_THICKFRAME & ~WS_MAXIMIZEBOX) | WS_VISIBLE,
                              CW_USEDEFAULT, CW_USEDEFAULT, r.right - r.left, r.bottom - r.top, nullptr, nullptr, wc.hInstance, nullptr);
     HMODULE xi = LoadLibraryA("xinput1_4.dll");
     if (!xi) xi = LoadLibraryA("xinput9_1_0.dll");
@@ -335,7 +335,7 @@ static void window_thread() {
             const struct { WORD xb; u32 bit; } map[] = {{0x1000, 1 << 1}, {0x2000, 1 << 0}, {0x4000, 1 << 11}, {0x8000, 1 << 10}, {0x0010, 1 << 3}, {0x0020, 1 << 2},
                                                           {0x0008, 1 << 4}, {0x0004, 1 << 5}, {0x0001, 1 << 6}, {0x0002, 1 << 7}, {0x0200, 1 << 8}, {0x0100, 1 << 9}};
             for (const auto &e : map)
-                if (x.buttons & e.xb) b |= e.bit;  // the Xbox layout's A (bottom) as the 3DS's B, as on a 3DS's own layout
+                if (x.buttons & e.xb) b |= e.bit;  // the Xbox layout's A (bottom) as the WiiU's B, as on a WiiU's own layout
             if (x.rt > 64) b |= 1 << 8;
             if (x.lt > 64) b |= 1 << 9;
             auto axis = [](SHORT v) { return std::abs(v) < 7000 ? 0 : (s32)v * 155 / 32767; };

@@ -442,7 +442,7 @@ u32 direction(u32 host, s16 cx, s16 cy) {
     return repeat_frames >= kRepeatDelay && (repeat_frames - kRepeatDelay) % kRepeatEvery == 0 ? d : 0;
 }
 
-// the 3DS button an unbound host input plays
+// the WiiU button an unbound host input plays
 u32 default_button(u32 h) {
     switch (h) {
     case H_A: return 1 << 0;
@@ -565,7 +565,7 @@ std::string clock_text() {
     return s[0] == ' ' ? s.substr(1) : s;
 }
 
-// whether an overlay target can be used now (else its input plays its own 3DS button)
+// whether an overlay target can be used now (else its input plays its own WiiU button)
 bool available(const std::string &target) {
     if (panel_r.w) return false;  // a menu is up
     if (target == "hub") return !offered_hub().empty();

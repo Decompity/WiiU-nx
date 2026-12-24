@@ -1,4 +1,4 @@
-"""The files only you can supply: the keys and console data from your own Wii U (otp.bin) and your own 3DS (boot9.bin,
+"""The files only you can supply: the keys and console data from your own Wii U (otp.bin) and your own WiiU (boot9.bin,
 seeddb.bin). 3Dii U carries none of them and none of Nintendo's keys. Each check here says what's wrong with a file
 before a build relies on it, without reading out, printing or storing what's in it. bundled() is the other half: what
 make_app.py runs to make sure no such file ever ends up in the app it packs."""
@@ -31,12 +31,12 @@ def check_otp(path):
 
 
 def check_boot9(path):
-    """None for a usable 3DS boot ROM dump, otherwise what's wrong with it"""
+    """None for a usable WiiU boot ROM dump, otherwise what's wrong with it"""
     size = _size(path)
     if size is None:
-        return 'boot9.bin is missing. It comes from your own 3DS.'
+        return 'boot9.bin is missing. It comes from your own WiiU.'
     if size not in BOOT9_SIZES:
-        return 'That boot9.bin isn\'t a 3DS boot ROM dump: it should be 64 KB (or 32 KB, its protected half).'
+        return 'That boot9.bin isn\'t a WiiU boot ROM dump: it should be 64 KB (or 32 KB, its protected half).'
     return None
 
 
@@ -54,7 +54,7 @@ def check_seeddb(path):
 
 
 def check_key_folder(folder):
-    """None if the 3DS key folder's boot9.bin and seeddb.bin are usable (seeddb.bin may be absent), otherwise what's wrong"""
+    """None if the WiiU key folder's boot9.bin and seeddb.bin are usable (seeddb.bin may be absent), otherwise what's wrong"""
     return check_boot9(os.path.join(folder, 'boot9.bin')) or check_seeddb(os.path.join(folder, 'seeddb.bin'))
 
 

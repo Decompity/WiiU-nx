@@ -1,5 +1,5 @@
 // test_lean_fs <directory of .glsl>: each fragment text and what shader_text::lean_fs makes of it are drawn with the same random inputs into a
-// float target, and compared. The texts are a game's own fragment states, as the console keeps them in /3ds-nx/cache. tools/test_lean_fs.sh
+// float target, and compared. The texts are a game's own fragment states, as the console keeps them in /WiiU-nx/cache. tools/test_lean_fs.sh
 #define GL_GLEXT_PROTOTYPES
 #include <EGL/egl.h>
 #include <EGL/eglext.h>

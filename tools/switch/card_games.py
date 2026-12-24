@@ -1,9 +1,9 @@
 """The games a console's card has, whoever put them there, and what can be added to each one: cheats, mods, texture packs, screen
 layouts and 16:9. Two kinds, and a game can be there as both:
 
-  pc       made here: /3ds-nx/games/<name>/, with its own NRO. Its code went through the build, so a mod that changes it needs one
-  direct   played straight from its .3ds or .cia by Toronja Loader, the program that takes any game: the files in its folders, and
-           /3ds-nx/games/<title id>/ once it has been opened. The console translates the code there, so every mod works without this PC
+  pc       made here: /WiiU-nx/games/<name>/, with its own NRO. Its code went through the build, so a mod that changes it needs one
+  direct   played straight from its .WiiU or .cia by Toronja Loader, the program that takes any game: the files in its folders, and
+           /WiiU-nx/games/<title id>/ once it has been opened. The console translates the code there, so every mod works without this PC
 
     python tools/switch/card_games.py <card> [list]
     python tools/switch/card_games.py <card> add <title id> <file or folder> ...    cheats (.txt), layouts.txt, mods, texture packs
@@ -14,7 +14,7 @@ layouts and 16:9. Two kinds, and a game can be there as both:
                                                                                     into its pack on the card (a Toronja Loader game's).
                                                                                     Without a console: the kinds the card has been in
                                                                                     (--else=switch2: when it has been in none);
-                                                                                    --keys=<folder>: your 3DS's, for an encrypted game
+                                                                                    --keys=<folder>: your WiiU's, for an encrypted game
 <card>: a drive or folder, ftp://host:port or ttx://host:port. Close the game first."""
 import base64
 import ftplib
@@ -37,10 +37,10 @@ import texmods  # noqa: E402
 import wide  # noqa: E402
 from texmods import listing, tr  # noqa: E402
 
-GAMES = '/3ds-nx/games'
-ROMS = ('/3ds-nx/roms', '/roms/3ds', '/roms/n3ds', '/3ds', '/cias')  # where Toronja Loader looks, besides folders.txt's
-ROM_EXTS = ('.3ds', '.cci', '.cxi', '.cia')
-WIDE_MOD = '3ds-nx 16-9'  # our 16:9 patch among a Toronja Loader game's mods, as this tool left it before the loader had the patches itself
+GAMES = '/WiiU-nx/games'
+ROMS = ('/WiiU-nx/roms', '/roms/WiiU', '/roms/nWiiU', '/WiiU', '/cias')  # where Toronja Loader looks, besides folders.txt's
+ROM_EXTS = ('.WiiU', '.cci', '.cxi', '.cia')
+WIDE_MOD = 'WiiU-nx 16-9'  # our 16:9 patch among a Toronja Loader game's mods, as this tool left it before the loader had the patches itself
 WIDE_LINE = re.compile(r'^\s*wide\s*=\s*1', re.M)
 ERRORS = ftplib.all_errors + (dumps.DumpError, mods.ModError, struct.error, ValueError, KeyError, IndexError, TypeError)
 
@@ -75,7 +75,7 @@ class Remote:
 
 def get_bytes(link, path):
     """a file's contents, or None"""
-    fd, tmp = tempfile.mkstemp(prefix='3ds-nx-')
+    fd, tmp = tempfile.mkstemp(prefix='WiiU-nx-')
     os.close(fd)
     try:
         link.get(path, tmp)
@@ -93,7 +93,7 @@ def put_bytes(link, path, data):
 
 def send_file(link, source, path, progress=None):
     """an open file's contents to the card"""
-    fd, tmp = tempfile.mkstemp(prefix='3ds-nx-')
+    fd, tmp = tempfile.mkstemp(prefix='WiiU-nx-')
     try:
         with os.fdopen(fd, 'wb') as o:
             while True:
@@ -119,8 +119,8 @@ def pairs(text):
 def rom_folders(link):
     """the folders Toronja Loader looks for games in"""
     out = list(ROMS)
-    names = [n for n, _d in listing(link, '/3ds-nx')]
-    for line in (text_of(link, '/3ds-nx/folders.txt') or '').split('\n') if 'folders.txt' in names else []:
+    names = [n for n, _d in listing(link, '/WiiU-nx')]
+    for line in (text_of(link, '/WiiU-nx/folders.txt') or '').split('\n') if 'folders.txt' in names else []:
         line = line.strip()
         if line.startswith('folder') and '=' in line:
             line = line.split('=', 1)[1].strip()
@@ -160,7 +160,7 @@ def new_game(tid):
 
 
 def game_folder(link, n, games):
-    """one of /3ds-nx/games into games; returns the .3ds and .cia files in it, and the ones its title.txt says it is made from"""
+    """one of /WiiU-nx/games into games; returns the .WiiU and .cia files in it, and the ones its title.txt says it is made from"""
     import gui_core
     there = listing(link, f'{GAMES}/{n}')
     names = {f.lower() for f, _d in there}
@@ -202,7 +202,7 @@ def game_folder(link, n, games):
 
 def find(link, log=lambda line: None, progress=None):
     """every game on the card, by name: [new_game's dict]. pc: its folders made here; direct: Toronja Loader plays it; opened: it has
-    prepared it; files: its .3ds or .cia there; more: its update's and add-on content's files; mods: [(name, whether it is on)] a loader
+    prepared it; files: its .WiiU or .cia there; more: its update's and add-on content's files; mods: [(name, whether it is on)] a loader
     game chooses from; packs: its texture packs that wait; textures: the one that is on ('' without a name), or None; layouts: how many
     of its own; wide: 16:9 is on (a loader game's: its patch is in, or goes in when the loader prepares it)"""
     games, paths, known = {}, [], set()
@@ -575,7 +575,7 @@ SHADER_WORK = os.path.join(os.path.dirname(os.path.dirname(HERE)), 'build_switch
 
 def card_targets(link):
     """the kinds of console a card has been in, by the folder each one's renderer keeps its own compiles in"""
-    names = {n.lower() for n, d in listing(link, '/3ds-nx') if d}
+    names = {n.lower() for n, d in listing(link, '/WiiU-nx') if d}
     return [t for t, folder in (('switch', 'dksh'), ('switch2', 'dksh2')) if folder in names]
 
 
@@ -591,7 +591,7 @@ def local_copy(link, path, work, log, progress=None):
 
 def extract_from_card(link, g, game_dir, keys, log, progress=None):
     """A Toronja Loader game's files as a game folder of this PC (what Build a game extracts): its program and RomFS and its update's,
-    from the .3ds or .cia on the card. Nothing is done when the folder was made from the same files. An encrypted one needs your 3DS's
+    from the .WiiU or .cia on the card. Nothing is done when the folder was made from the same files. An encrypted one needs your WiiU's
     keys on this PC, as building it would"""
     import decrypt
     import hashlib
@@ -599,7 +599,7 @@ def extract_from_card(link, g, game_dir, keys, log, progress=None):
     import shutil
     tid = g['tid']
     if not g['files']:
-        raise mods.ModError(tr('The card has no .3ds or .cia of this game.', 'La tarjeta no tiene un .3ds o .cia de este juego.'))
+        raise mods.ModError(tr('The card has no .WiiU or .cia of this game.', 'La tarjeta no tiene un .WiiU o .cia de este juego.'))
     update_on = dict(choice(link, tid)[1]).get('update', '1').strip() != '0'
     sources = [g['files'][0]] + ([p for p in g['more']] if update_on else [])
     stamp = hashlib.sha1()
@@ -630,9 +630,9 @@ def extract_from_card(link, g, game_dir, keys, log, progress=None):
             if not d.encrypted():
                 return d, d
             if not decrypt.have_keys(keys):
-                raise mods.ModError(tr(f'{os.path.basename(path)} is encrypted: put boot9.bin and seeddb.bin from your 3DS in '
+                raise mods.ModError(tr(f'{os.path.basename(path)} is encrypted: put boot9.bin and seeddb.bin from your WiiU in '
                                        f'{keys or decrypt.KEYS_DEFAULT} to compile its shaders here.',
-                                       f'{os.path.basename(path)} está cifrado: pon boot9.bin y seeddb.bin de tu 3DS en '
+                                       f'{os.path.basename(path)} está cifrado: pon boot9.bin y seeddb.bin de tu WiiU en '
                                        f'{keys or decrypt.KEYS_DEFAULT} para compilar aquí sus shaders.'))
             try:
                 p = dumps.Dump(decrypt.to_plain(d.path, os.path.join(work, kind), kind))
@@ -666,12 +666,12 @@ def extract_from_card(link, g, game_dir, keys, log, progress=None):
 
 def met_on_card(link, tid, root):
     """what the game's runs on the console met (the states it drew with), into a folder laid out as the card is: prepare reads it"""
-    there = f'/3ds-nx/cache/{tid.lower()}'
+    there = f'/WiiU-nx/cache/{tid.lower()}'
     names = [n for n, d in listing(link, there) if not d]
     if not names:
-        there = next((f'/3ds-nx/cache/{n}' for n, d in listing(link, '/3ds-nx/cache') if d and n.lower() == tid.lower()), there)
+        there = next((f'/WiiU-nx/cache/{n}' for n, d in listing(link, '/WiiU-nx/cache') if d and n.lower() == tid.lower()), there)
         names = [n for n, d in listing(link, there) if not d]
-    out = os.path.join(root, '3ds-nx', 'cache', tid.lower())
+    out = os.path.join(root, 'WiiU-nx', 'cache', tid.lower())
     os.makedirs(out, exist_ok=True)
     for n in names:
         if n == 'fs_keys.bin' or (n.startswith('vs_') and n.endswith('.glsl')):

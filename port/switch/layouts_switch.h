@@ -1,4 +1,4 @@
-// The screen layouts: where the 3DS's two screens go in the console's 1280x720 picture. The eight every game has, then the game's
+// The screen layouts: where the WiiU's two screens go in the console's 1280x720 picture. The eight every game has, then the game's
 // own, made in the PC tool's Layouts section and sent with the game as <game folder>/layouts.txt:
 //
 //     layout = My layout          a new layout starts; its name (ASCII, 24 characters at most)
@@ -153,7 +153,7 @@ inline std::vector<Layout> &table() {
         {"Large bottom", {{0, {0, 0, 320, 192}}, {1, {320, 0, 960, 720}}}},
         {"Top only", {{0, {40, 0, 1200, 720}}}},
         {"Bottom only", {{1, {160, 0, 960, 720}}}},
-        // (the top above the bottom, as on the 3DS, both at 1.5 times: built in rather than each player's own layouts.txt)
+        // (the top above the bottom, as on the WiiU, both at 1.5 times: built in rather than each player's own layouts.txt)
         {"Stacked", {{0, {340, 0, 600, 360}}, {1, {400, 360, 480, 360}}}},
         // (the console held upright, like a book: both screens turned a quarter, the top one on the side that is up)
         {"Upright (right up)", {{0, {694, 0, 432, 720}, 100, 1}, {1, {154, 0, 540, 720}, 100, 1}}},

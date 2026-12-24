@@ -1,10 +1,10 @@
 """Cheats and mods that need no build, put on the console's card for the window's Textures section:
 
-  /3ds-nx/cheats/<TITLE ID>.txt      the game's cheat codes (Gateway's, as Citra and Luma's plugins write them): a [name], its codes
-  /3ds-nx/mods/<TITLE ID>/romfs/     files that replace the game's
-  /3ds-nx/mods/<TITLE ID>/romfs_ext/ patches to them: <path>.ips or <path>.bps
-  /3ds-nx/mods/<TITLE ID>/exefs/     a code.ips or code.bps, when it changes only the game's data and the numbers its code loads
-  /3ds-nx/mods/<TITLE ID>/layouts.txt screen layouts the mod brings
+  /WiiU-nx/cheats/<TITLE ID>.txt      the game's cheat codes (Gateway's, as Citra and Luma's plugins write them): a [name], its codes
+  /WiiU-nx/mods/<TITLE ID>/romfs/     files that replace the game's
+  /WiiU-nx/mods/<TITLE ID>/romfs_ext/ patches to them: <path>.ips or <path>.bps
+  /WiiU-nx/mods/<TITLE ID>/exefs/     a code.ips or code.bps, when it changes only the game's data and the numbers its code loads
+  /WiiU-nx/mods/<TITLE ID>/layouts.txt screen layouts the mod brings
 
 The game's instructions were compiled into the port: a code patch that changes them goes in with a build (builder/mods.py). code_fits()
 says which kind one is, as the game itself checks at its start (runtime/loader.cpp's apply_code_patch)."""
@@ -21,8 +21,8 @@ import mods  # noqa: E402
 import texmods  # noqa: E402
 from texmods import tr  # noqa: E402
 
-CHEATS = '/3ds-nx/cheats'
-MODS = '/3ds-nx/mods'
+CHEATS = '/WiiU-nx/cheats'
+MODS = '/WiiU-nx/mods'
 IN_NAME = re.compile(r'(?<![0-9a-fA-F])(0004[0-9a-fA-F]{12})(?![0-9a-fA-F])')
 CODE_LINE = re.compile(r'^[0-9A-Fa-f]{8}\s+[0-9A-Fa-f]{8}\b')
 
@@ -111,7 +111,7 @@ def keep_cheats(link, dst, body, log=print):
     """before other codes go over a game's, where the player may have added some: the ones there, if they differ, to .old.txt"""
     if not link.exists(dst):
         return
-    fd, old = tempfile.mkstemp(prefix='3ds-nx-')
+    fd, old = tempfile.mkstemp(prefix='WiiU-nx-')
     os.close(fd)
     try:
         link.get(dst, old)
@@ -127,7 +127,7 @@ def send_cheats(link, path, tid, log=print):
     """a codes file to the card. The one that was there is kept beside it as <TITLE ID>.old.txt"""
     tid = tid.upper()
     dst = f'{CHEATS}/{tid}.txt'
-    tmp = tempfile.mkdtemp(prefix='3ds-nx-cheats-')
+    tmp = tempfile.mkdtemp(prefix='WiiU-nx-cheats-')
     try:
         body = read_text(path).replace('\r\n', '\n').encode('utf-8')
         keep_cheats(link, dst, body, log)
@@ -143,11 +143,11 @@ def send_cheats(link, path, tid, log=print):
 
 
 def send_mod(link, path, tid, games=None, log=print, progress=None, known=None):
-    """the parts of a mod that work from the card, to /3ds-nx/mods/<TITLE ID>/ (files there of the same names are replaced, the rest
+    """the parts of a mod that work from the card, to /WiiU-nx/mods/<TITLE ID>/ (files there of the same names are replaced, the rest
     stay). known: the game's (code, its instructions' size), else looked for in games. Returns (files sent, what has to be built in
     instead, in words, or '')"""
     m = mods.Mod(path, int(tid, 16))
-    tmp = tempfile.mkdtemp(prefix='3ds-nx-mod-')
+    tmp = tempfile.mkdtemp(prefix='WiiU-nx-mod-')
     try:
         left, files = [], []
         known = known or game_code(games, tid)

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Combiner settings of Grezzo's CMB models, as the PICA register values tev_to_log.py reads from other model files.
 
-CMB keeps a material's combiners in its own structures, with the GL enums of the 3DS's GL library (DMP), instead of the register writes the game sends: a 'mats' chunk of
+CMB keeps a material's combiners in its own structures, with the GL enums of the WiiU's GL library (DMP), instead of the register writes the game sends: a 'mats' chunk of
 fixed-size materials, each listing up to six indices into a table of 40-byte combiner entries that follows them. The layout is the public one open-source viewers read
 (noclip.website's CMB parser among them); this reads only what a fragment state needs. A material's combiners are taken to fill the stages from stage 0, the rest passing
 the previous stage on, and stage i reading PREVIOUS as its buffer input to be stage i - 1's buffer update bit.

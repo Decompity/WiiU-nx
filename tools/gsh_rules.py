@@ -12,7 +12,7 @@ rules, from the R600 family's instruction set as Mesa's assembler keeps to it:
   - a constant read lies inside the window its clause locked
   - a group has at most five instructions, one of them at most in the scalar unit, where the scalar-only operations go
   - a fetch from a buffer carries its own data format (USE_CONST_FIELDS has the GPU take the buffer's, and GX2 gives a uniform block's none)
-tools/win/build3ds.py runs this on every pack it makes; port/wiiu/latte_program.h puts right the two the console's compiler breaks."""
+tools/win/buildWiiU.py runs this on every pack it makes; port/wiiu/latte_program.h puts right the two the console's compiler breaks."""
 import collections
 import struct
 import sys

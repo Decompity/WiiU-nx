@@ -1,12 +1,12 @@
 @echo off
-rem 3ds-nx: the build window. Double-click this file.
+rem WiiU-nx: the build window. Double-click this file.
 rem Finds a Python 3.10 or newer (the py launcher, python on the PATH but not the Microsoft Store's stand-in, then the folders
 rem Python installs into), installs the window's library (Flet) the first time, and opens the window with no console. What it
 rem tried goes to launcher.log beside this file, for a report when something goes wrong.
 setlocal EnableExtensions EnableDelayedExpansion
 cd /d "%~dp0"
 set "LOG=%~dp0launcher.log"
-> "%LOG%" echo 3ds-nx launcher, %date% %time%
+> "%LOG%" echo WiiU-nx launcher, %date% %time%
 set "ES="
 for /f "tokens=3" %%l in ('reg query "HKCU\Control Panel\International" /v LocaleName 2^>nul ^| "%SystemRoot%\System32\find.exe" "LocaleName"') do set "LOC=%%l"
 if /i "!LOC:~0,2!"=="es" set "ES=1"
@@ -25,7 +25,7 @@ if not defined PY goto nopython
 >> "%LOG%" echo using: !PY!
 
 !PY! -c "import flet, flet_desktop" >nul 2>nul && goto material
-if defined ES (echo Instalando la ventana de 3ds-nx ^(Flet 0.28.3^), solo la primera vez. Puede tardar unos minutos...) else (echo Installing the 3ds-nx window ^(Flet 0.28.3^), only the first time. It may take a few minutes...)
+if defined ES (echo Instalando la ventana de WiiU-nx ^(Flet 0.28.3^), solo la primera vez. Puede tardar unos minutos...) else (echo Installing the WiiU-nx window ^(Flet 0.28.3^), only the first time. It may take a few minutes...)
 !PY! -m pip install --user --disable-pip-version-check flet==0.28.3 flet-desktop==0.28.3
 >> "%LOG%" echo pip install flet: exit code !errorlevel!
 !PY! -c "import flet, flet_desktop" >nul 2>nul && goto material
@@ -49,10 +49,10 @@ exit /b 0
 :try
 rem one candidate: kept if it runs and is 3.10 or newer
 set "V="
-%* -c "import sys; print(sys.version.split()[0]); sys.exit(sys.version_info < (3, 10))" > "%TEMP%\3ds-nx-python.txt" 2>nul
+%* -c "import sys; print(sys.version.split()[0]); sys.exit(sys.version_info < (3, 10))" > "%TEMP%\WiiU-nx-python.txt" 2>nul
 set "RC=!errorlevel!"
-set /p V=< "%TEMP%\3ds-nx-python.txt"
-del "%TEMP%\3ds-nx-python.txt" >nul 2>nul
+set /p V=< "%TEMP%\WiiU-nx-python.txt"
+del "%TEMP%\WiiU-nx-python.txt" >nul 2>nul
 if "!RC!"=="0" (
     set "PY=%*"
     >> "%LOG%" echo found %*: Python !V!
@@ -67,11 +67,11 @@ exit /b 0
 :nopython
 >> "%LOG%" echo no Python 3.10 or newer found
 if defined ES (
-    if defined OLD (echo Se encontro Python !OLD!, pero 3ds-nx necesita Python 3.10 o mas nuevo.) else (echo No se encontro Python 3.10 o mas nuevo.)
+    if defined OLD (echo Se encontro Python !OLD!, pero WiiU-nx necesita Python 3.10 o mas nuevo.) else (echo No se encontro Python 3.10 o mas nuevo.)
     echo Instalalo desde https://www.python.org/downloads/ ^(marca "Add python.exe to PATH"^) y vuelve a abrir este archivo.
     echo Lo que se probo esta en launcher.log, junto a este archivo.
 ) else (
-    if defined OLD (echo Found Python !OLD!, but 3ds-nx needs Python 3.10 or newer.) else (echo No Python 3.10 or newer was found.)
+    if defined OLD (echo Found Python !OLD!, but WiiU-nx needs Python 3.10 or newer.) else (echo No Python 3.10 or newer was found.)
     echo Install it from https://www.python.org/downloads/ ^(tick "Add python.exe to PATH"^) and open this file again.
     echo What was tried is in launcher.log, beside this file.
 )

@@ -11,7 +11,7 @@ namespace cheats {
 void open(const std::vector<std::string> &codes, const std::string &state);
 void set_enabled(bool on);  // all of them (the player's "Cheats" option); each keeps its own choice
 bool enabled();
-void tick(u32 buttons);  // once a VBlank: the codes that are on, done. buttons: the 3DS's, as the game reads them
+void tick(u32 buttons);  // once a VBlank: the codes that are on, done. buttons: the WiiU's, as the game reads them
 
 int count();
 std::string name(int i);

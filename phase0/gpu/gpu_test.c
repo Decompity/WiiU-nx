@@ -1,4 +1,4 @@
-// Phase 0 GPU test: can the Wii U draw 3DS-style scenes at 1800x1080 on the TV plus 640x480 on the GamePad, using a shader that
+// Phase 0 GPU test: can the Wii U draw WiiU-style scenes at 1800x1080 on the TV plus 640x480 on the GamePad, using a shader that
 // does what the PICA200 does per pixel? The target is 8 ms per frame for a typical scene, leaving time at 60 fps for the rest.
 #include <gx2/clear.h>
 #include <gx2/context.h>
@@ -258,7 +258,7 @@ int main(int argc, char **argv) {
     WHBGfxShutdown();
 
     WHBLogConsoleInit();
-    FILE *f = fopen("fs:/vol/external01/3ds_wiiu_gpu_test.txt", "w");
+    FILE *f = fopen("fs:/vol/external01/WiiU_wiiu_gpu_test.txt", "w");
     if (f) {
         fwrite(report, 1, report_len, f);
         fclose(f);
@@ -268,7 +268,7 @@ int main(int argc, char **argv) {
         WHBLogPrint(line);
         line = strtok(NULL, "\n");
     }
-    WHBLogPrint(f ? "Saved to SD: 3ds_wiiu_gpu_test.txt. Press HOME to exit." : "SD save failed, please photograph this. Press HOME to exit.");
+    WHBLogPrint(f ? "Saved to SD: WiiU_wiiu_gpu_test.txt. Press HOME to exit." : "SD save failed, please photograph this. Press HOME to exit.");
     while (WHBProcIsRunning()) {
         WHBLogConsoleDraw();
         OSSleepTicks(OSMillisecondsToTicks(100));

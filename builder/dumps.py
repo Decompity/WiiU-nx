@@ -1,9 +1,9 @@
-"""What a 3DS dump is, and the files a port is built from. A dump can come as .3ds/.cci (NCSD), .cxi/.app (NCCH) or .cia. This reads plain
-ones; decrypt.py makes encrypted ones plain first (your converter: makerom and pyctr with your own 3DS's keys). Every part is checked against
+"""What a WiiU dump is, and the files a port is built from. A dump can come as .WiiU/.cci (NCSD), .cxi/.app (NCCH) or .cia. This reads plain
+ones; decrypt.py makes encrypted ones plain first (your converter: makerom and pyctr with your own WiiU's keys). Every part is checked against
 the hashes in its own header, so a bad decryption or a damaged dump stops here instead of making a broken game. Some tools decrypt a dump
 and leave its "encrypted" flags on: the hashes decide, not the flags.
 
-A game's folder gets what tools/win/build3ds.py and the runtime read: exheader.bin, code.bin, romfs.bin (the RomFS level 3 image), exefs/<name>.bin,
+A game's folder gets what tools/win/buildWiiU.py and the runtime read: exheader.bin, code.bin, romfs.bin (the RomFS level 3 image), exefs/<name>.bin,
 info.json. An update adds its own code and exheader and update_romfs.bin, which the game lays over the base RomFS itself (SelfNCCH path type 5).
 DLC adds dlc_<content index>.romfs per content and the records am:app hands out (runtime/services/misc.cpp)."""
 import hashlib
@@ -120,7 +120,7 @@ def ncch(src):
 
 
 class Dump:
-    """A 3DS dump: what it is, read from its headers. file: where its bytes are read, if path isn't one of this PC's"""
+    """A WiiU dump: what it is, read from its headers. file: where its bytes are read, if path isn't one of this PC's"""
     def __init__(self, path, file=None):
         self.path = path
         self.f = file or open(path, 'rb')
@@ -142,7 +142,7 @@ class Dump:
             self._offset, self.size = 0, u32(head, 0x104) * MU
             self.title_id = struct.unpack_from('<Q', head, 0x118)[0]
         else:
-            raise DumpError('Not a 3DS dump this can read (.3ds, .cci, .cxi, .app or .cia).')
+            raise DumpError('Not a WiiU dump this can read (.WiiU, .cci, .cxi, .app or .cia).')
         self.kind = KINDS.get(self.title_id >> 32, 'other')
         self.name, self.publisher, self.product, self.icon = None, None, None, None
 
@@ -387,9 +387,9 @@ def have_system_archives(folder):
 
 
 def nand_titles(folder):
-    """The title folder of a 3DS NAND in what the user points at: an emulator's user folder (Azahar's and Citra's user/nand/<32 zeros>/title,
-    or a copy of one by any name), the nand folder in it, the title folder of a NAND dumped from a 3DS, or the 0004009b and 000400db folders
-    GodMode9 copies off a 3DS (title in CTRNAND): either of them, or the folder holding them. None if there's none."""
+    """The title folder of a WiiU NAND in what the user points at: an emulator's user folder (Azahar's and Citra's user/nand/<32 zeros>/title,
+    or a copy of one by any name), the nand folder in it, the title folder of a NAND dumped from a WiiU, or the 0004009b and 000400db folders
+    GodMode9 copies off a WiiU (title in CTRNAND): either of them, or the folder holding them. None if there's none."""
     kinds = {t[:8] for t in SYSTEM_ARCHIVES}
     if os.path.basename(os.path.normpath(folder)).lower() in kinds:
         folder = os.path.dirname(os.path.normpath(folder))
@@ -408,7 +408,7 @@ def is_romfs(path):
 
 
 def import_system_archives(source, out_dir, work_dir):
-    """The shared font, Mii data and the other system archives games read, into out_dir as <title id>.romfs. They come from a 3DS NAND (see
+    """The shared font, Mii data and the other system archives games read, into out_dir as <title id>.romfs. They come from a WiiU NAND (see
     nand_titles): as NCCH contents (<n>.app, Azahar and Citra) or as their RomFS already (<n>.app.romfs), or from a folder of
     <title id>.romfs files, as this builder keeps them. Returns which came out."""
     got = []

@@ -1,13 +1,13 @@
-"""Decrypting dumps for the builder, the way cia_to_decrypted_3ds.py does it: pyctr, with the keys from your own 3DS (boot9.bin, seeddb.bin) in a key folder,
-~/.3ds by default (C:\\Users\\<you>\\.3ds on Windows).
-- A game's or an update's CIA: makerom -ciatocci, then pyctr decrypts the .3ds it makes in place (convert_and_decrypt).
-- An encrypted .3ds: pyctr in place, on a copy (decrypt_in_place), so the dump itself is never changed.
+"""Decrypting dumps for the builder, the way cia_to_decrypted_WiiU.py does it: pyctr, with the keys from your own WiiU (boot9.bin, seeddb.bin) in a key folder,
+~/.WiiU by default (C:\\Users\\<you>\\.WiiU on Windows).
+- A game's or an update's CIA: makerom -ciatocci, then pyctr decrypts the .WiiU it makes in place (convert_and_decrypt).
+- An encrypted .WiiU: pyctr in place, on a copy (decrypt_in_place), so the dump itself is never changed.
 - A lone NCCH (.cxi, .app) and each content of a DLC CIA: pyctr's FullDecrypted.
 What comes out is a plain dump, which dumps.py then checks against its own hashes. pyctr is loaded only when something needs decrypting."""
 import os
 import sys
 
-KEYS_DEFAULT = os.path.join(os.path.expanduser('~'), '.3ds')
+KEYS_DEFAULT = os.path.join(os.path.expanduser('~'), '.WiiU')
 
 
 class DecryptError(Exception):
@@ -15,7 +15,7 @@ class DecryptError(Exception):
 
 
 def use_keys(folder):
-    """point pyctr at a key folder other than ~/.3ds (it reads BOOT9_PATH and SEEDDB_PATH, and its boot9 search list once loaded)"""
+    """point pyctr at a key folder other than ~/.WiiU (it reads BOOT9_PATH and SEEDDB_PATH, and its boot9 search list once loaded)"""
     if not folder or os.path.normcase(os.path.abspath(folder)) == os.path.normcase(KEYS_DEFAULT):
         return
     boot9, seeddb = os.path.join(folder, 'boot9.bin'), os.path.join(folder, 'seeddb.bin')
@@ -36,10 +36,10 @@ def have_keys(folder):
 def converter():
     """the converter, with pyctr loaded (it stops the process when pyctr isn't installed)"""
     try:
-        import cia_to_decrypted_3ds
+        import cia_to_decrypted_WiiU
     except SystemExit:
         raise DecryptError('Decrypting needs pyctr: run  pip install pyctr pycryptodome  once.') from None
-    return cia_to_decrypted_3ds
+    return cia_to_decrypted_WiiU
 
 
 def _reader(path):
@@ -73,27 +73,27 @@ def program_icon(path):
     except DecryptError:
         raise
     except Exception as e:
-        raise DecryptError(f'pyctr couldn\'t read it: {e}. Check that boot9.bin and seeddb.bin from your own 3DS are in the key folder.') from None
+        raise DecryptError(f'pyctr couldn\'t read it: {e}. Check that boot9.bin and seeddb.bin from your own WiiU are in the key folder.') from None
 
 
 def to_plain(path, out_base, kind='game'):
-    """a plain copy of an encrypted game, update or lone NCCH, at out_base plus .3ds or .cxi. Returns its path.
+    """a plain copy of an encrypted game, update or lone NCCH, at out_base plus .WiiU or .cxi. Returns its path.
     makerom only turns a game's CIA into a card image ("This CIA cannot be converted to CCI" for an update), so an update's program goes through
     pyctr alone, as DLC does."""
     conv = converter()
     with open(path, 'rb') as f:
         head = f.read(0x200)
     if head[:4] == b'\x20\x20\x00\x00' and kind in ('game', 'demo'):
-        out = out_base + '.3ds'
+        out = out_base + '.WiiU'
         if not conv.convert_and_decrypt(path, out):
             raise DecryptError('Decrypting this CIA failed: the log above says where.')
         return out
     if head[0x100:0x104] == b'NCSD':
         import shutil
-        out = out_base + '.3ds'
+        out = out_base + '.WiiU'
         shutil.copyfile(path, out)
         if not (conv.decrypt_in_place(out) and conv.verify(out)):
-            raise DecryptError('Decrypting this .3ds failed: the log above says where.')
+            raise DecryptError('Decrypting this .WiiU failed: the log above says where.')
         return out
     out = out_base + '.cxi'
     _full_decrypted(path, None, out)

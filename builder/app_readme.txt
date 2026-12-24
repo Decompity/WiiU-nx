@@ -1,27 +1,27 @@
 3Dii U Builder {version} (beta)
 =========================
 
-3Dii U Builder turns your own 3DS game dumps into games you install on your Wii U. There's nothing else to install: this folder is the whole program.
+3Dii U Builder turns your own WiiU game dumps into games you install on your Wii U. There's nothing else to install: this folder is the whole program.
 
 
 WHAT YOU NEED
 
 - A Windows 10 or 11 PC (64-bit). While a game builds, drive C: needs about three times the game's size free.
-- Your 3DS game dump: a .3ds, .cci, .cia, .cxi or .app file, encrypted or decrypted. Its update and DLC too, if you want them in.
-- For encrypted dumps: boot9.bin and seeddb.bin from your own 3DS, from GodMode9. Put them in C:\Users\<you>\.3ds, or choose their folder in the builder.
+- Your WiiU game dump: a .WiiU, .cci, .cia, .cxi or .app file, encrypted or decrypted. Its update and DLC too, if you want them in.
+- For encrypted dumps: boot9.bin and seeddb.bin from your own WiiU, from GodMode9. Put them in C:\Users\<you>\.WiiU, or choose their folder in the builder.
   - boot9.bin: open [M:] MEMORY VIRTUAL, highlight boot9.bin and press Y, then open [0:] SDCARD, press Y again and choose Copy.
   - seeddb.bin: press HOME, choose More..., then Build support files. It lands in gm9/out on the SD card.
   Each row under "Your Files" in the builder has an "Info" button with these steps, and the Help page's questions and answers have them too.
 - Your Wii U's otp.bin, from your own console's NAND backup. The game is packed with it. The builder never shows the key and never stores it.
 - A Wii U with Aroma and WUP Installer GX2, and its SD card.
-- Your 3DS's system files: a few small files every 3DS keeps in its own memory, the system font many games write their text in, the
+- Your WiiU's system files: a few small files every WiiU keeps in its own memory, the system font many games write their text in, the
   parts Miis are drawn from and the list of bad words games check typed names against. Games load them from the console, so dumps don't
-  have them: Mii games stop without the Mii parts, and game T without the word list. From your own 3DS, either way:
-  - Azahar: File > Set Up System Files, with the Artic Setup Tool running on your 3DS. The builder then finds them by itself.
+  have them: Mii games stop without the Mii parts, and game T without the word list. From your own WiiU, either way:
+  - Azahar: File > Set Up System Files, with the Artic Setup Tool running on your WiiU. The builder then finds them by itself.
   - GodMode9: [1:] SYSNAND CTRNAND > title holds them in two folders, 0004009b (the font and the Mii parts) and 000400db (the word list).
     Highlight 0004009b and press Y, open [0:] SDCARD, press Y again and choose Copy (not Move); then copy 000400db the same way, next to it.
-    In the builder, press "Folder" next to "3DS System Files" and choose that 0004009b folder. Copied this way the files are
-    encrypted, so the builder needs your 3DS keys (boot9.bin) to read them.
+    In the builder, press "Folder" next to "WiiU System Files" and choose that 0004009b folder. Copied this way the files are
+    encrypted, so the builder needs your WiiU keys (boot9.bin) to read them.
   The builder also looks in Citra's user folder, and in Downloads, Desktop and Documents. It copies them once and keeps them for every game after.
 
 
@@ -53,7 +53,7 @@ WHICH GAMES WORK
   game M3, game Z2, game S, game K, game R,
   game W, game A: game A, game I, game M1, game Y
   and The Legend of game Z3.
-- The right stick is a New 3DS's C-stick, and ZL and ZR are its own, for games that support the Circle Pad Pro: a New 3DS answers
+- The right stick is a New WiiU's C-stick, and ZL and ZR are its own, for games that support the Circle Pad Pro: a New WiiU answers
   them as one, and so does the Wii U. game Z3 needs it to get past its Circle Pad Pro screen.
 - "Untested": every other game, and any game with a mod. It may play, it may not start, or it may stop partway.
   Reports on these games help the most.

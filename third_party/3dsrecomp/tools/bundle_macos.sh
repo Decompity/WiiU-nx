@@ -1,7 +1,7 @@
 #!/bin/sh
 # Make a macOS app bundle: tools/bundle_macos.sh <name> <gamedir> [App Name]
 # The bundle contains the executable and the game files it needs (exheader.bin, code.bin, romfs.bin if any).
-# Homebrew reading sdmc:/ finds it in ~/Library/Application Support/3dsrecomp/sdmc.
+# Homebrew reading sdmc:/ finds it in ~/Library/Application Support/WiiUrecomp/sdmc.
 set -e
 N=$1; D=$2; APP=${3:-$N}; B=${BUILD:-build}  # BUILD: the cmake build folder
 [ -n "$N" ] && [ -f "$D/info.json" ] || { echo "usage: $0 <name> <gamedir> [App Name]"; exit 1; }
@@ -36,7 +36,7 @@ cat > "$OUT/Contents/Info.plist" <<PLIST
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
   <key>CFBundleExecutable</key><string>$N</string>
-  <key>CFBundleIdentifier</key><string>local.3dsrecomp.$N</string>
+  <key>CFBundleIdentifier</key><string>local.WiiUrecomp.$N</string>
   <key>CFBundleName</key><string>$APP</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>1.0</string>

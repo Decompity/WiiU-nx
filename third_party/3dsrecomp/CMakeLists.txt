@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(3dsrecomp C CXX OBJCXX)
+project(WiiUrecomp C CXX OBJCXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(GAME mijuego CACHE STRING "generated/<GAME> to link")

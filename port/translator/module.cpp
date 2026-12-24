@@ -323,7 +323,7 @@ bool translate(const Source &src, const std::string &out, const Options &opt, Re
     ro.data.resize(data_at - ro.at), data.data.resize(up(data.data.size(), 0x1000));
 
     Header h = {};
-    memcpy(h.magic, "3DSNXMOD", 8);
+    memcpy(h.magic, "WiiUNXMOD", 8);
     h.version = game_module::k_version, h.interface_hash = opt.interface_hash, h.translator = k_translator;
     h.text_size = text_size, h.data_at = data_at, h.image_size = data.end(), h.relr_at = relr_at, h.relr_size = fixes.size() * 8;
     h.table_at = table_at, h.code_size = src.code_size, h.code_hash = game_module::fnv(src.code, src.code_size);

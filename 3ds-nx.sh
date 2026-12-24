@@ -1,6 +1,6 @@
 #!/bin/sh
-# 3ds-nx: the build window on Linux and macOS (3ds-nx.command, for a double-click in Finder, runs this). Run it: ./3ds-nx.sh
-# Finds a Python 3.10 or newer, makes a virtual environment for the window in ~/.3ds-nx/venv with its libraries (Flet, Pillow)
+# WiiU-nx: the build window on Linux and macOS (WiiU-nx.command, for a double-click in Finder, runs this). Run it: ./WiiU-nx.sh
+# Finds a Python 3.10 or newer, makes a virtual environment for the window in ~/.WiiU-nx/venv with its libraries (Flet, Pillow)
 # the first time, and opens the window. What it tried goes to launcher.log beside this file.
 # On Linux the window is Flet's light client (flet-desktop-light: no audio or video, which the window doesn't use; the full one
 # needs libmpv.so.1, which Ubuntu 24.04 no longer has): it needs GTK 3 (Debian/Ubuntu: sudo apt install libgtk-3-0), and the
@@ -8,10 +8,10 @@
 cd "$(dirname "$0")" || exit 1
 HERE=$(pwd)
 LOG="$HERE/launcher.log"
-VENV="${THREEDS_NX_VENV:-$HOME/.3ds-nx/venv}"
+VENV="${THREEDS_NX_VENV:-$HOME/.WiiU-nx/venv}"
 FLET=0.28.3
 if [ "$(uname)" = Darwin ]; then DESKTOP=flet-desktop; else DESKTOP=flet-desktop-light; fi
-echo "3ds-nx launcher, $(date)" > "$LOG"
+echo "WiiU-nx launcher, $(date)" > "$LOG"
 case "${LC_ALL:-${LC_MESSAGES:-$LANG}}" in es*) ES=1 ;; *) ES= ;; esac
 say() { if [ -n "$ES" ]; then echo "$2"; else echo "$1"; fi; }
 
@@ -50,8 +50,8 @@ fi
 VPY="$VENV/bin/python"
 echo "using: $VPY" >> "$LOG"
 if ! "$VPY" -c "import flet, flet_desktop, PIL" >/dev/null 2>&1; then
-    say "Installing the 3ds-nx window (Flet $FLET, Pillow), only the first time. It may take a few minutes..." \
-        "Instalando la ventana de 3ds-nx (Flet $FLET, Pillow), solo la primera vez. Puede tardar unos minutos..."
+    say "Installing the WiiU-nx window (Flet $FLET, Pillow), only the first time. It may take a few minutes..." \
+        "Instalando la ventana de WiiU-nx (Flet $FLET, Pillow), solo la primera vez. Puede tardar unos minutos..."
     "$VPY" -m pip install --disable-pip-version-check "flet==$FLET" "$DESKTOP==$FLET" pillow >> "$LOG" 2>&1
     echo "pip install: exit code $?" >> "$LOG"
 fi

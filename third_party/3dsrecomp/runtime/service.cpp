@@ -166,7 +166,7 @@ struct ErrF : Service {
             }
             // said first, as a console's screen shows only the start of the message; only for FS's "not found", the failure a missing archive gives
             if (const u64 tid = g_missing_system_archive; tid && code == 0xC8804478u)
-                FATAL("This game needs %s from your 3DS (system archive %016llx), and its build doesn't have it. Build it again with your 3DS system "
+                FATAL("This game needs %s from your WiiU (system archive %016llx), and its build doesn't have it. Build it again with your WiiU system "
                       "files.\n[err:f] fatal error type %u result %08x pc %08x lr %08x, calls from%s\n", system_archive_name(tid), (unsigned long long)tid,
                       type, code, pc, ipc[0x14 / 4], calls.c_str());
             FATAL("[err:f] fatal error type %u result %08x pc %08x lr %08x, calls from%s\n", type, code, pc, ipc[0x14 / 4], calls.c_str());

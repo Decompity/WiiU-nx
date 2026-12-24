@@ -55,7 +55,7 @@ typedef u32 __attribute__((aligned(1), may_alias)) u32_u;
 typedef u64 __attribute__((aligned(1), may_alias)) u64_u;
 
 #if defined(__SWITCH__)
-// g_mem is a 512 MB block here (core.cpp), not a 4 GiB reservation: an address above the old 3DS's map would have gone into the host's
+// g_mem is a 512 MB block here (core.cpp), not a 4 GiB reservation: an address above the old WiiU's map would have gone into the host's
 // heap (game Z3: two crashes with the game's values in malloc's and the kernel's structures). Those go to the block's spare 64 KB instead
 // (a compare and a select, no branch), which the frontend's watchdog checks (guest_stray_check).
 #define GADDR(a) ((u32)(a) < 0x20000000u ? (u32)(a) : 0x20000000u + ((u32)(a) & 0x7ff0u))
@@ -72,7 +72,7 @@ typedef u64 __attribute__((aligned(1), may_alias)) u64_u;
 void rt_dispatch(CPU *c, u32 unused);
 void rt_svc(CPU *c, u32 imm);
 // Set by the host when a thread with a higher priority than the running one became ready (an interrupt woke it):
-// generated code checks it on backward branches and calls rt_preempt, the way the 3DS kernel preempts a busy loop.
+// generated code checks it on backward branches and calls rt_preempt, the way the WiiU kernel preempts a busy loop.
 extern volatile u32 rt_preempt_flag;
 void rt_preempt(CPU *c);
 void rt_undefined(CPU *c, u32 addr, u32 word);

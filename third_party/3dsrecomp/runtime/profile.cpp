@@ -37,12 +37,12 @@
 //   bind <host input> <target>
 //       One-screen controls (in the single-screen layouts with "onescreen"): a gamepad input by position (a b x y
 //       l r zl zr start back ls rs dup ddown dleft dright rs-up rs-down rs-left rs-right; the keyboard's keys
-//       stand for them as in the controls table) plays 3DS buttons (A+B, DUP, CUP, ...) or opens an overlay:
+//       stand for them as in the controls table) plays WiiU buttons (A+B, DUP, CUP, ...) or opens an overlay:
 //       hub, map, tools (the ring), tool-next / tool-prev (hold the next or previous tool in the pockets), tool-away
 //       (put the held tool away); "pointer" makes the right stick move a pointer over the bottom screen's panel, and the
-//       input touch where it points; "none" does nothing. Unbound inputs play their own 3DS button.
+//       input touch where it points; "none" does nothing. Unbound inputs play their own WiiU button.
 //   hub "<label>" tap <x> <y> | press <buttons> | map | tools [icon <x> <y> <w> <h> | glyph "<c>"] [when <cond>]
-//       An entry of the hub (a phone-like launcher): tap the bottom screen there, press 3DS buttons, or open the
+//       An entry of the hub (a phone-like launcher): tap the bottom screen there, press WiiU buttons, or open the
 //       map or the tool ring. Its icon is that part of the bottom screen, kept from the last time it showed, or a
 //       character (the map's entry shows the map, the tools' entry the tool in hand).
 //   map <x> <y> <w> <h> [when <condition>]

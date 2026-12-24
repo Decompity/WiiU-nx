@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Extracts what the recomp needs from a decrypted .3ds. Every section is proven against the SHA-256 hashes in the game's own
+"""Extracts what the recomp needs from a decrypted .WiiU. Every section is proven against the SHA-256 hashes in the game's own
 header. Some images are decrypted but still flagged as encrypted, so the hashes decide, not the flags.
 
-extract_game.py <game.3ds> <output dir>"""
+extract_game.py <game.WiiU> <output dir>"""
 import hashlib
 import json
 import os
@@ -49,7 +49,7 @@ def main():
     game, out_dir = sys.argv[1:3]
     f = open(game, 'rb')
     head = f.read(0x200)
-    assert head[0x100:0x104] == b'NCSD', 'not a .3ds image'
+    assert head[0x100:0x104] == b'NCSD', 'not a .WiiU image'
     offset, partition_size = (v * MEDIA_UNIT for v in struct.unpack('<II', head[0x120:0x128]))
     f.seek(offset)
     n = f.read(0x200)

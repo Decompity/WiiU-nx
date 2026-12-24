@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Names what a PC build's RECOMP_PROFILE samples hit: pc_profile.py <exe> <samples> [top N].
-Per thread, then the functions that thread was in: guest code is f_<3DS address>, the runtime is everything else."""
+Per thread, then the functions that thread was in: guest code is f_<WiiU address>, the runtime is everything else."""
 import bisect
 import collections
 import re

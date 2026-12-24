@@ -1,10 +1,10 @@
 """16:9 for the top screen: a patch that makes the game's own camera wider, put into its code before a build.
 
-The 3DS's top screen is 5:3, so on a 16:9 picture it leaves a band or is stretched. A game's camera keeps its proportions in a few
+The WiiU's top screen is 5:3, so on a 16:9 picture it leaves a band or is stretched. A game's camera keeps its proportions in a few
 numbers or instructions; with those changed it shows more of the scene at the sides. Four choices, kept in <game folder>/wide.json:
 
     off         the game as it is
-    included    the patch 3ds-nx has for this game (wide_patches.json), if it has one that fits this version of it
+    included    the patch WiiU-nx has for this game (wide_patches.json), if it has one that fits this version of it
     <a file>    your own: a code .ips or .bps, or a mod's folder or zip with one
     layouts     no patch: the game, or a mod of it, already draws 16:9 by itself; only its layouts are told
 
@@ -43,7 +43,7 @@ CHOICES = ('off', 'included', 'layouts')
 
 
 def game_key(tid):
-    return hashlib.sha256(f'3ds-nx {int(tid, 16):016x}'.encode()).hexdigest()[:16]
+    return hashlib.sha256(f'WiiU-nx {int(tid, 16):016x}'.encode()).hexdigest()[:16]
 
 
 def title_id(game_dir):

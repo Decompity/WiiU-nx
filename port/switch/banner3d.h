@@ -1,4 +1,4 @@
-// The 3D banner of a 3DS game, read and drawn in software: for the screen before the game starts (launch_switch.cpp).
+// The 3D banner of a WiiU game, read and drawn in software: for the screen before the game starts (launch_switch.cpp).
 // Written for Toronja's game menu (its src/citra_switch/banner3d.h, by this project's author) and brought here as it is, but for
 // the namespace.
 
@@ -14,7 +14,7 @@
 #include <utility>
 #include <vector>
 
-// The 3D banner a 3DS shows above a game's icon in the HOME Menu, drawn in software.
+// The 3D banner a WiiU shows above a game's icon in the HOME Menu, drawn in software.
 //
 // A game's banner (the "banner" file of its ExeFS) is a CBMD container: an LZ11-compressed
 // CGFX scene and a sound. The scene holds one model - meshes skinned to a small skeleton,
@@ -22,10 +22,10 @@
 // every eight or ten seconds. This reads all of that and draws a frame of it into a pixel
 // buffer, depth-buffered, seen square on (the caller may turn it).
 //
-// Materials are evaluated as the 3DS does: up to three textures, each with its own
+// Materials are evaluated as the WiiU does: up to three textures, each with its own
 // coordinates, transform and wrap mode (or mapped by the normal, for reflections), the six
 // combiner stages with their constants and the combiner buffer, then blending - opaque
-// meshes first, the blended ones over them. The 3DS's lights are not read; a fixed light
+// meshes first, the blended ones over them. The WiiU's lights are not read; a fixed light
 // from the upper right stands in for them, feeding the combiner the two colours a light
 // would. Material and visibility animations and the camera are left out.
 //
@@ -35,7 +35,7 @@
 // The layout below was worked out against the banners of five retail games and checked two
 // ways: the rest pose rebuilt from each bone's scale, rotation and translation, times the
 // inverse base matrix stored beside it, is the identity to five decimals in all of them;
-// and frames rendered from the animation show what those banners show on a 3DS.
+// and frames rendered from the animation show what those banners show on a WiiU.
 //
 // Everything read from the file is bounds-checked: a banner that does not fit this layout
 // yields no model, never a bad read.
@@ -86,9 +86,9 @@ struct Material {
     u8 wrap[3][2]{{2, 2}, {2, 2}, {2, 2}}; // 0 clamp; 1 nothing outside the texture (its border, clear); 2 repeat; 3 mirror
     Coordinator coord[3];
     std::vector<Stage> stages;
-    u32 blend{0x01010000}; // The 3DS's blend word: equation, source and destination factors.
+    u32 blend{0x01010000}; // The WiiU's blend word: equation, source and destination factors.
     u32 uses{};            // Bit per combiner source the stages read.
-    u32 alpha_test{};      // The 3DS's word: bit 0 on, bits 4 to 6 the comparison, bits 8 to 15 what to compare with.
+    u32 alpha_test{};      // The WiiU's word: bit 0 on, bits 4 to 6 the comparison, bits 8 to 15 what to compare with.
 
     /// Covers all it is drawn on: nothing shows through it, and no pixel of it is cut out.
     bool Opaque() const {
@@ -312,7 +312,7 @@ inline int Clamp8(int v) {
     return v < 0 ? 0 : v > 255 ? 255 : v;
 }
 
-/// One 4x4 ETC1 block as the 3DS stores it (a little-endian 64-bit word).
+/// One 4x4 ETC1 block as the WiiU stores it (a little-endian 64-bit word).
 inline void Etc1Block(const u8* block, u32 out[16]) {
     static constexpr int mods[8][2] = {{2, 8},   {5, 17},  {9, 29},   {13, 42},
                                        {18, 60}, {24, 80}, {33, 106}, {47, 183}};
@@ -1461,7 +1461,7 @@ inline float Clamp01(float v) {
     return v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v;
 }
 
-/// Whether a texture with this wrap mode has nothing at `t`: outside it, where the 3DS gives its border colour. A banner
+/// Whether a texture with this wrap mode has nothing at `t`: outside it, where the WiiU gives its border colour. A banner
 /// leaves that clear (one material then serves a logo and the sky behind it, each mesh reaching only its own texture: without
 /// this the sky was added over the whole logo, as a glow).
 inline bool Outside(u8 mode, float t) {
@@ -1631,7 +1631,7 @@ inline void Render(const Model& model, float seconds, float yaw, float pitch, u3
     const float scale = 0.92f * std::min(static_cast<float>(width) / (2 * model.half_w),
                                          static_cast<float>(height) / (2 * model.half_h));
     const float cy = std::cos(yaw), sy = std::sin(yaw);
-    // Seen a little from above, as the 3DS shows them: what lies on the floor (a shadow) shows.
+    // Seen a little from above, as the WiiU shows them: what lies on the floor (a shadow) shows.
     const float cp = std::cos(pitch + 0.16f), sp = std::sin(pitch + 0.16f);
     const float back[3] = {static_cast<float>(background & 255) / 255.0f,
                            static_cast<float>((background >> 8) & 255) / 255.0f,
@@ -1834,7 +1834,7 @@ inline void Render(const Model& model, float seconds, float yaw, float pitch, u3
     const float same = 1e-4f * std::max(1.0f, std::max(model.half_w, model.half_h));
 
     // What is solid first, where it is the nearest; then what blends, over it and behind nothing new.
-    // What blends goes from the farthest to the nearest, as the 3DS sorts it: a title is drawn over its own dark backing.
+    // What blends goes from the farthest to the nearest, as the WiiU sorts it: a title is drawn over its own dark backing.
     static thread_local std::vector<std::size_t> order;
     static thread_local std::vector<float> nearness;
     order.resize(model.meshes.size());
@@ -1909,7 +1909,7 @@ inline void Render(const Model& model, float seconds, float yaw, float pitch, u3
                         if (opaque ? z < depth[row + x] - same : z <= depth[row + x]) {
                             continue;
                         }
-                        // What the combiner may read. Index = the 3DS's number for the source.
+                        // What the combiner may read. Index = the WiiU's number for the source.
                         float colour[4] = {1, 1, 1, 1}, primary[4] = {1, 1, 1, 1}, secondary[4] = {0, 0, 0, 1};
                         float texel[3][4] = {{1, 1, 1, 1}, {1, 1, 1, 1}, {1, 1, 1, 1}};
                         float buffer[4] = {material.buffer[0], material.buffer[1], material.buffer[2],
@@ -1994,7 +1994,7 @@ inline void Render(const Model& model, float seconds, float yaw, float pitch, u3
                                 previous[k] = Clamp01(result[k] * st.scale_rgb);
                             }
                             previous[3] = Clamp01(result[3] * st.scale_a);
-                            // The buffer runs a stage late, as on the 3DS: the next stage reads what was kept before this one.
+                            // The buffer runs a stage late, as on the WiiU: the next stage reads what was kept before this one.
                             buffer[0] = kept[0], buffer[1] = kept[1], buffer[2] = kept[2], buffer[3] = kept[3];
                             if (st.buffer_rgb) {
                                 kept[0] = previous[0], kept[1] = previous[1], kept[2] = previous[2];

@@ -412,8 +412,8 @@ with tempfile.TemporaryDirectory() as tmp:
     print('hand_over exit ok')
 
     # who may hand over
-    assert up.may_hand_over([], {}) and up.may_hand_over(['some.3ds'], {'PATH': 'x'})
-    assert not up.may_hand_over(['--pipeline', 'x'], {}) and not up.may_hand_over(['tools/win/build3ds.py'], {})
+    assert up.may_hand_over([], {}) and up.may_hand_over(['some.WiiU'], {'PATH': 'x'})
+    assert not up.may_hand_over(['--pipeline', 'x'], {}) and not up.may_hand_over(['tools/win/buildWiiU.py'], {})
     assert not up.may_hand_over([], {'THREEDII_HANDED_OVER': '1'}), 'one hop only'
     print('may_hand_over ok')
 

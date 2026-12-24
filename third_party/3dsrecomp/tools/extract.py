@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Extract a 3DS game (.cci/.3ds NCSD, .cxi/.app NCCH or .cia) or a homebrew .3dsx into a folder:
+"""Extract a WiiU game (.cci/.WiiU NCSD, .cxi/.app NCCH or .cia) or a homebrew .WiiUx into a folder:
 
   exheader.bin   the NCCH extended header (memory layout, services, kernel caps)
   code.bin       the decompressed ExeFS .code (text + rodata + data, page aligned)
@@ -9,9 +9,9 @@
 
 Encrypted dumps (an encrypted NCCH, a CIA with its ticket) are decrypted while they are read, with keys from
 your own console: --boot9 boot9.bin and, for a CIA's title key, --keys aes_keys.txt (see tools/ctrcrypto.py).
-A .3dsx is relocated to 0x00100000 and gets a synthetic exheader, as if it were an application started by the
-system (see extract_3dsx).
-Usage: extract.py <dump> <outdir> [--no-unpack] [--argv0 sdmc:/3ds/<name>.3dsx] [--boot9 <file>] [--keys <file>]
+A .WiiUx is relocated to 0x00100000 and gets a synthetic exheader, as if it were an application started by the
+system (see extract_WiiUx).
+Usage: extract.py <dump> <outdir> [--no-unpack] [--argv0 sdmc:/WiiU/<name>.WiiUx] [--boot9 <file>] [--keys <file>]
 """
 import json
 import os
@@ -139,12 +139,12 @@ def extract_romfs_files(img, outdir):
     return count
 
 
-# ---- homebrew (.3dsx)
-# A .3dsx is linked at 0x00100000 with page-aligned segments; its relocation tables say which words hold
+# ---- homebrew (.WiiUx)
+# A .WiiUx is linked at 0x00100000 with page-aligned segments; its relocation tables say which words hold
 # absolute or PC-relative addresses. Loading it at its link address makes them the identity, but we apply
 # them like the Homebrew Launcher's loader does. It then runs like an ordinary application: libctru's _prm
 # block (code + 4) keeps __service_ptr = 0, so libctru uses srv:, APT and the heap sizes from _prm (or all
-# free memory). __system_arglist gets argv[0], so libctru's cwd is the .3dsx folder as under the launcher.
+# free memory). __system_arglist gets argv[0], so libctru's cwd is the .WiiUx folder as under the launcher.
 HB_BASE = 0x00100000
 HB_STACK = 0x100000  # the launcher's process stack is large; libctru's __stacksize__ only sizes threads
 
@@ -152,7 +152,7 @@ HB_STACK = 0x100000  # the launcher's process stack is large; libctru's __stacks
 def page(n): return (n + 0xFFF) & ~0xFFF
 
 
-def extract_3dsx(d, outdir, name, argv0):
+def extract_WiiUx(d, outdir, name, argv0):
     hsize, rsize, ver, flags, csize, rosize, dsize, bss = struct.unpack_from('<HHIIIIII', d, 4)
     smdh_off = smdh_size = fs_off = 0
     if hsize > 32:
@@ -202,7 +202,7 @@ def extract_3dsx(d, outdir, name, argv0):
     arg = struct.pack('<I', 1) + argv0.encode() + b'\0'
     argaddr = addrs[1] + ((rosize + 3) & ~3)
     if argaddr + len(arg) > addrs[1] + page(rosize):
-        sys.exit('3dsx: no room for the argument list after rodata')
+        sys.exit('WiiUx: no room for the argument list after rodata')
     ro += bytes(argaddr - addrs[1] - len(ro)) + arg
     if code[4:8] == b'_prm':
         struct.pack_into('<I', code, 0x18, argaddr)
@@ -226,7 +226,7 @@ def extract_3dsx(d, outdir, name, argv0):
     with open(os.path.join(outdir, 'exheader.bin'), 'wb') as f:
         f.write(ex)
     info = parse_exheader(bytes(ex))
-    info.update({'title': title, 'author': author, 'format': '3dsx', 'argv0': argv0, 'code_size': len(body),
+    info.update({'title': title, 'author': author, 'format': 'WiiUx', 'argv0': argv0, 'code_size': len(body),
                  'product_code': 'HB-' + name})
     if fs_off and fs_off < len(d):
         img = d[fs_off:]  # the embedded RomFS is a bare level-3 image
@@ -249,11 +249,11 @@ def main():
     keys = ctrcrypto.Keys(opt('--boot9'), opt('--keys'))
     os.makedirs(outdir, exist_ok=True)
     with open(src, 'rb') as fh:
-        if fh.read(4) == b'3DSX':
+        if fh.read(4) == b'WiiUX':
             name = os.path.basename(src)
-            argv0 = sys.argv[sys.argv.index('--argv0') + 1] if '--argv0' in sys.argv else 'sdmc:/3ds/' + name
+            argv0 = sys.argv[sys.argv.index('--argv0') + 1] if '--argv0' in sys.argv else 'sdmc:/WiiU/' + name
             fh.seek(0)
-            info = extract_3dsx(fh.read(), outdir, os.path.splitext(name)[0], argv0)
+            info = extract_WiiUx(fh.read(), outdir, os.path.splitext(name)[0], argv0)
             with open(os.path.join(outdir, 'info.json'), 'w') as o:
                 json.dump(info, o, indent=2)
             print(json.dumps(info, indent=2))

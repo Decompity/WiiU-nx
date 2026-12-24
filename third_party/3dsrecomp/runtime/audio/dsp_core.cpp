@@ -109,7 +109,7 @@ void wakeup(Dsp &d) {
 }
 
 // seen: the game is waiting for this frame. One it isn't waiting for (it's late: reading a file, held up by another thread) still plays what
-// its voices have queued, as a 3DS's DSP goes on playing whatever the game does, but leaves the shared memory's settings and status alone: the
+// its voices have queued, as a WiiU's DSP goes on playing whatever the game does, but leaves the shared memory's settings and status alone: the
 // game may be in the middle of them, and a status it never read would lose it a "buffer finished" (a stream then reloads a buffer still
 // queued and the game hangs walking the voice's list). The next frame it takes reports what happened meanwhile.
 StereoFrame generate_frame(Dsp &d, bool seen) {
@@ -124,7 +124,7 @@ StereoFrame generate_frame(Dsp &d, bool seen) {
     SharedMemory &wr = region(ri ^ 1);
 
     // Has the game submitted a frame since the last one (or none yet)? Only such a frame's status goes to the game, with an interrupt
-    // (services/dsp.cpp: dsp_tick), as on a 3DS, where every frame works on one the game submitted just before. A frame between two of
+    // (services/dsp.cpp: dsp_tick), as on a WiiU, where every frame works on one the game submitted just before. A frame between two of
     // its submissions only plays on: its status would go into the region the game may still be reading (it reads the one it doesn't
     // submit next), and a status changing halfway through gave game G one channel of a stereo stream newer news
     // than the other. The stream then queued a buffer again that was still in the second channel's list, and the game hung walking it.

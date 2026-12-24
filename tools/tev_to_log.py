@@ -5,7 +5,7 @@ NW4C model files (CGFX .bcres, and the same blocks inside other files) keep each
 a fixed stride, then the alpha test, buffer colour and buffer update writes. The rest of a fragment state (textures, lighting, fog) is set by the scene, so each material
 is put into the settings the game's own runs logged around combiners with the same textures and lighting. Writes <game dir>/shader_logs/models_fs.bin, records like fs_log.bin.
 tev_to_log.py <game dir>. game M2 on 2026-11-07: both fragment states the console missed that day came out of this, with no run having reached them.
-Files are read as they are, or unpacked first: LZ10/LZ11/Level-5/Yaz0/LzS (dvlb_to_log.py) or the 3DS's backward LZ (game M4's .bcrez).
+Files are read as they are, or unpacked first: LZ10/LZ11/Level-5/Yaz0/LzS (dvlb_to_log.py) or the WiiU's backward LZ (game M4's .bcrez).
 M&L's BG4 archives are opened entry by entry, nested ones too. zlib streams anywhere in a file are inflated one at a time (archives of zlib-compressed resources).
 Grezzo's CMB models keep their combiners in their own structures rather than as register writes: cmb_materials.py reads those.
 The update's romfs, when there is one, is read as well as the game's.
@@ -55,7 +55,7 @@ def materials(b, lo=0, hi=None):
 
 
 def blz(b):
-    """the 3DS's backward LZ (code.bin's, and game M4's .bcrez): decoded from the end, with a footer saying how far; None if it isn't one"""
+    """the WiiU's backward LZ (code.bin's, and game M4's .bcrez): decoded from the end, with a footer saying how far; None if it isn't one"""
     if len(b) < 8:
         return None
     top, grow = struct.unpack_from('<II', b, len(b) - 8)

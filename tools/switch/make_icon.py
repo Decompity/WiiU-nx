@@ -1,4 +1,4 @@
-"""3ds-nx's own icon: two stacked screens becoming one wide screen, on the window's teal. make_icon.py <png> <ico>"""
+"""WiiU-nx's own icon: two stacked screens becoming one wide screen, on the window's teal. make_icon.py <png> <ico>"""
 import sys
 from PIL import Image, ImageDraw
 N, K = 1024, 4

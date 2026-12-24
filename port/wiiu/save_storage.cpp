@@ -287,7 +287,7 @@ static bool copy_into_place(const std::string &from, const std::string &to) {
     return true;
 }
 
-// A 3DS save the builder packed into the game (builder/saves.py, the title's save_import), taken in once, before the game starts: its
+// A WiiU save the builder packed into the game (builder/saves.py, the title's save_import), taken in once, before the game starts: its
 // files take the place of the game's save, which is kept as previous beside it first; nothing is replaced if that copy fails. It waits
 // for the game's save folder, there once the game has formatted on this console (services/fs.cpp, OpenArchive), whose first format would
 // wipe it: so the game starts once, then takes the save at its next start. done marks it taken, beside the save: it stays when the
@@ -306,7 +306,7 @@ void save_from_content(const std::string &packed, const std::string &save, const
         fputs(in ? "taken" : "failed", f);
         fclose(f);
     }
-    LOG("[save] the 3DS save packed into the game: %s\n", in ? "taken in" : "COULD NOT BE COPIED, the game's own kept");
+    LOG("[save] the WiiU save packed into the game: %s\n", in ? "taken in" : "COULD NOT BE COPIED, the game's own kept");
 }
 
 // A game's save file, from memory when it's been opened before: null for one too big to hold, which then goes to storage as before

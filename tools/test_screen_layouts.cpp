@@ -20,7 +20,7 @@ static int failures;
 
 static bool inside(const Rect &r, unsigned w, unsigned h) { return r.w && r.h && r.x + r.w <= w && r.y + r.h <= h; }
 static bool overlap(const Rect &a, const Rect &b) { return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h; }
-// the 3DS's top screen is 400x240, its bottom one 320x240: a rect of either keeps that shape within a pixel or two of rounding
+// the WiiU's top screen is 400x240, its bottom one 320x240: a rect of either keeps that shape within a pixel or two of rounding
 static bool shaped(const Rect &r, int which) { return abs((int)(r.w * 240) - (int)(r.h * (which ? 320 : 400))) <= 2 * 240; }
 
 int main() {

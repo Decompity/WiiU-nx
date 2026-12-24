@@ -1,4 +1,4 @@
-// The translator: a guest function as AArch64 code (third_party/3dsrecomp/tools/recomp/a64.py, which has the register map and the why)
+// The translator: a guest function as AArch64 code (third_party/WiiUrecomp/tools/recomp/a64.py, which has the register map and the why)
 #pragma once
 #include <string>
 

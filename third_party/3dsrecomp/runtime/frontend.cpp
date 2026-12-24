@@ -302,7 +302,7 @@ void frontend_quit() {
     _exit(0);
 }
 
-// window pixels per 3DS pixel
+// window pixels per WiiU pixel
 static float present_factor() {
     SDL_FRect r;
     if (!SDL_GetRenderLogicalPresentationRect(renderer, &r) || r.w <= 0) return 1;
@@ -671,7 +671,7 @@ static void place_screens() {
         placement.card = bottom_opaque > 0.9f;
         const float e = 1 - (1 - panel_anim) * (1 - panel_anim);  // ease out
         // a card a bit smaller than the screen's height; floating content at its own size, where it would be
-        // on the 3DS (centred)
+        // on the WiiU (centred)
         const float ph = placement.card ? 240 * k * 0.92f : 240 * k, pw = ph * 320 / 240;
         placement.bottom = {t.x + (t.w - pw) / 2, t.y + (t.h - ph) / 2 + (1 - e) * 14 * k, pw, ph};
         placement.panel = true;
@@ -915,7 +915,7 @@ static bool shot_due(u64 n) {
 
 static void present() {
     static u32 top[400 * 240], bottom[320 * 240];
-    // faster than the 3DS: draw at most every 12 ms (a display shows no more), except the frames being captured
+    // faster than the WiiU: draw at most every 12 ms (a display shows no more), except the frames being captured
     static auto last_drawn = steady_clock::now();
     const auto t = steady_clock::now();
     if (g_settings.speed > 100 && t - last_drawn < milliseconds(12) && !shot_due(frame_count + 1)) {
@@ -1364,7 +1364,7 @@ void frontend_run() {
             std::this_thread::sleep_until(next_vblank);
             continue;
         }
-        // faster than the 3DS: the next VBlank waits until the game has finished its frame (for up to one 3DS
+        // faster than the WiiU: the next VBlank waits until the game has finished its frame (for up to one WiiU
         // frame), so it never falls behind and plays the same at any speed
         if (g_settings.speed > 100 && !paused && now < next_vblank + nanoseconds(16715000) &&
             (kernel::guest_busy() || kernel::gsp_gx_pending())) {

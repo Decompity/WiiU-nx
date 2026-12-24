@@ -27,7 +27,7 @@ void (*pip_gesture)(int, int, float, float, float, float);
 enum Kind { NONE, PAD, BUTTON, MENU, SWAP, SCREEN, PIP_MOVE, PIP_SIZE, PIP_PINCH };
 struct Control {
     Kind kind;
-    uint32_t bit;       // BUTTON: the 3DS button
+    uint32_t bit;       // BUTTON: the WiiU button
     const char *label;  // BUTTON
     SDL_FRect r;        // in window points
     bool round;         // a circle (else a pill)

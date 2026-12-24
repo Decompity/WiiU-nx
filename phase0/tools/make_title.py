@@ -8,10 +8,10 @@ import struct
 import sys
 
 phase0, rpx = sys.argv[1:3]
-folder, NAME, id_suffix, max_code_mb = (sys.argv[3:7] if len(sys.argv) > 3 else ('title', '3DS Recomp Benchmark', '334453', '64'))
+folder, NAME, id_suffix, max_code_mb = (sys.argv[3:7] if len(sys.argv) > 3 else ('title', 'WiiU Recomp Benchmark', '334453', '64'))
 title = os.path.join(phase0, folder)
 TITLE_ID, GROUP_ID = '0005000010' + id_suffix, '00003344'  # 10 = normal app; 3344xx = "3D"
-PUBLISHER, RPX_NAME = '3DS-WiiU Recomp', 'bench.rpx'
+PUBLISHER, RPX_NAME = 'WiiU-WiiU Recomp', 'bench.rpx'
 OS_VERSION = '000500101000400A'
 
 for d in ('code', 'content', 'meta'):
@@ -59,10 +59,10 @@ def write_tga(name, w, h, bpp, text):
         f.write(data)
 
 
-write_tga('iconTex', 128, 128, 32, '3DS')
+write_tga('iconTex', 128, 128, 32, 'WiiU')
 write_tga('bootLogoTex', 170, 42, 32, 'BENCH')
-write_tga('bootDrcTex', 854, 480, 24, '3DS BENCH')
-write_tga('bootTvTex', 1280, 720, 24, '3DS BENCH')
+write_tga('bootDrcTex', 854, 480, 24, 'WiiU BENCH')
+write_tga('bootTvTex', 1280, 720, 24, 'WiiU BENCH')
 
 # ---- menu metadata: the sample's fields, this title's values
 meta_path = os.path.join(title, 'meta', 'meta.xml')
@@ -70,7 +70,7 @@ with open(os.path.join(phase0, 'title', 'meta', 'meta.xml'), encoding='utf8') as
     meta = f.read()
 meta = re.sub(r'(<(?:long|short)name_\w+[^>]*>)[^<]*', lambda m: m.group(1) + NAME, meta)
 meta = re.sub(r'(<publisher_\w+[^>]*>)[^<]*', lambda m: m.group(1) + PUBLISHER, meta)
-for tag, value in (('product_code', 'WUP-N-B3DS'), ('title_id', TITLE_ID), ('group_id', GROUP_ID), ('os_version', OS_VERSION),
+for tag, value in (('product_code', 'WUP-N-BWiiU'), ('title_id', TITLE_ID), ('group_id', GROUP_ID), ('os_version', OS_VERSION),
                    ('add_on_unique_id0', '00000000'), ('drc_use', '1')):
     meta, n = re.subn(r'(<%s [^>]*>)[^<]*' % tag, lambda m: m.group(1) + value, meta)
     assert n == 1, tag
@@ -122,7 +122,7 @@ if folder != 'title':
 
 # NUSPacker requires a non-empty content folder.
 with open(os.path.join(title, 'content', 'readme.txt'), 'w', newline='\n') as f:
-    f.write('3DS to Wii U recomp: Phase 0 benchmark. Contains no game data.\n')
+    f.write('WiiU to Wii U recomp: Phase 0 benchmark. Contains no game data.\n')
 
 for root, _, files in os.walk(title):
     for n in sorted(files):

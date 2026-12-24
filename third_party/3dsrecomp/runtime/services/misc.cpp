@@ -44,13 +44,13 @@ u16 mii_crc16(const u8 *p, size_t n) {
     return c;
 }
 
-// A host Mii as a 3DS game reads it. Two layouts are taken, told apart by where the version (3) stands. The 3DS's own, which a Mii also
+// A host Mii as a WiiU game reads it. Two layouts are taken, told apart by where the version (3) stands. The WiiU's own, which a Mii also
 // has wherever the two consoles exchange one (a QR code, an account's Mii on its server): the version first, the ids as they read, every
 // other field little-endian, UTF-16LE names, a CRC-16 over 0x00-0x5D at 0x5E. Its bytes go across. And the one the Wii U's own processor
 // reads (wut's nn/ffl/miidata.h), which is what its software keeps in memory: the version last of the first four bytes, and every 16-bit
 // field from 0x18 on the other way round, but for height and build, a byte each. That one is turned back first. Copying is allowed:
 // game T's look-alikes need it.
-bool mii_3ds(const std::array<u8, 0x60> &h, std::array<u8, 0x60> &m) {
+bool mii_WiiU(const std::array<u8, 0x60> &h, std::array<u8, 0x60> &m) {
     if (mii_crc16(h.data(), 0x5E) != (u16)(h[0x5E] << 8 | h[0x5F])) return false;  // the host's own copy must check out
     m = h;
     if (m[0] != 3 && m[3] == 3) {
@@ -60,7 +60,7 @@ bool mii_3ds(const std::array<u8, 0x60> &h, std::array<u8, 0x60> &m) {
     }
     if (m[0] != 3 || !(m[0x0C] | m[0x0D] | m[0x0E] | m[0x0F])) return false;  // not version 3, or no Mii id (an empty slot)
     m[0x01] |= 1;
-    // Born on a console that came after the 3DS (4: a Wii U, as its accounts' Miis are), it is said to be a 3DS's: game M1's Mii
+    // Born on a console that came after the WiiU (4: a Wii U, as its accounts' Miis are), it is said to be a WiiU's: game M1's Mii
     // library, of 2011, counts no such Mii in Mii Maker ("You don't have any Mii characters") and drops its face from a save file at the
     // next start.
     if ((m[0x03] >> 4 & 7) > 3) m[0x03] = (u8)((m[0x03] & 0x8F) | 0x30);
@@ -71,7 +71,7 @@ bool mii_3ds(const std::array<u8, 0x60> &h, std::array<u8, 0x60> &m) {
     return true;
 }
 
-// The console's Miis as 3DS games read them, the accounts' first and each one once (an account's Mii is in the console's Mii Maker too).
+// The console's Miis as WiiU games read them, the accounts' first and each one once (an account's Mii is in the console's Mii Maker too).
 // Made once, at the first call: the frontend has read the console's Miis before the services start.
 namespace {
 struct ConsoleMiis {
@@ -80,7 +80,7 @@ struct ConsoleMiis {
     ConsoleMiis() {
         for (size_t i = 0; i < g_host_miis.size(); i++) {
             std::array<u8, 0x60> m;
-            if (!mii_3ds(g_host_miis[i], m)) continue;
+            if (!mii_WiiU(g_host_miis[i], m)) continue;
             size_t at = 0;
             while (at < list.size() && memcmp(&list[at][0x0C], &m[0x0C], 10)) at++;  // the same Mii: its id and the console that made it
             if ((int)i == g_host_my_mii) mine = (int)at;
@@ -174,11 +174,11 @@ struct Ptm : Service {
             ipc.ok(2);
             ipc.set(2, 0);
             break;
-        case 0x040A:  // ptm:sysm CheckNew3DS
+        case 0x040A:  // ptm:sysm CheckNewWiiU
             ipc.ok(2);
-            ipc.set(2, new_3ds() ? 1 : 0);
+            ipc.set(2, new_WiiU() ? 1 : 0);
             break;
-        case 0x0818:  // ptm:sysm ConfigureNew3DSCPU (libctru osSetSpeedupEnable): nothing to speed up here
+        case 0x0818:  // ptm:sysm ConfigureNewWiiUCPU (libctru osSetSpeedupEnable): nothing to speed up here
             ipc.ok();
             break;
         case 0x0001:
@@ -531,7 +531,7 @@ struct Mic : Service {
     }
 };
 
-// The host's second stick and ZL/ZR (input thread): the Circle Pad Pro's C-stick and triggers, as a New 3DS gives its own to a game
+// The host's second stick and ZL/ZR (input thread): the Circle Pad Pro's C-stick and triggers, as a New WiiU gives its own to a game
 namespace {
 std::atomic<int> extra_x, extra_y;  // -0x7FF..0x7FF
 std::atomic<u32> extra_buttons;     // 1 ZL, 2 ZR, 4 R
@@ -800,9 +800,9 @@ struct Iru : Service {
     }
 };
 
-// ir:rst: the New 3DS's own C-stick and ZL/ZR, in a shared memory ring like HID's pad (0x98 bytes: the ticks at 0 and 8, the
+// ir:rst: the New WiiU's own C-stick and ZL/ZR, in a shared memory ring like HID's pad (0x98 bytes: the ticks at 0 and 8, the
 // latest entry's index at 0x10, eight entries from 0x18 of {held, pressed, released, c-stick x, y}; ZL bit 14, ZR bit 15, the
-// C-stick as directions in bits 24 to 27). A 3DS game's single-screen mod reads ZR from here for an item (2026-12-08): with only a
+// C-stick as directions in bits 24 to 27). A WiiU game's single-screen mod reads ZR from here for an item (2026-12-08): with only a
 // stub, the host's ZR went to the game as R and Link raised his shield. While a game has it initialised, ZL and ZR are its own.
 struct IrRst : Service {
     using Service::Service;
@@ -946,7 +946,7 @@ struct Generic : Service {
 // at its character select, and as a Generic, every answer 0, "not connected", the game stood on "an error reading the data... make sure
 // the NFC reader/writer is connected" for good (2026-12-03). States, layouts and results as libctru's nfc.h and 3dbrew's NFC Services
 // page give them. A failure of the host's (no reader, a tag that isn't an amiibo, a figure taken off mid-read) is no figure, or an
-// error the game already has an answer for on a 3DS: never a wait.
+// error the game already has an answer for on a WiiU: never a wait.
 struct Nfc : Service {
     using Service::Service;
     enum : u32 { UNINIT = 0, STOPPED = 1, SCANNING = 2, IN_RANGE = 3, OUT_OF_RANGE = 4, LOADED = 5, LOADED_ROM = 6 };
@@ -977,7 +977,7 @@ struct Nfc : Service {
     }
 
     // (lock held) What the reader has now: a figure put on while scanning is in range; the figure in range taken off (or another put in
-    // its place) is out of range, and stays so until the game scans again, as on a 3DS.
+    // its place) is out of range, and stays so until the game scans again, as on a WiiU.
     void refresh() {
         if (tag_state != SCANNING && !has_tag()) return;
         amiibo::Figure f;
@@ -1003,7 +1003,7 @@ struct Nfc : Service {
         }
     }
 
-    // (lock held) The reader is looked at every POLL_NS while a figure is looked for or in range, as a 3DS's tells the game unasked.
+    // (lock held) The reader is looked at every POLL_NS while a figure is looked for or in range, as a WiiU's tells the game unasked.
     void tick() {
         refresh();
         if (tag_state == SCANNING || has_tag())
@@ -1132,7 +1132,7 @@ struct Nfc : Service {
             memcpy(data, app, sizeof data);
             u32 serial = seen, id = fig.access_id;
             amiibo::Result r = amiibo::IO_ERROR;
-            // writing a figure takes a second or so: the game's other threads run meanwhile, as on a 3DS (run_blocked)
+            // writing a figure takes a second or so: the game's other threads run meanwhile, as on a WiiU (run_blocked)
             run_blocked(*ipc.lk, [&] { r = amiibo::write_app_area(serial, id, data, sizeof data); });
             LOG("[nfc] app data %08x stored to the figure: %s\n", id, r == amiibo::OK ? "done" : "failed");
             if (r == amiibo::OK && seen == serial) {
@@ -1152,7 +1152,7 @@ struct Nfc : Service {
             ipc.ok(2);
             ipc.set(2, tag_state);
             break;
-        case 0x000F:  // CommunicationGetStatus: 2, the reader initialized (a New 3DS's own, or the Old 3DS's connected)
+        case 0x000F:  // CommunicationGetStatus: 2, the reader initialized (a New WiiU's own, or the Old WiiU's connected)
             ipc.ok(2);
             ipc.set(2, 2);
             break;
@@ -1276,7 +1276,7 @@ struct Nfc : Service {
             }
             u8 out[0xA8] = {};
             memcpy(out, fig.mii, 0x60);
-            if (std::any_of(fig.mii, fig.mii + 0x5E, [](u8 b) { return b != 0; })) {  // the CRC as a 3DS checks it (big-endian), whatever order the host kept it in
+            if (std::any_of(fig.mii, fig.mii + 0x5E, [](u8 b) { return b != 0; })) {  // the CRC as a WiiU checks it (big-endian), whatever order the host kept it in
                 u16 crc = mii_crc16(out, 0x5E);
                 out[0x5E] = (u8)(crc >> 8);
                 out[0x5F] = (u8)crc;

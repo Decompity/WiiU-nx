@@ -1,11 +1,11 @@
-// The PC's shader compiler for the deko3d build: third_party/uam (the same sources the console's build compiles in, with 3ds-nx's
+// The PC's shader compiler for the deko3d build: third_party/uam (the same sources the console's build compiles in, with WiiU-nx's
 // changes) behind uam's own command line, as far as dk_shaders.py uses it:
 //
 //     uam_host -s vert|frag -o out.dksh in.glsl
 //     uam_host --id                                  what uam_id() says (dk_shaders.py keeps it beside what it compiled)
 //
 // devkitPro's uam.exe was used before. The console compares what its compiler makes with what the PC's made (dkgl.cpp's compiler
-// check), so both have to be built from one source: 3ds-nx's uam no longer dual-issues (nv50_ir_target_gm107.cpp), devkitPro's does.
+// check), so both have to be built from one source: WiiU-nx's uam no longer dual-issues (nv50_ir_target_gm107.cpp), devkitPro's does.
 #include <cstdio>
 #include <cstring>
 #include <string>

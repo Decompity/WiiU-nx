@@ -1,7 +1,7 @@
-"""Your own screen layouts: where the 3DS's two screens go in the console's 1280x720 picture (the same on a Switch and a Switch 2).
+"""Your own screen layouts: where the WiiU's two screens go in the console's 1280x720 picture (the same on a Switch and a Switch 2).
 
-The window's Layouts section edits them; they are kept in ~/.3ds-nx/layouts.json. The ones marked to go with the games are written
-to each game's layouts.txt, which the build lays out on the card (3ds-nx/games/<name>/layouts.txt) and the game reads at start
+The window's Layouts section edits them; they are kept in ~/.WiiU-nx/layouts.json. The ones marked to go with the games are written
+to each game's layouts.txt, which the build lays out on the card (WiiU-nx/games/<name>/layouts.txt) and the game reads at start
 (port/switch/layouts_switch.h), after the eight layouts every game has. Nothing is compiled: a layouts.txt put on the card later
 gives a game already there the new layouts.
 
@@ -16,14 +16,14 @@ import re
 import sys
 
 W, H = 1280, 720
-SCREEN = {'top': (400, 240), 'bottom': (320, 240)}  # the 3DS's own sizes: 5:3 and 4:3
+SCREEN = {'top': (400, 240), 'bottom': (320, 240)}  # the WiiU's own sizes: 5:3 and 4:3
 MAX_SENT = 12      # layouts_switch.h: MAX_LAYOUTS less the eight built in, the one a 16:9 game has and a few for a mod's
 MAX_SCREENS = 8    # layouts_switch.h: MAX_ITEMS
 MIN_W = 64
 MIN_OPACITY = 10   # per cent: a screen less opaque than this can't be found again in the editor or the game
 BUILT_IN = ('Side by side', 'Large top', 'Large bottom', 'Top only', 'Bottom only', 'Stacked', 'Upright (right up)', 'Upright (left up)')
 
-HOME = os.path.join(os.path.expanduser('~'), '.3ds-nx')
+HOME = os.path.join(os.path.expanduser('~'), '.WiiU-nx')
 PATH = os.path.join(HOME, 'layouts.json')
 
 
@@ -227,7 +227,7 @@ def sent(lays):
 
 def text(lays):
     """the layouts.txt the console reads (layouts_switch.h)"""
-    lines = ['# your own screen layouts, after the eight every game has: made in the 3ds-nx window (Layouts)',
+    lines = ['# your own screen layouts, after the eight every game has: made in the WiiU-nx window (Layouts)',
              '# layout = name; then top = x y width height / bottom = x y width height, in 1280x720 pixels',
              '# a fifth number is the screen\'s opacity in per cent (10 to 99): what is behind it, drawn before it, shows through',
              '# a sixth, the screen turned clockwise: 90, 180 or 270 degrees (for the console held upright)']
@@ -300,21 +300,21 @@ def games_on(link, names=None):
     """the game folders the console has (of these names, or any): the ones sent from here, and the ones the program that plays games
     straight from their files made"""
     import texmods
-    there = [n for n, is_dir in texmods.listing(link, '/3ds-nx/games') if is_dir]
+    there = [n for n, is_dir in texmods.listing(link, '/WiiU-nx/games') if is_dir]
     if names is not None:
         there = [n for n in there if n in names]
-    return [n for n in there if any(f == 'exheader.bin' for f, _d in texmods.listing(link, f'/3ds-nx/games/{n}'))]
+    return [n for n in there if any(f == 'exheader.bin' for f, _d in texmods.listing(link, f'/WiiU-nx/games/{n}'))]
 
 
 def send(link, names, lays=None, log=print):
     """layouts.txt into each of these games on the console, with no build: they have the layouts at their next start"""
     import tempfile
     lays = load() if lays is None else lays
-    tmp = os.path.join(tempfile.gettempdir(), '3ds-nx-tools', 'layouts.txt')
+    tmp = os.path.join(tempfile.gettempdir(), 'WiiU-nx-tools', 'layouts.txt')
     os.makedirs(os.path.dirname(tmp), exist_ok=True)
     done = 0
     for n in names:
-        there = f'/3ds-nx/games/{n}/layouts.txt'
+        there = f'/WiiU-nx/games/{n}/layouts.txt'
         is_game_wide = False  # (as the build on the console is, which its own file says)
         if link.exists(there):
             link.get(there, tmp)

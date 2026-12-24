@@ -229,7 +229,7 @@ void live_input(u32 &buttons, s16 &cx, s16 &cy, bool &touch, u16 &tx, u16 &ty) {
 }
 }  // namespace
 
-// at rest, face up (y = -1g in the 3DS's frame), unless the host has real sensors
+// at rest, face up (y = -1g in the WiiU's frame), unless the host has real sensors
 static s16 motion_accel[3] = {0, -512, 0}, motion_gyro[3];
 
 void hid_motion(const s16 *accel, const s16 *gyro) {
@@ -283,7 +283,7 @@ void hid_update(u32 buttons, s16 cx, s16 cy, bool touch, u16 tx, u16 ty) {
     w32(b + 0xC4, touch ? 1 : 0);
     hid.ev_pad0->signal();
     hid.ev_pad1->signal();
-    // Motion samples at the 3DS's own rates, as Citra (and so Toronja, where motion felt right) gives them: the accelerometer about 104
+    // Motion samples at the WiiU's own rates, as Citra (and so Toronja, where motion felt right) gives them: the accelerometer about 104
     // times a second and the gyroscope about 101, not once per pad sample (234 a second here), since a game may count the new entries
     // to know how much time went by. Each also fills its "raw" entry the way Citra makes it up (2026-12-08).
     static u64 next_accel, next_gyro;

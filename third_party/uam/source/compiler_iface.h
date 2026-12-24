@@ -40,7 +40,7 @@ public:
 
 	bool CompileGlsl(const char* glsl);
 	void OutputDksh(const char* dkshFile);
-	void OutputDkshMem(std::string& out);  // (3ds-nx: the same bytes, into memory)
+	void OutputDkshMem(std::string& out);  // (WiiU-nx: the same bytes, into memory)
 	void OutputRawCode(const char* rawFile);
 	void OutputTgsi(const char* tgsiFile);
 };

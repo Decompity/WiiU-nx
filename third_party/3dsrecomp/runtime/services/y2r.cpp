@@ -267,7 +267,7 @@ struct Y2rService : Service {
             break;
         case 0x0026:  // StartConversion
             // A video frame takes tens of milliseconds to convert, and the game's other threads, its sound thread first, run meanwhile, as on
-            // a 3DS, where the converter is hardware of its own (run_blocked). Done under the kernel lock, each frame of game I's opening
+            // a WiiU, where the converter is hardware of its own (run_blocked). Done under the kernel lock, each frame of game I's opening
             // video stopped them all for 25 to 120 ms (2026-11-11).
             busy = true;
             run_blocked(*ipc.lk, [&] { convert(); });

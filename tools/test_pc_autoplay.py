@@ -6,17 +6,17 @@ import subprocess
 import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools/win'))
-import build3ds
+import buildWiiU
 
 
 def main():
     source = (ROOT / 'port/pc/frontend_pc.cpp').read_text()
     expression = re.search(r'static const bool autoplay = (.*);', source).group(1)
-    out = Path(build3ds.WORK) / 'selftest/pc_autoplay'
+    out = Path(buildWiiU.WORK) / 'selftest/pc_autoplay'
     out.mkdir(parents=True, exist_ok=True)
     cpp, exe = out / 'autoplay.cpp', out / 'autoplay.exe'
     cpp.write_text('#include <cstdlib>\nint main() { return (' + expression + ') ? 1 : 0; }\n')
-    subprocess.run(build3ds.HOST_CXX + ['-std=c++20','-O1','-static',str(cpp),'-o',str(exe)], check=True)
+    subprocess.run(buildWiiU.HOST_CXX + ['-std=c++20','-O1','-static',str(cpp),'-o',str(exe)], check=True)
     for value, expected in [(None,0),('0',0),('1',1),('2',1),('',0)]:
         env = os.environ.copy()
         env.pop('RECOMP_AUTOPLAY',None)

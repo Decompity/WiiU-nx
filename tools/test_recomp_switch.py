@@ -9,7 +9,7 @@ import sys
 import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(ROOT, 'third_party', '3dsrecomp'))
+sys.path.insert(0, os.path.join(ROOT, 'third_party', 'WiiUrecomp'))
 from tools.recomp import gen, image  # noqa: E402
 from tools.recomp.ins import JMP  # noqa: E402
 

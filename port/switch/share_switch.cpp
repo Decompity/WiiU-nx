@@ -1,4 +1,4 @@
-// Screen sharing: one of the 3DS's screens (or both) goes to another console as pictures, and that console's pad and touches come back.
+// Screen sharing: one of the WiiU's screens (or both) goes to another console as pictures, and that console's pad and touches come back.
 // The protocol is Toronja's GameShare (github.com/Olmectron/toronja, src/citra_switch/game_share.h), so its receiver, toronja-link.nro,
 // is this one's too: UDP port 28300, every packet "DKGS" and a type byte, little endian.
 //   1 HELLO   receiver -> host   u8 screen (0 top, 1 bottom, 2 both: top above bottom in 400x480), u8 jpeg quality, u8 max fps,
@@ -67,7 +67,7 @@ constexpr u16 PORT = 28300;
 constexpr size_t HEADER = 5, CHUNK = 1200, AUDIO_FRAMES = 160;  // (CHUNK is fixed: receivers place a piece at index * 1200)
 constexpr u16 LDN_SCENE_ID = 0x4453;  // Toronja's: its receiver looks for this network
 constexpr u8 LDN_PASSPHRASE[16] = {0x44, 0x65, 0x6b, 0x6f, 0x70, 0x6f, 0x6e, 0x47, 0x61, 0x6d, 0x65, 0x53, 0x68, 0x61, 0x72, 0x65};
-// A 3DS game looks at the touch screen once a frame (30 or 60 times a second) and sees only where it is at that moment. A tap that
+// A WiiU game looks at the touch screen once a frame (30 or 60 times a second) and sees only where it is at that moment. A tap that
 // reaches this console shorter than that - its datagrams bunched up by the Wi-Fi, or the touch released in the next one - can fall
 // between two of the game's looks and never happen for it, so a remote touch is held at least this long, a press a little less.
 constexpr auto MIN_TOUCH = milliseconds(70), MIN_PRESS = milliseconds(50);
@@ -158,7 +158,7 @@ bool ldn_host() {
     security.passphrase_size = sizeof LDN_PASSPHRASE;
     memcpy(security.passphrase, LDN_PASSPHRASE, sizeof LDN_PASSPHRASE);
     LdnUserConfig user{};
-    strncpy(user.user_name, "3ds-nx", sizeof user.user_name - 1);
+    strncpy(user.user_name, "WiiU-nx", sizeof user.user_name - 1);
     LdnNetworkConfig network{};
     network.intent_id.local_communication_id = -1;  // the title this runs as: the receiver's must be the same
     network.intent_id.scene_id = LDN_SCENE_ID;

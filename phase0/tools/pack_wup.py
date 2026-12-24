@@ -126,7 +126,7 @@ def assign_contents(title, group, parent_id):
     tree = {d: files_under(os.path.join(title, d)) for d in ('code', 'content', 'meta')}
     for d, names in tree.items():
         assert names, f'{d} must not be empty'
-        # content may have folders (a 3DS save packed into a build is content/save_import); code's and meta's files each have a rule below
+        # content may have folders (a WiiU save packed into a build is content/save_import); code's and meta's files each have a rule below
         assert d == 'content' or all('/' not in n for n in names), f'{d} takes no subfolders: {names}'
     fst = Content(0, False, 0, 0, FLAGS_CODE)
     contents = [fst]
@@ -409,7 +409,7 @@ def main():
     # The file table names the title that holds each content: this one. For an update that is the 0005000E title itself; naming the base
     # instead (versions 1-3, 2026-11-06) made the console look for the update's files in the base's data: "cannot open fs:/vol/content/exheader.bin".
     parent_id = title_id
-    title_key = hashlib.sha256(b'3ds-wiiu-recomp title key' + struct.pack('>Q', title_id)).digest()[:16]
+    title_key = hashlib.sha256(b'WiiU-wiiu-recomp title key' + struct.pack('>Q', title_id)).digest()[:16]
 
     shutil.rmtree(out_dir, ignore_errors=True)
     os.makedirs(out_dir)

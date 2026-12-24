@@ -50,7 +50,7 @@ def image():
 def main():
     with tempfile.TemporaryDirectory(prefix='3dii_trial_') as tmp:
         work = Path(tmp)
-        dump, out = work / 'test.3ds', work / 'out'
+        dump, out = work / 'test.WiiU', work / 'out'
         data, level3 = image()
         dump.write_bytes(data)
         out.mkdir()

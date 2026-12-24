@@ -10,8 +10,8 @@
 // late bottom screen of the frame before it still waits, and can be replaced. With frames ending up to 3 ms either side of the VBlank
 // the old rule showed 79 in 100 and this one 95 (the test).
 //
-// A game that swaps its screens (services/gsp.cpp: the framebuffer it shows next, at a VBlank, as a 3DS's screens take it) is shown on its
-// swaps. A 3DS shows a frame from the VBlank the game swapped at, however early its picture was ready, so a game making a frame every other
+// A game that swaps its screens (services/gsp.cpp: the framebuffer it shows next, at a VBlank, as a WiiU's screens take it) is shown on its
+// swaps. A WiiU shows a frame from the VBlank the game swapped at, however early its picture was ready, so a game making a frame every other
 // VBlank is shown two refreshes a frame; shown as soon as its picture was drawn, a frame that came a little early or late against the
 // moment of a VBlank stood one refresh and the one before it three. So a present waits for the game's swap, and goes out once the screens
 // the game swapped are drawn: at the swap's VBlank, or the moment they are drawn after it, without waiting for the GPU thread to be idle,

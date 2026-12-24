@@ -1,4 +1,4 @@
-// The 3DS software keyboard applet, typed on the Mac's keyboard: services/apt.cpp holds the game's request
+// The WiiU software keyboard applet, typed on the Mac's keyboard: services/apt.cpp holds the game's request
 // until the player confirms or cancels; menu.mm draws the text field and takes the keys (no kernel types here,
 // so Objective-C++ files can include it).
 #pragma once

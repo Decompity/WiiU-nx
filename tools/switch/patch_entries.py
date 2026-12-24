@@ -49,12 +49,12 @@ def patch(game_dir, log=print):
     game_dir = os.path.abspath(game_dir).replace('\\', '/')
     sys.path.insert(0, ROOT + '/tools/win')
     saved = dict(os.environ)
-    import build3ds
-    os.environ.clear()  # (build3ds.py sets DEVKITPRO to the Wii U toolchain's copy when it's imported)
+    import buildWiiU
+    os.environ.clear()  # (buildWiiU.py sets DEVKITPRO to the Wii U toolchain's copy when it's imported)
     os.environ.update(saved)
-    g = build3ds.Game(os.path.basename(game_dir), game_dir)
+    g = buildWiiU.Game(os.path.basename(game_dir), game_dir)
     g.mixed()
-    wanted = new_keys(g, build3ds.functions_list(g))
+    wanted = new_keys(g, buildWiiU.functions_list(g))
     if wanted is None or len(wanted) > LIMIT:
         return None
     table = f'{g.gen_dir}/table.c'
@@ -62,8 +62,8 @@ def patch(game_dir, log=print):
         os.utime(table)  # the list's date changed, what it holds didn't: nothing to make again
         return 0
 
-    os.environ.setdefault('RECOMP_CRO_BASE', build3ds.CRO_BASE)
-    sys.path.insert(0, ROOT + '/third_party/3dsrecomp')
+    os.environ.setdefault('RECOMP_CRO_BASE', buildWiiU.CRO_BASE)
+    sys.path.insert(0, ROOT + '/third_party/WiiUrecomp')
     from tools.recomp import gen
     from tools.recomp.image import Image
     from tools.recomp.ins import CALL

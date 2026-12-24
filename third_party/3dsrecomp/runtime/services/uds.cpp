@@ -1,9 +1,9 @@
-// nwm::UDS, the 3DS's local wireless play, over the host's link to other consoles (localplay.h): a room one console hosts, found by
+// nwm::UDS, the WiiU's local wireless play, over the host's link to other consoles (localplay.h): a room one console hosts, found by
 // the others, up to 16 consoles in it, and the game's datagrams between them on numbered channels.
 //
-// A 3DS does this with 802.11 frames of its own. Nothing here is on the air in that form: this only plays with other consoles running
-// the same code, never with a real 3DS. What the game sees is kept as a 3DS gives it (3dbrew's NWM_UDS pages, libctru's uds.h): the
-// beacons it scans for carry the room's NetworkInfo and its players in the tags a 3DS's beacons have, and the "encrypted" tags come
+// A WiiU does this with 802.11 frames of its own. Nothing here is on the air in that form: this only plays with other consoles running
+// the same code, never with a real WiiU. What the game sees is kept as a WiiU gives it (3dbrew's NWM_UDS pages, libctru's uds.h): the
+// beacons it scans for carry the room's NetworkInfo and its players in the tags a WiiU's beacons have, and the "encrypted" tags come
 // back through DecryptBeaconData, so they hold the players as they are.
 //
 // Between consoles (datagrams, all starting "UDS" 1 and a type):
@@ -15,7 +15,7 @@
 //   LEAVE  a console to its host;  CLOSE  a host to a console (ejected, or the room is gone);  PING  a console to its host
 // A console not heard from for 6 seconds is gone.
 //
-// With no link (localplay::available false) this service isn't registered at all: misc.cpp's small one, a 3DS with nobody around, is.
+// With no link (localplay::available false) this service isn't registered at all: misc.cpp's small one, a WiiU with nobody around, is.
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -155,13 +155,13 @@ bool read_advert(const localplay::Found &f, u8 *net, Node *nodes) {
     return true;
 }
 
-// The beacon a 3DS hosting this room would send, from its fixed parameters on: an empty SSID, Nintendo's three kinds of tag.
+// The beacon a WiiU hosting this room would send, from its fixed parameters on: an empty SSID, Nintendo's three kinds of tag.
 std::vector<u8> make_beacon(const u8 *net, const Node *nodes) {
     std::vector<u8> b;
     const u64 uptime = now_ns() / 1000;
     for (int i = 0; i < 8; i++) b.push_back((u8)(uptime >> (8 * i)));
     put16(b, 100);     // beacon interval
-    put16(b, 0x0431);  // capabilities, as a 3DS's has them
+    put16(b, 0x0431);  // capabilities, as a WiiU's has them
     b.push_back(0), b.push_back(8);
     b.insert(b.end(), 8, 0);
     const u8 dummy[] = {221, 7, 0x00, 0x1F, 0x32, 20, 0x0A, 0x00, 0x00};
@@ -177,7 +177,7 @@ std::vector<u8> make_beacon(const u8 *net, const Node *nodes) {
     memcpy(body.data() + 0x1F, hash, 20);
     b.push_back(221), b.push_back((u8)body.size());
     put(b, body.data(), body.size());
-    // the players: an MD5 (unchecked here), who is in, then each as seed, name and node number, big-endian. A 3DS encrypts this.
+    // the players: an MD5 (unchecked here), who is in, then each as seed, name and node number, big-endian. A WiiU encrypts this.
     const int max = std::clamp<int>(net[NI_MAX], 1, MAX_NODES);
     std::vector<u8> players(0x12 + 0x1E * max);
     u16 mask = 0;
@@ -522,7 +522,7 @@ struct Uds : Service {
         const int max = max_nodes();
         bool made = false;
         run_blocked(*ipc.lk, [&] { made = localplay::host(k, max, advert.data(), advert.size()); });
-        // (a room nobody can find is still a room to the game: it waits in it, as on a 3DS with nobody around)
+        // (a room nobody can find is still a room to the game: it waits in it, as on a WiiU with nobody around)
         LOG("[uds] hosting a room for %d (game %08x, id %u, %u bytes of its own)%s\n", max, k, net[NI_ID], net[NI_APP_SIZE],
             made ? "" : ": the link couldn't make it, so no other console will find it");
         status = HOST, reason = 1;
@@ -591,7 +591,7 @@ struct Uds : Service {
                 const u32 w = ipc[2 + i];
                 memcpy(me + 4 * i, &w, 4);
             }
-            // every console here has the same 3DS inside, seed and name: the port's own instead, so the game can tell two players apart
+            // every console here has the same WiiU inside, seed and name: the port's own instead, so the game can tell two players apart
             u64 seed = 0;
             u16 name[10] = {};
             localplay::identity(&seed, name, my_mac);
@@ -788,7 +788,7 @@ struct Uds : Service {
             ipc.ok(1, 2);
             ipc.set(2, desc);
             ipc.set(3, buf);
-            sleep_current(300000000ull, *ipc.lk);  // (a 3DS listens for about this long)
+            sleep_current(300000000ull, *ipc.lk);  // (a WiiU listens for about this long)
             break;
         }
         case 0x0010: {  // SetApplicationData(size, data): what the room says about itself
@@ -958,10 +958,10 @@ struct Uds : Service {
 // Play server, the others look for servers as "fake clients" (consoles that have the game and need no download), the host accepts
 // them, "distributes" (nothing, to a fake client) and hands everyone a passphrase; then both sides end Download Play and meet again on
 // a UDS network the game makes with that passphrase (one racing game: its "create a group" stood still with these services answering
-// nothing, 2026-12-10). On a 3DS the Download Play module does all of it over UDS. Here it is the room engine above with three
+// nothing, 2026-12-10). On a WiiU the Download Play module does all of it over UDS. Here it is the room engine above with three
 // datagrams of its own: the room is a UDS room of game id 0x2810 whose own data is "DLP1" and the child title id; the host tells each
 // console its Download Play state (and the passphrase once there is one) four times a second, and each answers with the state it
-// has. Only this code's consoles understand it: no real 3DS, no child program sent to a console without the game.
+// has. Only this code's consoles understand it: no real WiiU, no child program sent to a console without the game.
 // The states and the commands' words are 3dbrew's and Azahar's (src/core/hle/service/dlp).
 constexpr u32 DLP_GAME = 0x2810;
 constexpr u32 DLP_NO_DATA = 1007u | 43u << 10 | 4u << 21 | 25u << 27;
@@ -1116,7 +1116,7 @@ struct DlpServer : Service {
     void handle(IPC &ipc) override {
         Uds &u = *g_uds;
         dlp_trace("SRVR", ipc, dlp.srv_state);
-        // done: as on a 3DS, the server's network ends there and no console is in it any more (each goes on to the game's own room)
+        // done: as on a WiiU, the server's network ends there and no console is in it any more (each goes on to the game's own room)
         if (dlp.srv_state == S_COMPLETE && dlp.hosting) dlp_end_room(ipc);
         switch (ipc.cmd()) {
         case 0x0001:    // Initialize(shared memory size, most clients, process id, 3 words; shared memory, event)
@@ -1460,7 +1460,7 @@ struct DlpFakeClient : Service {
                 ipc.result(DLP_NO_DATA);
                 break;
             }
-            // already in a server's room: an error, as on a 3DS. One game asks five times in a row; answered each time by leaving
+            // already in a server's room: an error, as on a WiiU. One game asks five times in a row; answered each time by leaving
             // and joining again, the host saw this console come and go five times (2026-12-10).
             if (dlp.in_session && u.status == CLIENT) {
                 ipc.result(DLP_WRONG_STATE);

@@ -11,7 +11,7 @@ namespace amiibo {
 
 constexpr uint32_t APP_AREA_SIZE = 0xD8;
 
-// One figure as the reader read it, in the 3DS's terms: what GetAmiiboConfig, GetAmiiboSettings, GetIdentificationBlock and GetTagInfo
+// One figure as the reader read it, in the WiiU's terms: what GetAmiiboConfig, GetAmiiboSettings, GetIdentificationBlock and GetTagInfo
 // answer with.
 struct Figure {
     uint8_t uid[10] = {};
@@ -24,7 +24,7 @@ struct Figure {
     uint8_t version = 0;
     // settings: what the console that set the figure up wrote (registered false: never set up, and the rest is empty)
     bool registered = false;
-    uint8_t mii[0x60] = {};       // the owner's Mii, 3DS format with its CRC, as the tag holds it
+    uint8_t mii[0x60] = {};       // the owner's Mii, WiiU format with its CRC, as the tag holds it
     uint16_t name[11] = {};       // UTF-16, host order, 0-terminated
     uint8_t font_region = 0;
     uint16_t setup_year = 0;
@@ -55,7 +55,7 @@ Result write_app_area(uint32_t serial, uint32_t access_id, const uint8_t *data, 
 // (lock released) Creates the figure's application area for this access id, with this data, and writes it.
 Result create_app_area(uint32_t serial, uint32_t access_id, const uint8_t *data, uint32_t size);
 
-// (lock released, on a thread of its own) The game started the 3DS's "amiibo Settings" to have a figure never set up given its owner and
+// (lock released, on a thread of its own) The game started the WiiU's "amiibo Settings" to have a figure never set up given its owner and
 // nickname: the host's own settings for that, if it has them. It comes back when the player is done there, true if it ran at all. The
 // game then scans the figure again.
 bool settings(bool figure_not_set_up);

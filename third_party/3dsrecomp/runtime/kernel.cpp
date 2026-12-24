@@ -45,9 +45,9 @@ static std::shared_ptr<Process> self_process = std::make_shared<Process>();
 static std::shared_ptr<ResLimit> self_reslimit = std::make_shared<ResLimit>();
 u32 heap_size, linear_used;
 
-// What the process holds of the application's memory, as the 3DS counts it: its program's pages, its stack and what it has asked for. A
+// What the process holds of the application's memory, as the WiiU counts it: its program's pages, its stack and what it has asked for. A
 // game may take all that is left at its start for its heap. It was a round 4 MB for the program: one whose program is 2.2 MB got a heap
-// 1.8 MB smaller than on a 3DS, ran out of it and stopped with a fatal error before its first picture (2026-12-20).
+// 1.8 MB smaller than on a WiiU, ran out of it and stopped with a fatal error before its first picture (2026-12-20).
 static u32 memory_used() {
     const auto pages = [](u32 n) { return (n + 0xFFFu) & ~0xFFFu; };
     const u32 program = pages(g_game.text_size) + pages(g_game.ro_size) + pages(g_game.data_size + g_game.bss_size) + pages(g_game.stack_size) + 0x1000;
@@ -127,7 +127,7 @@ u64 real_ns() {
 }
 
 // The guest clock (timers, timeouts, the system tick): real time scaled by the game speed, so at any speed the
-// game sees as much time pass per VBlank as on the 3DS
+// game sees as much time pass per VBlank as on the WiiU
 static std::mutex clock_m;
 static u64 clock_vbase, clock_rbase;  // guest and real time at the last speed change
 static u32 clock_pct = 100;
@@ -247,13 +247,13 @@ static void make_ready(Thread *t, bool front = false) {
     t->beside_since = 0;
 }
 
-// A 3DS has two cores for a game's threads, and only one thread runs at a time here, the one with the best priority. A thread made
+// A WiiU has two cores for a game's threads, and only one thread runs at a time here, the one with the best priority. A thread made
 // for the second core with the same priority as the game's main thread then had to wait until that one stopped to wait for something,
-// where a 3DS runs it at once, beside it. One game's marks what can be seen, looking for new objects every millisecond while the main
+// where a WiiU runs it at once, beside it. One game's marks what can be seen, looking for new objects every millisecond while the main
 // thread makes a whole area's: here it came too late for that frame, which was drawn without them at every change of area (found on
 // a PC, counting each frame's draws, 2026-12-16). So such a thread, when what it waited for wakes it, gets the CPU from a thread of
 // the first core at its own priority, as a better one does, and keeps it until it waits again, or for a moment (BESIDE_NS) if it
-// doesn't: both go on, as on a 3DS. Not one that gives way (a sleep of 0 in a loop): the two would change places at every call.
+// doesn't: both go on, as on a WiiU. Not one that gives way (a sleep of 0 in a loop): the two would change places at every call.
 // On unless the game's render.txt or the player (Second core, on the start screen and in the game's menu) turns it off.
 static std::atomic<bool> second_core{true};
 constexpr u64 BESIDE_NS = 2000000;
@@ -802,7 +802,7 @@ static u32 svc_control_memory(CPU *c) {
         return RES_OK;
     }
     case 4: {  // MAP addr1 -> addr0 (alias)
-        if (mem::lent(addr0, size)) return RES_INVALID_ADDRESS;  // below the heap: a 3DS maps nothing there either
+        if (mem::lent(addr0, size)) return RES_INVALID_ADDRESS;  // below the heap: a WiiU maps nothing there either
         LOG("[svc] ControlMemory MAP %08x -> %08x size %x (copying, no alias)\n", addr1, addr0, size);
         memmove(gptr(addr0), gptr(addr1), size);
         add_region(addr0, size, perm, 6);
@@ -1243,7 +1243,7 @@ static void svc_locked(CPU *c, u32 imm, Lock &lk) {
         break;
     case 0x70:  // ControlProcessMemory(process=r0, addr0=r1, addr1=r2, size=r3, type=r4, perm=r5)
         // A code patch that runs from the data segment (one makes its code there executable at start): that code was
-        // recompiled with the rest (3dsrecomp's image.py "extra_texts"), and guest memory is plain host memory, so nothing to change
+        // recompiled with the rest (WiiUrecomp's image.py "extra_texts"), and guest memory is plain host memory, so nothing to change
         LOG("[svc] ControlProcessMemory %08x size %x type %u perm %u: nothing to do (recompiled code)\n", c->r[1], c->r[3], c->r[4], c->r[5]);
         c->r[0] = RES_OK;
         break;
@@ -1290,12 +1290,12 @@ static void svc_locked(CPU *c, u32 imm, Lock &lk) {
         // Said first, as the screen shows only the start: the last thing the game asked for was a system archive its build lacks, and it has
         // opened nothing since. Three testers' game T stopped here with only the numbers below (2026-11-10 to 12): the bad-word list.
         if (const u64 tid = g_missing_system_archive)
-            FATAL("This game asked for %s from your 3DS (system archive %016llx), which its build doesn't have, and stopped. Build it again with "
-                  "your 3DS system files.\n[svc] Break(%u) from thread %u, lr=%08x\n", system_archive_name(tid), (unsigned long long)tid, c->r[0], t->id, c->r[14]);
+            FATAL("This game asked for %s from your WiiU (system archive %016llx), which its build doesn't have, and stopped. Build it again with "
+                  "your WiiU system files.\n[svc] Break(%u) from thread %u, lr=%08x\n", system_archive_name(tid), (unsigned long long)tid, c->r[0], t->id, c->r[14]);
         // (the shared font, asked of APT rather than opened: a game built without the system files stopped here, 2026-12-12)
         if (g_missing_shared_font)
-            FATAL("This game asked for the 3DS shared font (system archive 0004009b00014002), which its build doesn't have, and stopped. "
-                  "Build it again with your 3DS system files.\n[svc] Break(%u) from thread %u, lr=%08x\n", c->r[0], t->id, c->r[14]);
+            FATAL("This game asked for the WiiU shared font (system archive 0004009b00014002), which its build doesn't have, and stopped. "
+                  "Build it again with your WiiU system files.\n[svc] Break(%u) from thread %u, lr=%08x\n", c->r[0], t->id, c->r[14]);
         FATAL("[svc] Break(%u) from thread %u, lr=%08x\n", c->r[0], t->id, c->r[14]);
     }
     case 0x3D: {

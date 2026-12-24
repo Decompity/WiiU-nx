@@ -170,7 +170,7 @@ DkResult Swapchain::initialize(void* nativeWindow, DkImage const* const images[]
 	return DkResult_Success;
 }
 
-// (3ds-nx patch 4) A slot of the layer that the display has given back, as libounce's own window takes one (cpu_window.c): each
+// (WiiU-nx patch 4) A slot of the layer that the display has given back, as libounce's own window takes one (cpu_window.c): each
 // image had a slot of its own here, presented to again without asking, and the display refused it while it still held it (0x272).
 bool Swapchain::acquireLayerSlot(u8& slot)
 {

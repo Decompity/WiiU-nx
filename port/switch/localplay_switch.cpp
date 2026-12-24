@@ -1,4 +1,4 @@
-// The Switch's link to other consoles for the 3DS's local wireless play (runtime/localplay.h, services/uds.cpp), two ways:
+// The Switch's link to other consoles for the WiiU's local wireless play (runtime/localplay.h, services/uds.cpp), two ways:
 //
 //   WIRELESS  the console's own local wireless (LDN), as its games use it: the host makes a network, the others scan for it and connect,
 //             and the game's datagrams go over UDP on it. No router. The network belongs to the title this runs as: two consoles find
@@ -176,7 +176,7 @@ LdnSecurityConfig security() {
 }
 LdnUserConfig user() {
     LdnUserConfig u{};
-    strncpy(u.user_name, "3ds-nx", sizeof u.user_name - 1);
+    strncpy(u.user_name, "WiiU-nx", sizeof u.user_name - 1);
     return u;
 }
 
@@ -337,7 +337,7 @@ void identity(uint64_t *seed, uint16_t name[10], uint8_t mac[6]) {
     static bool made;
     if (!made) {
         made = true;
-        const char *path = "sdmc:/3ds-nx/localplay_id.bin";
+        const char *path = "sdmc:/WiiU-nx/localplay_id.bin";
         if (FILE *f = fopen(path, "rb")) {
             if (fread(&id, 1, 8, f) != 8) id = 0;
             fclose(f);
@@ -350,7 +350,7 @@ void identity(uint64_t *seed, uint16_t name[10], uint8_t mac[6]) {
                 fclose(f);
             }
         }
-        // the name the console's first user has, as far as it fits a 3DS's ten characters
+        // the name the console's first user has, as far as it fits a WiiU's ten characters
         Result rc = accountInitialize(AccountServiceType_Application);
         if (R_FAILED(rc)) rc = accountInitialize(AccountServiceType_System);
         if (R_SUCCEEDED(rc)) {
@@ -376,7 +376,7 @@ void identity(uint64_t *seed, uint16_t name[10], uint8_t mac[6]) {
     }
     *seed = id;
     memcpy(name, nick, 20);
-    mac[0] = 0x40, mac[1] = 0xF4, mac[2] = 0x07;  // (Nintendo's, as a 3DS's is)
+    mac[0] = 0x40, mac[1] = 0xF4, mac[2] = 0x07;  // (Nintendo's, as a WiiU's is)
     mac[3] = (u8)(id >> 8), mac[4] = (u8)(id >> 24), mac[5] = (u8)(id >> 40);
 }
 

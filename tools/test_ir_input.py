@@ -5,7 +5,7 @@ import subprocess
 import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools' / 'win'))
-import build3ds
+import buildWiiU
 
 
 def function(source, signature):
@@ -60,11 +60,11 @@ int main() {
 }
 '''
     code = '#include <initializer_list>\n' + code
-    out = Path(build3ds.WORK) / 'selftest/ir_input'
+    out = Path(buildWiiU.WORK) / 'selftest/ir_input'
     out.mkdir(parents=True, exist_ok=True)
     cpp, exe = out / 'input.cpp', out / 'input.exe'
     cpp.write_text(code)
-    subprocess.run(build3ds.HOST_CXX + ['-std=c++20','-O1','-static',str(cpp),'-o',str(exe)], check=True)
+    subprocess.run(buildWiiU.HOST_CXX + ['-std=c++20','-O1','-static',str(cpp),'-o',str(exe)], check=True)
     subprocess.run([str(exe)], check=True, timeout=10)
     # Mapping is recalculated from held state each iteration, even without a fresh VPAD sample.
     thread = function(source, 'static int hid_thread(')

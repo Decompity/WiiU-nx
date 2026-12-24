@@ -1,9 +1,9 @@
 // The OpenGL gl_backend.cpp uses, on deko3d (the Switch's own graphics library) instead of Mesa: built with -DDKGL, this file defines the
 // function pointers glad declares and the EGL calls, and neither libglad, libEGL nor Mesa is linked. gl_backend.cpp stays what it is, with
-// all it knows about the 3DS's render targets, and what's under it changes:
+// all it knows about the WiiU's render targets, and what's under it changes:
 //
 // - No shader is compiled on the console. deko3d takes shaders compiled on the PC (uam, to .dksh), so glCreateShaderProgramv and
-//   glCompileShader look the text up by its hash in sdmc:/3ds-nx/dksh (<v|f>_<fnv64>.dksh). One that isn't there is written beside them
+//   glCompileShader look the text up by its hash in sdmc:/WiiU-nx/dksh (<v|f>_<fnv64>.dksh). One that isn't there is written beside them
 //   as .glsl and reported as not compiled; gl_backend.cpp then draws with the uber shader or shades the vertices on the CPU, and
 //   tools/switch/dk_shaders.py compiles what was written for the next start. The shaders every game needs (shader_text.h, the uber and
 //   pass-through shaders) come with the build.
@@ -14,7 +14,7 @@
 // object; deko3d turns the winding and has the display flip what it's given, so the window is right side up too) and
 // DkDeviceFlags_DepthMinusOneToOne (clip z -1..1). With that, textures, render targets, gl_FragCoord, scissors and viewports are the
 // same numbers as GL's, and deko3d's copies and blits work on rows as memory has them. Checked against deko3d's source
-// (dk_device.h's viewportFlipY and windingFlip, dk_swapchain.cpp, gpu_3d_base.cpp), not yet on a console: sdmc:/3ds-nx/dkgl.txt can
+// (dk_device.h's viewportFlipY and windingFlip, dk_swapchain.cpp, gpu_3d_base.cpp), not yet on a console: sdmc:/WiiU-nx/dkgl.txt can
 // turn the winding or the final picture round (flip_winding = 1, flip_present = 1) if one of them is wrong after all.
 // Framebuffer 0 is an image of this file's, copied to the display's at eglSwapBuffers.
 // Depth and stencil images only ever meet the 3D engine here (the 2D engine doesn't take them): their uploads, read-backs and copies
@@ -54,10 +54,10 @@ constexpr u32 WIN_W = 1280, WIN_H = 720;
 #ifdef DKGL_DRAKO
 // The Switch 2 (drako3d, its GPU's own machine code, compiled by uam2): a folder and a game pack of its own, beside the Switch's, as
 // tools/switch/dk_shaders.py (set_target switch2) writes them
-const char *const k_shader_dir = "sdmc:/3ds-nx/dksh2";
+const char *const k_shader_dir = "sdmc:/WiiU-nx/dksh2";
 #define DKGL_GAME_PACK "shaders2"
 #else
-const char *const k_shader_dir = "sdmc:/3ds-nx/dksh";
+const char *const k_shader_dir = "sdmc:/WiiU-nx/dksh";
 #define DKGL_GAME_PACK "shaders"
 #endif
 
@@ -78,7 +78,7 @@ int depth_clamp = 0;  // (on, it changed nothing of that in game K: 2026-11-23, 
 // dkSwapchainCreate): the copy to the display's image flips them here, or the picture is upside down (Switch 2, 2026-12-15)
 int flip_winding = 0, flip_present = 1, swap_interval = 0;
 #else
-int flip_winding = 0, flip_present = 0, swap_interval = 0;  // sdmc:/3ds-nx/dkgl.txt can turn the first two round, if a convention here is wrong
+int flip_winding = 0, flip_present = 0, swap_interval = 0;  // sdmc:/WiiU-nx/dkgl.txt can turn the first two round, if a convention here is wrong
 #endif
 u64 n_draws, n_skipped, n_submits, n_waits, n_barriers;       // for the log (dkgl_stats)
 u64 n_noimg, n_storage_failed;  // draws with a texture bound that has no image; images that couldn't be made
@@ -87,7 +87,7 @@ u64 n_alpha_dst;                                              // blend states wh
 u32 align_up(u32 v, u32 a) { return (v + a - 1) / a * a; }
 
 // The GPU refused something: the next start runs with the trace on by itself (TRACE_FLAG), and so names the operation.
-#define TRACE_FLAG "sdmc:/3ds-nx/dkgl_trace_next"
+#define TRACE_FLAG "sdmc:/WiiU-nx/dkgl_trace_next"
 void trace_next_start() {
     if (FILE *f = fopen(TRACE_FLAG, "w")) fclose(f);
 }
@@ -452,7 +452,7 @@ struct Tex {
     int desc = 0, desc_stencil = 0, sampler = 0;
     GLenum min_filter = GL_NEAREST_MIPMAP_LINEAR, mag_filter = GL_LINEAR;
     bool stencil_mode = false;  // GL_DEPTH_STENCIL_TEXTURE_MODE is GL_STENCIL_INDEX
-    bool alpha_one = false;     // GL_TEXTURE_SWIZZLE_A is GL_ONE: sampled, its alpha is 1 (a 3DS colour buffer that has none)
+    bool alpha_one = false;     // GL_TEXTURE_SWIZZLE_A is GL_ONE: sampled, its alpha is 1 (a WiiU colour buffer that has none)
 };
 struct Sampler {
     bool alive = false, dirty = true;
@@ -566,7 +566,7 @@ struct State {
 bool image_written;  // an image changed by other than a draw to the bound targets: the texture cache has to be told (apply)
 
 // ---------------------------------------------------------------- depth first
-// A 3DS game draws its scene as it comes: the ground, then what stands on it. At several times the resolution each hidden pixel still has
+// A WiiU game draws its scene as it comes: the ground, then what stands on it. At several times the resolution each hidden pixel still has
 // its lights and combiners worked out: 1.9 screens of them for one shown, in a game seen from above (counted, 2026-12-22). So, while the GPU
 // is what holds a game back, an opaque draw leaves only its depth when it comes (no colour, and no fragment shader, or one of its alpha
 // test alone) and is kept; the kept ones are drawn before anything else touches the GPU (play_kept), each pixel only where that draw's
@@ -755,7 +755,7 @@ int dkgl_cpu_floats = 0;  // (dkgl.txt: cpu_floats) 1: draws with an array of fl
 int dkgl_single_blend = 1;  // blended draws go once: third_party/deko3d sends the alpha's own destination factor (SwitchWakerHD patch 1). 0: in two passes, as for devkitPro's libdeko3d.a (draw_blended)
 void dkgl_wait(void);  // (a test) the list so far to the GPU, and until it has done it
 unsigned long long dkgl_last_hash;  // the name (its text's hash) of the shader last looked for: gl_backend.cpp keeps it by its own key
-char dkgl_game_pack[96];  // (gl_backend.cpp's prepare_cache) the game's folder on the card, sdmc:/3ds-nx/cache/<title id>: its shaders.bin
+char dkgl_game_pack[96];  // (gl_backend.cpp's prepare_cache) the game's folder on the card, sdmc:/WiiU-nx/cache/<title id>: its shaders.bin
 }
 namespace {
 u64 fnv64(const char *s, size_t n) {
@@ -772,7 +772,7 @@ std::vector<CodeBlock> code_blocks;
 constexpr u32 CODE_BLOCK = 8u << 20;
 u32 shaders_loaded, shaders_missing;
 
-// Every compiled shader in one file, sdmc:/3ds-nx/dksh/pack.bin, each added the first time it's loaded from its own file, with its
+// Every compiled shader in one file, sdmc:/WiiU-nx/dksh/pack.bin, each added the first time it's loaded from its own file, with its
 // place in pack.idx: opening one of 900 files in a folder took the card 10 to 30 ms each (29 s for game K's 1080 at start, 2026-11-23),
 // reading from a file that's open doesn't.
 struct PackEntry {
@@ -928,7 +928,7 @@ void pack_preload(u64 pack_size) {
         (unsigned long long)((armTicksToNs(armGetSystemTick()) - t1) / 1000000));
 }
 
-// The game's own pack, sdmc:/3ds-nx/cache/<title id>/shaders.bin and shaders.idx (as pack.bin's), made on the PC (tools/switch/
+// The game's own pack, sdmc:/WiiU-nx/cache/<title id>/shaders.bin and shaders.idx (as pack.bin's), made on the PC (tools/switch/
 // dk_shaders.py prepare: every shader the game's files show) and only read here: pasted onto a card, it leaves pack.bin alone, where the
 // console's own compiles are (they have no other copy), and every other game's. Made at start with pack.bin's, those already made skipped.
 void game_pack_load() {
@@ -1085,7 +1085,7 @@ const DkglFixedShader *embedded_shader(u64 h, bool vertex) {
 // PC first: a card that had none ran game K at 5 fps, nearly every draw a stand-in (console, 2026-11-27).
 #if defined(DKGL_DRAKO) && defined(DKGL_UAM2RT)
 // The Switch 2's: uam2's runtime library (libuam2rt, github.com/ouncebrew/uam2: Mesa's NAK for its GPU), built with Mesa's GLSL
-// compiler in it as the PC's uam2 has (third_party/uam2rt/README-3ds-nx.md): the same texts in, the same .dksh out, behind the names
+// compiler in it as the PC's uam2 has (third_party/uam2rt/README-WiiU-nx.md): the same texts in, the same .dksh out, behind the names
 // uam has on the Switch. Each compile on a thread of its own, at the caller's priority and on its core, with 8 MB of stack: Mesa's
 // GLSL compiler and NAK recurse, and the callers' stacks (the compile thread's 1 MB, the GPU thread's behind the loading bar) were
 // sized for uam.
@@ -1142,7 +1142,7 @@ extern "C" const char *uam_id(void);  // (uam_lib.cpp) what this compiler is
 #endif
 
 // The card's folder of shaders, made by this compiler: one another compiler filled (its uam_id.txt says another, or there is none) is
-// moved aside whole to sdmc:/3ds-nx/dksh-old-<n>, so neither its pack.bin nor a loose .dksh is read again. The uam before 2026-12-06
+// moved aside whole to sdmc:/WiiU-nx/dksh-old-<n>, so neither its pack.bin nor a loose .dksh is read again. The uam before 2026-12-06
 // dual-issued, and some vertex programs it compiled lost a vertex's x, y or w on the GPU (a game's floor in blue stripes); the PC's
 // dk_shaders.py (card_folder) does the same to a card it writes to. Nothing is deleted.
 void own_compiler_folder() {
@@ -2884,7 +2884,7 @@ void APIENTRY dk_GetIntegerv(GLenum pname, GLint *out) {
     }
 }
 const GLubyte *APIENTRY dk_GetString(GLenum name) {
-    return (const GLubyte *)(name == GL_RENDERER ? "deko3d (dkgl)" : name == GL_VERSION ? "4.6 dkgl" : name == GL_VENDOR ? "3ds-nx" : "");
+    return (const GLubyte *)(name == GL_RENDERER ? "deko3d (dkgl)" : name == GL_VERSION ? "4.6 dkgl" : name == GL_VENDOR ? "WiiU-nx" : "");
 }
 const GLubyte *APIENTRY dk_GetStringi(GLenum, GLuint) { return (const GLubyte *)"GL_ARB_buffer_storage"; }
 void APIENTRY dk_GetProgramBinary(GLuint, GLsizei, GLsizei *len, GLenum *, void *) {
@@ -2893,7 +2893,7 @@ void APIENTRY dk_GetProgramBinary(GLuint, GLsizei, GLsizei *len, GLenum *, void 
 
 // ---------------------------------------------------------------- the device, made and shown
 void read_knobs() {
-    FILE *f = fopen("sdmc:/3ds-nx/dkgl.txt", "r");
+    FILE *f = fopen("sdmc:/WiiU-nx/dkgl.txt", "r");
     if (!f) return;
     char line[128], key[32];
     int v;
@@ -2998,7 +2998,7 @@ bool dk_start() {
     tex_storage(*texs.get(window_tex), false, WIN_W, WIN_H, 1);
     dk_ready = true;
     LOG("[dk] deko3d device made: %u MB of command memory, %u MB for uploads; trace %s\n", CMD_SLICES * CMD_SLICE >> 20, stage.size >> 20,
-        trace ? "on (every operation waited for: slow; trace = 0 in sdmc:/3ds-nx/dkgl.txt turns it off)" : "off");
+        trace ? "on (every operation waited for: slow; trace = 0 in sdmc:/WiiU-nx/dkgl.txt turns it off)" : "off");
     return true;
 }
 

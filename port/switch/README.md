@@ -1,7 +1,7 @@
-# 3ds-nx: juegos de 3DS → Nintendo Switch (1)
+# WiiU-nx: juegos de WiiU → Nintendo Switch (1)
 
 Port para Switch del pipeline de [3Dii U](https://github.com/J-Glitch2502/3dii-u): el código ARM del juego se recompila a C
-(`third_party/3dsrecomp`), y ese C se compila con **devkitA64 + libnx** a un `.nro` que corre desde el Homebrew Menu.
+(`third_party/WiiUrecomp`), y ese C se compila con **devkitA64 + libnx** a un `.nro` que corre desde el Homebrew Menu.
 
 **Estado: experimental.** El runtime y el port compilan y enlazan sin errores con devkitA64 (GCC 16.1) y libnx, y dan un `.nro`.
 Esto se probó con un juego sintético mínimo. Todavía **no se ha corrido en una consola ni con un juego real**.
@@ -12,7 +12,7 @@ Igual que 3Dii U, este repositorio no trae juegos, llaves ni archivos de Nintend
 
 | | Wii U (`port/wiiu`) | Switch (`port/switch`) |
 |---|---|---|
-| CPU | PowerPC big-endian: lecturas con byte-swap (`lwbrx`) | AArch64 little-endian, igual que el 3DS: memoria directa, sin swaps |
+| CPU | PowerPC big-endian: lecturas con byte-swap (`lwbrx`) | AArch64 little-endian, igual que el WiiU: memoria directa, sin swaps |
 | Memoria del guest | bloque plano de 512 MB | bloque plano de 512 MB (`memalign`): no hay reservas de 4 GiB con commit diferido |
 | Gráficos | GX2 con shaders precompilados (CafeGLSL) | **rasterizador por software** del runtime (tiene rutas NEON para AArch64) |
 | Núcleos | guest en core 1, GPU en core 2 | guest en core 1, GPU (raster) en core 2, input/audio/present en core 0 |
@@ -35,16 +35,16 @@ Los cambios al runtime compartido son pocos y van bajo `#ifdef __SWITCH__`:
 
 ## La ventana (lo más fácil)
 
-Doble clic en `3ds-nx.bat` (en la raíz del proyecto). Si falta Python, el archivo abre su página de descarga.
+Doble clic en `WiiU-nx.bat` (en la raíz del proyecto). Si falta Python, el archivo abre su página de descarga.
 
 1. **Requisitos**: revisa devkitPro y sus paquetes de Switch, Pillow, hacBrewPack, nx-hbloader y tus `prod.keys`. Cada cosa que
    falte tiene su botón: descarga e instala devkitPro, abre una consola con `pacman` para los paquetes, instala Pillow con pip,
-   baja hacBrewPack y nx-hbloader a `third_party/nxtools/`, o trae tus `prod.keys` de la consola por FTP (a `~/.3ds-nx/`, nunca al repo).
+   baja hacBrewPack y nx-hbloader a `third_party/nxtools/`, o trae tus `prod.keys` de la consola por FTP (a `~/.WiiU-nx/`, nunca al repo).
 2. **Juego**: elige el dump descifrado y un nombre corto; luego cada paso con su botón, o «Todo». Compilar ya traduce a C solo
    cuando hace falta.
 3. **Consola**: IP y puerto del FTP (ftpd), probar la conexión y leer el log del juego.
 
-Los ajustes se guardan en `~/.3ds-nx/gui.json`.
+Los ajustes se guardan en `~/.WiiU-nx/gui.json`.
 
 ## Compilar un juego (línea de comandos)
 
@@ -52,8 +52,8 @@ Los ajustes se guardan en `~/.3ds-nx/gui.json`.
 python tools/extract_game.py <tu dump descifrado> games/<nombre>
 python tools/find_entries.py games/<nombre> --write
 python tools/cro_entries.py games/<nombre>
-python tools/win/build3ds.py gen <nombre>
-python tools/win/build3ds.py trial <nombre> 20000
+python tools/win/buildWiiU.py gen <nombre>
+python tools/win/buildWiiU.py trial <nombre> 20000
 python tools/switch/build_switch.py games/<nombre> --sd out/sd
 ```
 
@@ -64,26 +64,26 @@ quedan dentro del límite de 260 caracteres.
 sin ellos, game Z1 se detuvo al reproducir el video de una piedra. El `trial` en PC es opcional, pero se recomienda mucho. En la consola no se puede compilar al momento el código que se le escapó
 al análisis estático: ese código simplemente falta. El trial lo encuentra y lo agrega a `functions.txt`. Después vuelve a correr `gen`.
 
-Si aun así la consola llega a una dirección sin código, la guarda en `sdmc:/3ds-nx/saves/<title id>/missing_functions.txt`.
+Si aun así la consola llega a una dirección sin código, la guarda en `sdmc:/WiiU-nx/saves/<title id>/missing_functions.txt`.
 Compila otra vez con `--sd <la tarjeta>` y el build la suma sola a `functions.txt`. En la ventana: Juego > «¿Se cerró en la consola?» la lee
 también por FTP o Toronja Transfer. Cuando son pocas direcciones nuevas no se
 recompila el juego entero a C: solo se escriben esas funciones (`tools/switch/patch_entries.py`, en `code_patch_NNN.c`) y se
 vuelve a enlazar, unos minutos en lugar de la hora del juego más grande. `--full-gen` lo regenera todo.
 
-Luego copia `out/sd/switch/` y `out/sd/3ds-nx/` a la raíz de la SD:
+Luego copia `out/sd/switch/` y `out/sd/WiiU-nx/` a la raíz de la SD:
 
 ```
-sdmc:/switch/3ds-nx/<nombre>.nro
-sdmc:/3ds-nx/games/<nombre>/      exheader.bin code.bin romfs.bin exefs/ [update_romfs.bin dlc_*] [system_archives/]
-sdmc:/3ds-nx/saves/<title id>/    partidas guardadas y log.txt
+sdmc:/switch/WiiU-nx/<nombre>.nro
+sdmc:/WiiU-nx/games/<nombre>/      exheader.bin code.bin romfs.bin exefs/ [update_romfs.bin dlc_*] [system_archives/]
+sdmc:/WiiU-nx/saves/<title id>/    partidas guardadas y log.txt
 ```
 
-## Ajustes sin recompilar: `sdmc:/3ds-nx/switch.txt`
+## Ajustes sin recompilar: `sdmc:/WiiU-nx/switch.txt`
 
 El menú del juego (L3) escribe este archivo de nuevo al cerrarse. También se puede editar a mano:
 
 ```
-res_handheld = 3       # resolución interna, en veces la del 3DS (1 a 5), en modo portátil
+res_handheld = 3       # resolución interna, en veces la del WiiU (1 a 5), en modo portátil
 res_docked = 4         # ... y en dock (4x = 1600x960 la pantalla superior)
 show_fps = 0           # fps en una esquina (ya no se hereda a los juegos: cada juego lo guarda en su propio archivo, apagado de fábrica)
 layout = 0             # 0 lado a lado, 1 superior grande, 2 inferior grande, 3 solo superior, 4 solo inferior, 5 en adelante los propios (layouts.txt)
@@ -92,9 +92,9 @@ uber = 1               # un shader nuevo se dibuja al instante con uno general (
 gpu_vs = 1             # vertex shaders: 0 en la CPU, 1 en la GPU, 2 en la GPU comparando cada uno con la CPU (diagnóstico)
 gpu_threads = 3        # hilos del rasterizador, contando el hilo de GPU (core 2): de 1 a 4
 worker_cores = 0,1     # el core de cada worker después del hilo de GPU
-textures = 1           # texture packs de sdmc:/3ds-nx/textures/<title id>/ (solo con renderer = gl)
+textures = 1           # texture packs de sdmc:/WiiU-nx/textures/<title id>/ (solo con renderer = gl)
 texture_mb = 256       # MB de imágenes de los packs que se guardan decodificadas (las menos usadas se sueltan)
-mods = 1               # archivos de sdmc:/3ds-nx/mods/<title id>/romfs/ en lugar de los del juego
+mods = 1               # archivos de sdmc:/WiiU-nx/mods/<title id>/romfs/ en lugar de los del juego
 shader_wait = 0        # qué hace un dibujo cuyo shader aún no está hecho (también en el menú: Avanzado > Shader compile):
                        #   0 como siempre; 1 se omite hasta que esté listo; 2 shader general donde sirve y si no se omite;
                        #   3 como 2, y donde no sirve el general usa el de un estado parecido ya listo (colores aproximados);
@@ -121,23 +121,23 @@ Las líneas van a la SD desde un hilo propio cada 100 ms, sin detener al juego, 
 
 ## Relojes (solo Switch 1)
 
-3ds-nx no cambia los relojes de la consola: solo los lee y recomienda. Para cambiarlos usa una herramienta de relojes como
+WiiU-nx no cambia los relojes de la consola: solo los lee y recomienda. Para cambiarlos usa una herramienta de relojes como
 sys-clk, bajo tu propio riesgo al pasar de los máximos oficiales (CPU 1785, GPU 460 en portátil y 768 en dock, memoria 1600 MHz).
 
 - Al abrir el menú, arriba a la izquierda sale una línea: «Recommended for this game: CPU 1785, GPU 460 MHz (now ...)», o que no
   hace falta cambiar nada, o que aún hay poco medido.
-- La recomendación sale de lo medido mientras jugaste ese juego (`sdmc:/3ds-nx/launch/<juego>.measured.txt`): CPU 1785 si el
+- La recomendación sale de lo medido mientras jugaste ese juego (`sdmc:/WiiU-nx/launch/<juego>.measured.txt`): CPU 1785 si el
   código del juego o el hilo de GPU lo tuvieron por debajo de su ritmo, GPU 460 y memoria 1600 en portátil si fue la GPU. Nunca
   recomienda pasar de los máximos oficiales. El `render.txt` de un juego puede fijar la suya (`clock_cpu = 1785`, ...).
 - Advanced > «Show resolution» y «Show clocks and load» ponen lecturas pequeñas bajo los fps mientras juegas: la resolución, y
-  CPU, GPU y memoria con su velocidad y su porcentaje de uso (`show_res`, `show_stats` en `sdmc:/3ds-nx/launch/<juego>.txt`).
+  CPU, GPU y memoria con su velocidad y su porcentaje de uso (`show_res`, `show_stats` en `sdmc:/WiiU-nx/launch/<juego>.txt`).
 
 Advanced tiene además: «Local play» (multijugador local entre consolas con su propio port del mismo juego: inalámbrico local,
 misma red, o apagado; `local_play`), «One eye (3D games)» (la pantalla superior se dibuja una vez por cuadro en juegos que la
-dibujan para cada ojo; `one_eye`), «Second core» (los hilos del segundo núcleo del 3DS corren a la par del principal, para juegos
+dibujan para cada ojo; `one_eye`), «Second core» (los hilos del segundo núcleo del WiiU corren a la par del principal, para juegos
 a los que les faltan objetos un instante al cambiar de zona; encendido salvo que el `render.txt` del juego diga `second_core = 0`;
-también en la pantalla de inicio, sección General; `second_core`), «Start screen shows» (banner 3D o ícono; `start_view`) y «New 3DS (C-stick)» (al juego se
-le dice que la consola es un New 3DS, para los que solo leen la segunda palanca ahí; `new_3ds`, desde el siguiente arranque);
+también en la pantalla de inicio, sección General; `second_core`), «Start screen shows» (banner 3D o ícono; `start_view`) y «New WiiU (C-stick)» (al juego se
+le dice que la consola es un New WiiU, para los que solo leen la segunda palanca ahí; `new_WiiU`, desde el siguiente arranque);
 la misma opción está en la pantalla de inicio, sección Controls, donde aplica en ese mismo arranque). Las opciones de la
 pantalla de inicio van en secciones, como la configuración de la consola: General, Graphics, Controls y Start screen.
 
@@ -149,26 +149,26 @@ un dispositivo propio que se cierra antes de que arranque el renderer del juego)
 hace con OpenGL (`banner_gl.cpp`: un contexto EGL propio sobre Zink, con los mismos shaders de `banner_dk_text.h` y los
 vértices y materiales de `banner_gpu.h`). En un build sin deko3d, o si
 la GPU rechaza algo, se dibuja por software (unos 45 cuadros por segundo en un Switch 1). Un arranque que termina durante los
-primeros 30 cuadros deja `sdmc:/3ds-nx/launch/start-screen-gpu.trying`, y mientras exista se usa el dibujo por software.
+primeros 30 cuadros deja `sdmc:/WiiU-nx/launch/start-screen-gpu.trying`, y mientras exista se usa el dibujo por software.
 
 En el menú: arriba/abajo elige, izquierda/derecha o A cambia, B regresa o cierra; + y − juntos también lo cierran. El juego no
-recibe botones mientras está abierto. Todas las opciones son de cada juego (`sdmc:/3ds-nx/launch/<juego>.txt`); "Restore
+recibe botones mientras está abierto. Todas las opciones son de cada juego (`sdmc:/WiiU-nx/launch/<juego>.txt`); "Restore
 default options" (A dos veces) las regresa a las de fábrica. "Advanced options" tiene solo lo que sirve para un juego no
 probado que se vea o corra mal con lo de fábrica: GPU effects, vertex shaders en CPU, exact vertex depth, shader compile,
 Show resolution, Show clocks and load, Log (normal, detallado o solo crashes) y Log one frame (para un reporte).
 El idioma se toma de la consola la primera vez; el que se elige en el menú se guarda para ese juego (`settings.ini` en su
 carpeta de partidas) y se aplica al reiniciar el juego. Un shader nuevo se dibuja unos cuadros con el shader general (lento en esta GPU) mientras se compila el suyo, uno por cuadro.
 
-## Archivos de sistema del 3DS (fuente compartida, Mii)
+## Archivos de sistema del WiiU (fuente compartida, Mii)
 
 Algunos juegos los cargan de la consola misma, y se detienen sin la fuente compartida (`0004009b00014002`) o sin los
-datos de Mii (`0004009b00010202`). Vienen de **tu** 3DS: con la SD del 3DS en la PC, el botón «Script de GodMode9 a la
-SD del 3DS…» de esa fila deja el script en su `gm9/scripts/` (o cópialo a mano: `tools/switch/3ds-nx archivos de sistema.gm9`, o
-`3ds-nx system files.gm9` en inglés). Córrelo en GodMode9 (START al encender, HOME → Scripts): deja `0004009b`, `000400db` y tu
-`boot9.bin` en `gm9/out/3ds-nx`. Pasa la SD a la PC e importa esa carpeta en la ventana («Requisitos» → «Archivos de sistema del 3DS»):
-el `boot9.bin` que está junto a ellas los descifra (con pyctr; si no, el de `~/.3ds/`).
+datos de Mii (`0004009b00010202`). Vienen de **tu** WiiU: con la SD del WiiU en la PC, el botón «Script de GodMode9 a la
+SD del WiiU…» de esa fila deja el script en su `gm9/scripts/` (o cópialo a mano: `tools/switch/WiiU-nx archivos de sistema.gm9`, o
+`WiiU-nx system files.gm9` en inglés). Córrelo en GodMode9 (START al encender, HOME → Scripts): deja `0004009b`, `000400db` y tu
+`boot9.bin` en `gm9/out/WiiU-nx`. Pasa la SD a la PC e importa esa carpeta en la ventana («Requisitos» → «Archivos de sistema del WiiU»):
+el `boot9.bin` que está junto a ellas los descifra (con pyctr; si no, el de `~/.WiiU/`).
 También sirve la carpeta de usuario de Azahar tras «Set Up System Files». Quedan en `games/system_archives/` y cada compilación los
-copia a `sdmc:/3ds-nx/games/<nombre>/system_archives/`.
+copia a `sdmc:/WiiU-nx/games/<nombre>/system_archives/`.
 
 ## Forwarder NSP (ícono en el HOME menu)
 
@@ -176,7 +176,7 @@ copia a `sdmc:/3ds-nx/games/<nombre>/system_archives/`.
 python tools/switch/make_forwarder.py games/<nombre> --keys <prod.keys> --hbloader <checkout de nx-hbloader> --hacbrewpack <hacbrewpack.exe>
 ```
 
-Genera `build_switch/nsp/<nombre> [01FF3D...].nsp`: nx-hbloader modificado para abrir `sdmc:/switch/3ds-nx/<nombre>.nro`, con el
+Genera `build_switch/nsp/<nombre> [01FF3D...].nsp`: nx-hbloader modificado para abrir `sdmc:/switch/WiiU-nx/<nombre>.nro`, con el
 nombre y el ícono del juego. Las `prod.keys` son las de tu consola (Lockpick_RCM); hacBrewPack solo las lee y nunca se copian
 (`*.keys` está en `.gitignore`). Se instala con DBI o Tinfoil, y necesita Atmosphère con *sigpatches*. Al abrirse desde el HOME
 menu, el juego tiene toda la memoria de una aplicación, sin tener que mantener R. El NRO sigue siendo el que se actualiza: un
@@ -186,13 +186,13 @@ build nuevo del juego no necesita otro NSP.
 
 En el menú del juego (L3) → **Share screens**: `Off`, `Wi-Fi network` (la red en la que ya está la consola) o `Local wireless`
 (esta consola crea una red local, LDN; mientras tanto se sale de su Wi-Fi, así que el FTP se corta). La otra consola abre
-**toronja-link.nro**, el receptor de [Toronja](https://github.com/Olmectron/toronja): 3ds-nx habla su mismo protocolo (GameShare,
+**toronja-link.nro**, el receptor de [Toronja](https://github.com/Olmectron/toronja): WiiU-nx habla su mismo protocolo (GameShare,
 UDP 28300), así que no hace falta otro programa. El receptor elige qué ver (pantalla de abajo, de arriba o las dos), y sus
 botones, palancas y toques llegan al juego como si fueran de esta consola; también puede pedir el sonido.
 
-- La imagen va como JPEG, a 30 cuadros por segundo como máximo y al tamaño nativo del 3DS (320×240, 400×240 o 400×480). Solo
+- La imagen va como JPEG, a 30 cuadros por segundo como máximo y al tamaño nativo del WiiU (320×240, 400×240 o 400×480). Solo
   cuesta algo mientras hay un receptor conectado. Si el enlace pierde paquetes, baja sola la calidad y los cuadros por segundo.
-- En `Local wireless` las dos consolas tienen que correr **como el mismo título**: abre 3ds-nx y toronja-link con R sobre el
+- En `Local wireless` las dos consolas tienen que correr **como el mismo título**: abre WiiU-nx y toronja-link con R sobre el
   mismo juego en las dos (el sistema solo deja unirse a redes del mismo título). Con el forwarder NSP el título es otro: usa el
   NRO para esto.
 - Por qué video y no "mandar los gráficos": dibujar del otro lado pediría mandar cada textura, cada lista de vértices y cada
@@ -209,23 +209,23 @@ OpenGL de OunceVK en lugar de switch-mesa:
 python tools/switch/build_switch.py games/<nombre> --target switch2 --sd out/sd
 ```
 
-Sale `build_switch/switch2/<nombre>/<nombre>.nro`, y en la tarjeta `switch/3ds-nx/<nombre>-switch2.nro` al lado del de Switch; los
+Sale `build_switch/switch2/<nombre>/<nombre>.nro`, y en la tarjeta `switch/WiiU-nx/<nombre>-switch2.nro` al lado del de Switch; los
 archivos del juego son los mismos. En la ventana: pestaña Juego → **Consola**: Switch, Switch 2 o Las dos. Compila y enlaza; en una
 Switch 2 todavía no se ha probado.
 
 ## deko3d (experimental, rama `deko3d`)
 
-`--backend deko3d` compila el mismo backend gráfico (`gl_backend.cpp`, con todo lo que sabe de los render targets del 3DS) sobre
+`--backend deko3d` compila el mismo backend gráfico (`gl_backend.cpp`, con todo lo que sabe de los render targets del WiiU) sobre
 `port/switch/dkgl.cpp`, que es el OpenGL que ese archivo usa, hecho con deko3d (la API gráfica nativa de la Switch) en lugar de Mesa:
 
 ```bash
 python tools/switch/build_switch.py games/<nombre> --backend deko3d --sd out/sd
 ```
 
-Sale `build_switch/dk/<nombre>/<nombre>.nro`, en la tarjeta `switch/3ds-nx/<nombre>-dk.nro` (al lado del de OpenGL, con los mismos
-datos del juego) y `3ds-nx/dksh/` con los shaders base. En la ventana: pestaña Juego → **Gráficos (Switch)** → deko3d.
+Sale `build_switch/dk/<nombre>/<nombre>.nro`, en la tarjeta `switch/WiiU-nx/<nombre>-dk.nro` (al lado del de OpenGL, con los mismos
+datos del juego) y `WiiU-nx/dksh/` con los shaders base. En la ventana: pestaña Juego → **Gráficos (Switch)** → deko3d.
 
-Con `--backend both` sale un solo `switch/3ds-nx/<nombre>.nro` con los dos renderizadores: la mitad de deko3d se enlaza
+Con `--backend both` sale un solo `switch/WiiU-nx/<nombre>.nro` con los dos renderizadores: la mitad de deko3d se enlaza
 aparte (`ld -r`), sus funciones se renombran y un salto por función (`renderer_thunks.S`) elige cuál corre según lo que se
 escogió en la pantalla de inicio. `THREEDS_NX_TWO_NROS=1` vuelve a los dos NRO separados. Los dos renderizadores comparten la
 carpeta de caché del juego: OpenGL salta los textos de shader que dejó deko3d (`#version 450`) y compila los suyos.
@@ -239,7 +239,7 @@ Mesa (50–100 µs). deko3d no compila nada en la consola y un draw son unas cua
 
 **Los shaders se compilan en la PC:**
 
-1. La consola busca cada shader por el hash de su texto en `sdmc:/3ds-nx/dksh/` (`v_<hash>.dksh`, `f_<hash>.dksh`).
+1. La consola busca cada shader por el hash de su texto en `sdmc:/WiiU-nx/dksh/` (`v_<hash>.dksh`, `f_<hash>.dksh`).
 2. El que no está lo escribe ahí mismo como `.glsl` y mientras tanto dibuja con el shader general («uber») si es de fragmentos, o
    sombrea los vértices en el CPU si es de vértices: más lento, pero nada se detiene ni tartamudea.
 3. En la PC, `python tools/switch/dk_shaders.py sync --ftp <ip>:5000` (o `--sd I:`; en la ventana, pestaña Consola → «Compilar
@@ -251,14 +251,14 @@ de este proyecto, compilados; nada del juego. Los 12 shaders que necesita cualqu
 
 **Estado:** compila y enlaza; **todavía no ha corrido en una consola**. Se enlaza con la versión de depuración de deko3d, que revisa
 cada llamada y escribe en el log (`[dk] error …`) lo que encuentre mal. Dos convenciones se pueden voltear sin recompilar en
-`sdmc:/3ds-nx/dkgl.txt` si algo sale al revés: `flip_winding = 1` (caras al revés) y `flip_present = 1` (imagen de cabeza). No
+`sdmc:/WiiU-nx/dkgl.txt` si algo sale al revés: `flip_winding = 1` (caras al revés) y `flip_present = 1` (imagen de cabeza). No
 tiene: la revisión de vértices de `gpu_vs = 2`.
 
 ## Si el juego se congela o se cierra
 
-- `sdmc:/3ds-nx/saves/<title id>/log.txt` (y `log.txt.prev`, la sesión anterior): cada 10 s los relojes del CPU y GPU, la
+- `sdmc:/WiiU-nx/saves/<title id>/log.txt` (y `log.txt.prev`, la sesión anterior): cada 10 s los relojes del CPU y GPU, la
   temperatura, y los tiempos del GPU. Para reportar un problema, pon Advanced > Log en «Detailed» y repítelo.
-- `sdmc:/3ds-nx/hang.txt`: si el vigilante deja de dar vueltas 8 s, otro hilo que no toma ningún candado escribe aquí quién tiene
+- `sdmc:/WiiU-nx/hang.txt`: si el vigilante deja de dar vueltas 8 s, otro hilo que no toma ningún candado escribe aquí quién tiene
   el candado del kernel y qué hace cada hilo del juego.
 - `sdmc:/atmosphere/crash_reports/`: el reporte de Atmosphère; con el `.elf` de ese mismo build (`build_switch/<nombre>/`) cada
   dirección se traduce a su función (`aarch64-none-elf-addr2line -f -C -e <nombre>.elf 0x...`).
@@ -272,4 +272,4 @@ tiene: la revisión de vértices de `gpu_vs = 2`.
 
 ## Licencia
 
-EUPL-1.2, la misma que 3Dii U y 3dsrecomp. Ver `LICENSE` y `THIRD_PARTY_LICENSES.md`.
+EUPL-1.2, la misma que 3Dii U y WiiUrecomp. Ver `LICENSE` y `THIRD_PARTY_LICENSES.md`.

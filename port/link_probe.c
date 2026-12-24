@@ -34,7 +34,7 @@ static void step(const char *fmt, ...) {
     report_len += vsnprintf(report + report_len, sizeof report - report_len, fmt, ap);
     va_end(ap);
     report[report_len++] = '\n';
-    FILE *f = fopen("fs:/vol/external01/3ds_wiiu_code_progress.txt", "w");
+    FILE *f = fopen("fs:/vol/external01/WiiU_wiiu_code_progress.txt", "w");
     if (f) {
         fwrite(report, 1, (size_t)report_len, f);
         fclose(f);
@@ -58,13 +58,13 @@ int main(int argc, char **argv) {
         step("512 MB touched");
         MEMFreeToDefaultHeap(guest);
     }
-    FILE *f = fopen("fs:/vol/external01/3ds_wiiu_code_test.txt", "w");
+    FILE *f = fopen("fs:/vol/external01/WiiU_wiiu_code_test.txt", "w");
     if (f) {
         fwrite(report, 1, (size_t)report_len, f);
         fclose(f);
     }
     WHBLogPrint(report);
-    WHBLogPrint(f ? "Saved to SD: 3ds_wiiu_code_test.txt. Press HOME to exit." : "SD save failed, please photograph this. Press HOME to exit.");
+    WHBLogPrint(f ? "Saved to SD: WiiU_wiiu_code_test.txt. Press HOME to exit." : "SD save failed, please photograph this. Press HOME to exit.");
     while (WHBProcIsRunning()) {
         WHBLogConsoleDraw();
         OSSleepTicks(OSMillisecondsToTicks(100));

@@ -281,7 +281,7 @@ int main(void) {
             }
             if (!failed && memcmp(ref_mem, (void *)GUEST_PHYS, sizeof ref_mem)) {
                 // (two NaNs count as the same: which operand's NaN a float operation hands on is gcc's choice in the C, as it may
-                // swap a multiply's or an add's operands, and the 3DS's in the assembly)
+                // swap a multiply's or an add's operands, and the WiiU's in the assembly)
                 u32 *x = (u32 *)ref_mem, *y = (u32 *)GUEST_PHYS;
                 u32 o = 0, n = sizeof ref_mem / 4;
                 while (o < n && same_f(x[o], y[o])) o++;

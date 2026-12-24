@@ -298,7 +298,7 @@ class Fn:
             return [f'r14 = 0x{ret_addr:x}u; SOC(); {self.name(target)}(c); {self.after_call(ret_addr)}']
         if self.start <= target < self.end:
             self.labels.add(target)
-            if target <= addr:  # the 3DS kernel preempts busy loops, so real code needs this check on back-branches
+            if target <= addr:  # the WiiU kernel preempts busy loops, so real code needs this check on back-branches
                 return [f'if (__builtin_expect(rt_preempt_flag, 0)) {{ SO(); rt_preempt(c); SI(); }} goto L_{target:x};']
             return [f'goto L_{target:x};']
         return [self.tail(target)]

@@ -1,4 +1,4 @@
-// Cheat codes (cheats.h): the ones 3DS cheat files have, Gateway's (Action Replay's) lines of two numbers, done once a VBlank on the
+// Cheat codes (cheats.h): the ones WiiU cheat files have, Gateway's (Action Replay's) lines of two numbers, done once a VBlank on the
 // game's memory, and a search of that memory to find where a value is.
 //
 // The file is Citra's and Luma's: a name between brackets, then its lines, "XXXXXXXX YYYYYYYY". Lines that begin with * or # are notes.

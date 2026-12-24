@@ -1,4 +1,4 @@
-"""Self-check of the cache of compiled code (objcache.py, build3ds.compile_all): a small C file compiled twice into two folders comes the second
+"""Self-check of the cache of compiled code (objcache.py, buildWiiU.compile_all): a small C file compiled twice into two folders comes the second
 time from the cache, byte-identical, with its dependency file, and isn't stale afterwards; a changed header makes a new object.
 Run: python tools/win/test_objcache.py (needs devkitPPC, as builds do)."""
 import filecmp
@@ -8,7 +8,7 @@ import shutil
 import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-spec = importlib.util.spec_from_file_location('b3', os.path.join(HERE, 'build3ds.py'))
+spec = importlib.util.spec_from_file_location('b3', os.path.join(HERE, 'buildWiiU.py'))
 b3 = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(b3)
 

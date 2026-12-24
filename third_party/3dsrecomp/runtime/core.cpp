@@ -394,14 +394,14 @@ static u32 hle_next = HLE_BASE;
 
 void init() {
 #ifdef __WIIU__
-    // The old-3DS address map fits under 0x20000000, so a flat 512 MB block stands in for the 64-bit hosts' 4 GiB reservation.
+    // The old-WiiU address map fits under 0x20000000, so a flat 512 MB block stands in for the 64-bit hosts' 4 GiB reservation.
     g_mem = (u8 *)MEMAllocFromDefaultHeapEx(0x20010000, 0x10000);
     if (!g_mem) FATAL("cannot allocate guest memory\n");
     memset(g_mem, 0, 0x20010000);
     return;
 #endif
 #ifdef __SWITCH__
-    // No lazily committed reservations on the Switch: the old-3DS map fits under 0x20000000, so a flat 512 MB block, as on the Wii U.
+    // No lazily committed reservations on the Switch: the old-WiiU map fits under 0x20000000, so a flat 512 MB block, as on the Wii U.
     // An application (title takeover) has about 3.2 GB; the album applet's ~440 MB can't hold it (port/switch/frontend_switch.cpp checks).
     g_mem = (u8 *)memalign(0x10000, 0x20010000);
     if (!g_mem) FATAL("cannot allocate guest memory (start the game from a title, not the album: hold R while opening one)\n");
@@ -451,7 +451,7 @@ u32 hle_alloc(u32 size, u32 align) {
 // The block is 512 MB of real memory whatever the game maps of it, and what the title's heap had left held every texture, every guest thread's
 // stack and the shader compiler. With that full, a 4 MB texture or one more thread ended the game: "out of memory for a 4194304 byte texture"
 // in game M7 and "no memory for a guest thread" in game P (two testers' consoles, 2026-11-11 and 12). Between the end of its
-// program and 0x08000000, where its heap starts, a game can map nothing on a 3DS but its modules (kernel.cpp leaves their region out for a
+// program and 0x08000000, where its heap starts, a game can map nothing on a WiiU but its modules (kernel.cpp leaves their region out for a
 // game that has any), and kernel.cpp lets it map nothing here: that stretch, about 100 MB of the block, is a heap for the host's largest needs.
 static MEMHeapHandle lent_heap;
 static u32 lent_from, lent_to;
@@ -562,7 +562,7 @@ static const GuestEntry *lazy_lookup(u32 addr) {
 
 static bool lazy_compile(u32 addr) {
 #ifdef _WIN32
-    // tools/win/build3ds.py leaves this in the run's folder: it makes lazy/lazy_<address>.dll there, built against the program's own exports
+    // tools/win/buildWiiU.py leaves this in the run's folder: it makes lazy/lazy_<address>.dll there, built against the program's own exports
     char hexaddr[16], dll[64];
     snprintf(hexaddr, sizeof hexaddr, "%x", addr);
     snprintf(dll, sizeof dll, "lazy\\lazy_%x.dll", addr);

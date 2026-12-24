@@ -178,7 +178,7 @@ void run_once() {
     dkQueueWaitIdle(g->queue);
 }
 
-// a sampler for each pair of the 3DS's wrap modes (0 clamp, 1 its border, 2 repeat, 3 mirror); number 0 clamps both ways
+// a sampler for each pair of the WiiU's wrap modes (0 clamp, 1 its border, 2 repeat, 3 mirror); number 0 clamps both ways
 u32 sampler_of(u8 wrap_u, u8 wrap_v) {
     const auto kind = [](u8 m) { return m == 0 ? 0u : m == 1 ? 3u : m == 3 ? 2u : 1u; };  // (1: its border, which is clear)
     return kind(wrap_u) * 4 + kind(wrap_v);
@@ -199,7 +199,7 @@ void close_all() {
     g = nullptr;
 }
 
-DkBlendFactor factor_of(u32 code) {  // the 3DS's blend factors; what is drawn on counts as solid (its alpha 1)
+DkBlendFactor factor_of(u32 code) {  // the WiiU's blend factors; what is drawn on counts as solid (its alpha 1)
     switch (code) {
     case 0: return DkBlendFactor_Zero;
     case 2: return DkBlendFactor_SrcColor;

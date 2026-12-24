@@ -1,8 +1,8 @@
 """Texture packs on the console's card, for the window's «Texturas» section.
 
-The packs sent from the PC wait in /3ds-nx-mods/<TITLE ID>/<pack name>/; the one turned on for a game is /3ds-nx/textures/<TITLE ID>/,
+The packs sent from the PC wait in /WiiU-nx-mods/<TITLE ID>/<pack name>/; the one turned on for a game is /WiiU-nx/textures/<TITLE ID>/,
 the folder the games read (Citra's layout, with pack.json at its top: one pack per game, as in Citra). Turning a pack on moves its folder
-there with a .3dsnx-pack file naming it, so turning it off moves it back under its name (a pack put there by hand comes back as
+there with a .WiiUnx-pack file naming it, so turning it off moves it back under its name (a pack put there by hand comes back as
 "pack-anterior"). Every link of console_link works: the card in this PC or a folder laid out as one (renames), FTP (RNFR/RNTO), and
 Toronja Transfer, whose protocol has no rename: there a move is a copy through this PC, file by file, and a delete.
 
@@ -21,9 +21,9 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(HERE)), 'builder
 import console_link  # noqa: E402
 import mods  # noqa: E402
 
-MODS = '/3ds-nx-mods'
-TEX = '/3ds-nx/textures'
-MARK = '.3dsnx-pack'
+MODS = '/WiiU-nx-mods'
+TEX = '/WiiU-nx/textures'
+MARK = '.WiiUnx-pack'
 TID = re.compile(r'^[0-9a-fA-F]{16}$')
 BAD = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 
@@ -121,7 +121,7 @@ def delete_tree(link, path):
 
 
 def read_text(link, path):
-    fd, tmp = tempfile.mkstemp(prefix='3ds-nx-')
+    fd, tmp = tempfile.mkstemp(prefix='WiiU-nx-')
     os.close(fd)
     try:
         link.get(path, tmp)
@@ -134,7 +134,7 @@ def read_text(link, path):
 
 
 def write_text(link, path, text):
-    fd, tmp = tempfile.mkstemp(prefix='3ds-nx-')
+    fd, tmp = tempfile.mkstemp(prefix='WiiU-nx-')
     with os.fdopen(fd, 'w', encoding='utf-8', newline='') as f:
         f.write(text + '\n')
     try:
@@ -158,7 +158,7 @@ def move(link, src, dst, log=print, progress=None):
     files = files_under(link, src)  # an older Toronja Transfer: no rename, so a copy through this PC
     log(tr(f'This Toronja Transfer can not move folders (1.2.0 can): copying {len(files)} files through this PC.',
            f'Este Toronja Transfer no puede mover carpetas (1.2.0 sí): se copian {len(files)} archivos a través de esta PC.'))
-    tmp_dir = tempfile.mkdtemp(prefix='3ds-nx-move-')
+    tmp_dir = tempfile.mkdtemp(prefix='WiiU-nx-move-')
     try:
         for k, rel in enumerate(files):
             local = os.path.join(tmp_dir, 'f')
@@ -179,7 +179,7 @@ def is_mod(link, folder):
 
 
 def state(link):
-    """{TITLE ID (16 hex, upper): {'stored': [pack names waiting in /3ds-nx-mods], 'active': the name of the one turned on, '' for one
+    """{TITLE ID (16 hex, upper): {'stored': [pack names waiting in /WiiU-nx-mods], 'active': the name of the one turned on, '' for one
     put there by hand, None for none}}"""
     out = {}
     for tid, d in listing(link, MODS):
@@ -206,7 +206,7 @@ def card_tid(link, root, tid):
 
 
 def send(link, mod_path, tid, name, log=print, progress=None):
-    """a texture pack from this PC to /3ds-nx-mods/<TITLE ID>/<name>/ (a pack of that name there is replaced)"""
+    """a texture pack from this PC to /WiiU-nx-mods/<TITLE ID>/<name>/ (a pack of that name there is replaced)"""
     tid = tid.upper()
     m = mods.Mod(mod_path, int(tid, 16))
     try:
@@ -219,7 +219,7 @@ def send(link, mod_path, tid, name, log=print, progress=None):
         files = sorted(m.textures.items())
         total = sum(m.size(member) for _, member in files) or 1
         done = 0
-        tmp_dir = tempfile.mkdtemp(prefix='3ds-nx-pack-')
+        tmp_dir = tempfile.mkdtemp(prefix='WiiU-nx-pack-')
         try:
             for rel, member in files:
                 if os.path.isdir(mod_path) and not m.arc:
@@ -240,7 +240,7 @@ def send(link, mod_path, tid, name, log=print, progress=None):
 
 
 def deactivate(link, tid, log=print, progress=None):
-    """the game's pack back to /3ds-nx-mods under its name; nothing if it has none"""
+    """the game's pack back to /WiiU-nx-mods under its name; nothing if it has none"""
     tid = tid.upper()
     src = card_tid(link, TEX, tid)
     names = [n for n, _ in listing(link, src)]
@@ -260,7 +260,7 @@ def deactivate(link, tid, log=print, progress=None):
 
 
 def activate(link, tid, name, log=print, progress=None):
-    """a waiting pack on for its game (the one it had goes back to /3ds-nx-mods)"""
+    """a waiting pack on for its game (the one it had goes back to /WiiU-nx-mods)"""
     tid = tid.upper()
     deactivate(link, tid, log, progress)
     src = f'{MODS}/{tid}/{name}'

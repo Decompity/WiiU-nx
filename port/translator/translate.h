@@ -1,5 +1,5 @@
-// A 3DS program translated on the console (or the PC) to the file the universal NRO loads: games/<game>/code.nxm (port/switch/game_module.h).
-// The C++ twin of third_party/3dsrecomp/tools/recomp with the AArch64 backend, its assembler and linker, and tools/switch/make_module.py.
+// A WiiU program translated on the console (or the PC) to the file the universal NRO loads: games/<game>/code.nxm (port/switch/game_module.h).
+// The C++ twin of third_party/WiiUrecomp/tools/recomp with the AArch64 backend, its assembler and linker, and tools/switch/make_module.py.
 // docs/universal-nro.md has the why.
 #pragma once
 #include <atomic>

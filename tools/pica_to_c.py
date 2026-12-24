@@ -9,7 +9,7 @@ arithmetic as the interpreter's (pmul1, a dot product summed in the same order),
 returns; a LOOP (not nested) is a loop, and a uniform addressed by its counter is found as the interpreter finds it. Anything else (calls,
 ifs, jumps elsewhere, addressing by a0) leaves that program to the interpreter.
 
-The output is the game's own code translated, so it goes only into the build made from the user's own logs (build3ds.py), never into this
+The output is the game's own code translated, so it goes only into the build made from the user's own logs (buildWiiU.py), never into this
 repository. The runtime finds a function by its entry and a hash of the words it was made from (vertex.cpp: gs_native_find); check one
 against the interpreter with tools/test_gs_native.cpp."""
 import os

@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Play a game on this PC to log its shaders for the Wii U build: play_pc.py <game name, as for build3ds.py> [--speed N]
+"""Play a game on this PC to log its shaders for the Wii U build: play_pc.py <game name, as for buildWiiU.py> [--speed N]
 
-Builds the PC version (build3ds.py trial) and opens it in a window (RECOMP_WINDOW, port/pc/frontend_pc.cpp): arrows the circle pad, A/S/Z/X
+Builds the PC version (buildWiiU.py trial) and opens it in a window (RECOMP_WINDOW, port/pc/frontend_pc.cpp): arrows the circle pad, A/S/Z/X
 the A/B/X/Y buttons, Q/W L and R, Enter Start, Backspace Select, I/J/K/L the d-pad, the mouse the stylus on the bottom screen, or an
 XInput controller. The save goes on from one session to the next (build_win/run_<game>_play/save). Close the window to stop: the vertex
 programs and fragment states the session met (vs_log.bin, fs_log.bin) are then added to games/<game>/shader_logs, without repeats, which
-the next build (the Builder, or build3ds.py all) compiles ahead. No sound: the PC version plays none."""
+the next build (the Builder, or buildWiiU.py all) compiles ahead. No sound: the PC version plays none."""
 import argparse
 import os
 import struct
@@ -50,9 +50,9 @@ def merge(src, dst):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('game')
-    ap.add_argument('--speed', type=int, help="percent of a 3DS's speed (default 100)")
+    ap.add_argument('--speed', type=int, help="percent of a WiiU's speed (default 100)")
     a = ap.parse_args()
-    cmd = [sys.executable, os.path.join(ROOT, 'tools', 'win', 'build3ds.py'), 'trial', a.game, '10000000', '--run', 'play', '--keep-save', '--autoplay', '0',
+    cmd = [sys.executable, os.path.join(ROOT, 'tools', 'win', 'buildWiiU.py'), 'trial', a.game, '10000000', '--run', 'play', '--keep-save', '--autoplay', '0',
            '--shot-every', '1000000000', '--seconds', '86400', '--env', 'RECOMP_WINDOW=1']
     if a.speed:
         cmd += ['--speed', str(a.speed)]

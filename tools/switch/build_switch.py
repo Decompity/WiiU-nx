@@ -2,13 +2,13 @@
 the SD card's folders for the game's files.
 
 The game's code goes one of three ways. --fast, the default: the translator (port/translator, translator.py) writes it as machine code in
-seconds. --a64 and --gcc: the recompiler in Python writes assembly or C (tools/win/build3ds.py's steps), compiled here in minutes.
+seconds. --a64 and --gcc: the recompiler in Python writes assembly or C (tools/win/buildWiiU.py's steps), compiled here in minutes.
 
     python tools/switch/build_switch.py <game folder> [--gen gen_abi|gen_safe] [--jobs N] [--sd <folder>] [--title "Name"] [--icon a.jpg]
                                         [--target switch|switch2] [--backend gl|deko3d|both|zink]
 
 --target switch2 builds the same sources for the Switch 2 with ounce-devkit (https://github.com/ouncebrew/ounce-devkit: libounce in
-libnx's place, OunceVK's OpenGL in switch-mesa's): <work>/switch2/<name>/<name>.nro, and on the card switch/3ds-nx/<name>-switch2.nro.
+libnx's place, OunceVK's OpenGL in switch-mesa's): <work>/switch2/<name>/<name>.nro, and on the card switch/WiiU-nx/<name>-switch2.nro.
 With uam2 on this PC it has the deko3d renderer over drako3d, the one it starts with, beside what follows.
 The Switch 2 has one OpenGL, Mesa's Zink over OunceVK's Vulkan (portlibs/switch2's libEGL.a is INPUT(-louncevk-gl): no nouveau driver,
 and switch-mesa's goes through nvdrv, which a homebrew is refused there), and no deko3d (another GPU). So its one NRO holds both of its
@@ -16,7 +16,7 @@ renderers, the GPU through Zink and the runtime's software rasterizer, and the s
 gl, zink and both all build that NRO.
 
 <game folder> is games/<name> (exheader.bin, code.bin, romfs.bin, exefs/, and the gen_* folder). Out: build_switch/<name>/<name>.nro,
-and with --sd the card's layout: switch/3ds-nx/<name>.nro and 3ds-nx/games/<name>/ with the game's files (hard links where it can).
+and with --sd the card's layout: switch/WiiU-nx/<name>.nro and WiiU-nx/games/<name>/ with the game's files (hard links where it can).
 
 Needs devkitPro with devkitA64 and libnx (pacman: switch-dev). DEVKITPRO says where; C:/devkitPro is the default on Windows.
 """
@@ -44,7 +44,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import card_copy  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))).replace('\\', '/')
-RT = ROOT + '/third_party/3dsrecomp/runtime'
+RT = ROOT + '/third_party/WiiUrecomp/runtime'
 PORT = ROOT + '/port'
 WORK = (os.environ.get('THREEDS_NX_WORK') or ROOT + '/build_switch').replace('\\', '/')  # a short path keeps Windows under 260 characters
 
@@ -146,7 +146,7 @@ def dk_defs():
 
 def uam2rt_object():
     """The Switch 2's shader compiler for the console: uam2's runtime library with Mesa's GLSL compiler in it, as one object with only
-    its own four functions showing (third_party/uam2rt/README-3ds-nx.md says how it is built). With it dkgl.cpp compiles on the console
+    its own four functions showing (third_party/uam2rt/README-WiiU-nx.md says how it is built). With it dkgl.cpp compiles on the console
     what the card doesn't have, as uam does on the Switch (-DDKGL_UAM2RT); a tree without it builds an NRO that leaves those to the PC.
     THREEDS_NX_UAM2RT: another object in its place, or 0 for none"""
     p = os.environ.get('THREEDS_NX_UAM2RT') or f'{ROOT}/third_party/uam2rt/uam2rt.o'
@@ -154,7 +154,7 @@ def uam2rt_object():
 
 
 def shader_tool():
-    """tools/switch/dk_shaders.py, set for this build's console: uam and 3ds-nx/dksh on the Switch, uam2 and 3ds-nx/dksh2 on the Switch 2"""
+    """tools/switch/dk_shaders.py, set for this build's console: uam and WiiU-nx/dksh on the Switch, uam2 and WiiU-nx/dksh2 on the Switch 2"""
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import dk_shaders
     dk_shaders.set_target(TARGET)
@@ -194,7 +194,7 @@ def runtime_flags(game_name=None):
 # what the screen before the game shows until the player chooses (the in-game menu's Advanced): the game's 3D banner, or its icon
 # (--start-view; port/switch/launch_switch.cpp). The card gets both either way.
 START_VIEW = 'banner'
-# how long the game's loads take until the player chooses (the start screen and the in-game menu's Advanced > Loads): 0 as on a 3DS,
+# how long the game's loads take until the player chooses (the start screen and the in-game menu's Advanced > Loads): 0 as on a WiiU,
 # 1 twice as fast, 2 four times, 3 the fastest (--fast-loads; runtime/services/fs.cpp)
 FAST_LOADS = 0
 WIDE_WORDS = []  # (main: wide.py's live_words, with the fast method)
@@ -214,7 +214,7 @@ GAME_DEFS = None
 
 
 def game_flags(gen_dir, opt):
-    # as on the other hosts: floating point that matches a 3DS, and the lowering's casts
+    # as on the other hosts: floating point that matches a WiiU, and the lowering's casts
     return [A64 + 'gcc' + EXE] + ARCH + (GAME_DEFS or DEFS) + [opt, '-ffp-contract=off', '-fno-math-errno', '-fno-strict-aliasing', '-std=gnu11', '-w',
                                                 f'-I{PORT}', f'-I{RT}', f'-I{gen_dir}']
 
@@ -274,7 +274,7 @@ def gcc_slot():
     files = getattr(_slots, 'files', None)
     if files is None:
         files = _slots.files = {}
-    d = os.path.join(tempfile.gettempdir(), '3ds-nx-tools')
+    d = os.path.join(tempfile.gettempdir(), 'WiiU-nx-tools')
     while True:
         for i in range(n):
             f = files.get(i)
@@ -372,7 +372,7 @@ def compile_all(items, jobs, what):
 
 def obj_for(obj_dir, src, root):
     rel = os.path.relpath(src, root).replace('\\', '/')
-    for prefix in ('third_party/3dsrecomp/runtime/', 'port/'):
+    for prefix in ('third_party/WiiUrecomp/runtime/', 'port/'):
         rel = rel[len(prefix):] if rel.startswith(prefix) else rel
     return f'{obj_dir}/' + rel.replace('/', '_') + '.o'
 
@@ -426,7 +426,7 @@ def build_kind(game_dir, name):
         why.append("the runtime's compiled files aren't in this folder: it is compiled in full")
     elif any(os.path.getmtime(s) > when for s in tool):
         why.append("the tool's runtime changed since then: its part is compiled again")
-    if METHOD != 'fast' and any(os.path.getmtime(s) > when for s in glob.glob(f'{ROOT}/third_party/3dsrecomp/tools/recomp/*.py')):
+    if METHOD != 'fast' and any(os.path.getmtime(s) > when for s in glob.glob(f'{ROOT}/third_party/WiiUrecomp/tools/recomp/*.py')):
         why.append("the recompiler changed since then: the game is turned into C again, and only the files that came out different are "
                    "compiled again")
     elif any(os.path.isfile(f) and os.path.getmtime(f) > when for f in (f'{game_dir}/functions.txt', f'{game_dir}/code.bin')):
@@ -611,7 +611,7 @@ def windows_order(path):
 
 def drako3d_items(obj_dir):
     """third_party/drako3d's sources for the Switch 2 (its Makefile's GPU_ARCH=ampere: source/ampere's files in place of source/maxwell's
-    and source/'s of the same name, -DDK_GPU_AMPERE=1, libounce's headers). Its generated/ headers are made with drakotools (README-3ds-nx.md). Debug
+    and source/'s of the same name, -DDK_GPU_AMPERE=1, libounce's headers). Its generated/ headers are made with drakotools (README-WiiU-nx.md). Debug
     build unless DK_RELEASE=1, as deko3d_items"""
     base = f'{ROOT}/third_party/drako3d'
     os.makedirs(obj_dir, exist_ok=True)
@@ -662,7 +662,7 @@ def build_game(name, gen_dir, jobs, opt):
     asm = [A64 + 'gcc' + EXE] + ARCH
     items += [(c.replace('\\', '/'), f'{obj_dir}/{os.path.basename(c)[:-2]}_s.o', asm, ()) for c in sorted(glob.glob(gen_dir + '/*.s'))]
     if not items:
-        sys.exit(f'no C in {gen_dir}: run  python tools/win/build3ds.py gen <game>  first')
+        sys.exit(f'no C in {gen_dir}: run  python tools/win/buildWiiU.py gen <game>  first')
     wanted = {it[1] for it in items}
     for o in glob.glob(obj_dir + '/*.o'):  # a new generation can come in fewer files
         if o.replace('\\', '/') not in wanted:
@@ -684,15 +684,15 @@ def build_game(name, gen_dir, jobs, opt):
 
 def translate_game(name, game_dir, jobs):
     """--fast: the game's code by the translator (translator.py), one object file. What it needs to know beyond the game's files is what the
-    recompiler is given too (build3ds.py): the functions its runs met, and the ranges a mod's hooks or safe_ranges.txt name"""
+    recompiler is given too (buildWiiU.py): the functions its runs met, and the ranges a mod's hooks or safe_ranges.txt name"""
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     sys.path.insert(0, ROOT + '/tools/win')
     import translator
     saved = dict(os.environ)
-    import build3ds
-    os.environ.clear()  # (build3ds.py sets DEVKITPRO to the Wii U toolchain's copy: regenerate)
+    import buildWiiU
+    os.environ.clear()  # (buildWiiU.py sets DEVKITPRO to the Wii U toolchain's copy: regenerate)
     os.environ.update(saved)
-    g = build3ds.Game(name, game_dir)
+    g = buildWiiU.Game(name, game_dir)
     known = [p for p in (g.extra_functions, g.upstream_functions) if p and os.path.isfile(p)]
     out = f'{GAME_WORK or WORK}/{name}/fast'
     os.makedirs(out, exist_ok=True)
@@ -790,9 +790,9 @@ def game_names(game_dir):
 
 def game_version(game_dir):
     """the game's version text for the Homebrew Menu, such as "1.1.7":
-    - the game folder's version.txt (its first line), when the user wrote one: the 3DS keeps no version text of its own;
+    - the game folder's version.txt (its first line), when the user wrote one: the WiiU keeps no version text of its own;
     - else, with an update in the folder (update_title.bin, am's title info, the title version at byte 16), that number split
-      the way the 3DS splits it: major (6 bits), minor (6 bits), micro (4 bits). Nintendo's updates seldom follow it
+      the way the WiiU splits it: major (6 bits), minor (6 bits), micro (4 bits). Nintendo's updates seldom follow it
       (an update's version can read 34.30.0), so version.txt is the way to the version the game shows;
     - else 1.0.0, the base game"""
     try:
@@ -848,7 +848,7 @@ def nacp_names(nacp, title, author):
         f.write(data)
 
 
-def make_nro(name, elf, title, icon, version, author='3ds-nx'):
+def make_nro(name, elf, title, icon, version, author='WiiU-nx'):
     out = f'{WORK}/{name}'
     nacp, nro = f'{out}/{name}.nacp', f'{out}/{name}.nro'
     icon = icon or (LIBNX + '/default_icon.jpg' if os.path.exists(LIBNX + '/default_icon.jpg') else None)
@@ -901,7 +901,7 @@ def link_or_copy(src, dst):
 
 
 def system_archives_dir(game_dir):
-    """where a game's 3DS system files come from: its own system_archives, the tool's games/system_archives (the window's "3DS system
+    """where a game's WiiU system files come from: its own system_archives, the tool's games/system_archives (the window's "WiiU system
     files"), or one beside the game's folder (a game kept outside the tool's games/; built from another checkout without them, seven games
     went to the card without the font, and one stopped at its start)"""
     shared = ROOT + '/games/system_archives'
@@ -914,7 +914,7 @@ SHARED_FONT = '0004009b00014002'
 
 def check_system_archives(game_dir):
     """Before the build: stops when the game's code names a system archive the files lack (it would stop as it starts: the PC builder's
-    same check, dumps.archives_named). Returns a warning for the end when the code seems to ask the 3DS for its shared font (APT's
+    same check, dumps.archives_named). Returns a warning for the end when the code seems to ask the WiiU for its shared font (APT's
     GetSharedFont request, 0x00440000, as a word) and it isn't there: not certain, so not a stop; the console then names it."""
     if ROOT + '/builder' not in sys.path:
         sys.path.insert(0, ROOT + '/builder')
@@ -926,29 +926,29 @@ def check_system_archives(game_dir):
     lacking = [t for t in dumps.archives_named(code) if not have(t)]
     if lacking:
         t = lacking[0]
-        sys.exit(f'This game reads {dumps.ARCHIVE_NAMES.get(t, "a font")} ({t}) from the 3DS itself, and the 3DS system files don\'t have it: '
-                 f'the game would stop as it starts. It is in the {t[:8]} folder of your 3DS: copy it with GodMode9 ([1:] SYSNAND CTRNAND > '
-                 f'title) and import it in the window ("3DS system files"), or put <title id>.romfs files in {ROOT}/games/system_archives.')
+        sys.exit(f'This game reads {dumps.ARCHIVE_NAMES.get(t, "a font")} ({t}) from the WiiU itself, and the WiiU system files don\'t have it: '
+                 f'the game would stop as it starts. It is in the {t[:8]} folder of your WiiU: copy it with GodMode9 ([1:] SYSNAND CTRNAND > '
+                 f'title) and import it in the window ("WiiU system files"), or put <title id>.romfs files in {ROOT}/games/system_archives.')
     word = struct.pack('<I', 0x00440000)
     asks_font = any(code[i:i + 4] == word for i in range(0, len(code) - 3, 4))
     if asks_font and not have(SHARED_FONT):
-        return ('WARNING: this game seems to ask the 3DS for its shared font, and the 3DS system files are missing: it may stop as it '
-                'starts (the console then says which file). Import them in the window ("3DS system files") and build again.')
+        return ('WARNING: this game seems to ask the WiiU for its shared font, and the WiiU system files are missing: it may stop as it '
+                'starts (the console then says which file). Import them in the window ("WiiU system files") and build again.')
     return None
 
 
 def lay_out_sd(sd, name, nro, game_dir):
     """the card's folders: the NRO for the Homebrew Menu, and the game's own files where the frontend looks for them"""
-    os.makedirs(f'{sd}/switch/3ds-nx', exist_ok=True)
+    os.makedirs(f'{sd}/switch/WiiU-nx', exist_ok=True)
     # (the Switch 2's beside the Switch's, under its own name: the game's files are the same for both)
     # Only what changed is written (card_copy.py): the NRO is 20 to 200 MB, and a card takes that at a few MB a second
-    card_copy.copy(nro, f'{sd}/switch/3ds-nx/{name}{"-switch2" if TARGET == "switch2" else "-dk" if BACKEND == "deko3d" else ""}.nro')
+    card_copy.copy(nro, f'{sd}/switch/WiiU-nx/{name}{"-switch2" if TARGET == "switch2" else "-dk" if BACKEND == "deko3d" else ""}.nro')
     if (dk_backend() or ONE) and not NO_PC_COMPILER:  # (with no compiler here the console sees to its own folder, at its start)
         dk_shaders = shader_tool()
-        dk_shaders.card_folder(sd)  # (one another compiler filled moved aside: 3ds-nx/dksh-old-<n>)
+        dk_shaders.card_folder(sd)  # (one another compiler filled moved aside: WiiU-nx/dksh-old-<n>)
         # The shaders every game needs (port/switch/dksh) are not copied to the card: they are in the NRO (write_fixed_shaders), where
         # dkgl.cpp looks before the card. Copied as loose files they were never read, and only grew the card's folder (2026-12-08).
-    gd = f'{sd}/3ds-nx/games/{name}'
+    gd = f'{sd}/WiiU-nx/games/{name}'
     os.makedirs(gd + '/exefs', exist_ok=True)
     # your own screen layouts (tools/switch/layouts.py, made in the window): the game's layouts.txt as they are now
     import layouts
@@ -963,8 +963,8 @@ def lay_out_sd(sd, name, nro, game_dir):
     for f in glob.glob(f'{game_dir}/exefs/*'):
         if os.path.isfile(f):
             link_or_copy(f, f'{gd}/exefs/{os.path.basename(f)}')
-    # system_archives/<title id>.romfs: the 3DS's shared font, Mii data, bad-word list. The game's own, or the ones imported for every game
-    # (games/system_archives, as the window's "3DS system files" and the builder keep them): game P game P stops without the font,
+    # system_archives/<title id>.romfs: the WiiU's shared font, Mii data, bad-word list. The game's own, or the ones imported for every game
+    # (games/system_archives, as the window's "WiiU system files" and the builder keep them): game P game P stops without the font,
     # game K game K without the Mii data
     shared = ROOT + '/games/system_archives'
     archives = system_archives_dir(game_dir)
@@ -980,7 +980,7 @@ def lay_out_sd(sd, name, nro, game_dir):
     if not os.path.exists(f'{gd}/exefs/banner.bin'):
         print("  no banner.bin among the game's files: the screen before the game shows its icon, without the jingle "
               '(extract the game again to get it)')
-    # what a mod gave for the card rather than the build (builder/mods.py: a texture pack under 3ds-nx/textures/<title id>/)
+    # what a mod gave for the card rather than the build (builder/mods.py: a texture pack under WiiU-nx/textures/<title id>/)
     extra = 0
     for base, _dirs, files in os.walk(f'{game_dir}/card'):
         for f in files:
@@ -988,7 +988,7 @@ def lay_out_sd(sd, name, nro, game_dir):
             dst = os.path.join(sd, os.path.relpath(src, f'{game_dir}/card'))
             os.makedirs(os.path.dirname(dst), exist_ok=True)
             rel = os.path.relpath(dst, sd).replace(os.sep, '/')
-            if rel.startswith('3ds-nx/cheats/'):  # (the player may have added some there)
+            if rel.startswith('WiiU-nx/cheats/'):  # (the player may have added some there)
                 import card_mods
                 import console_link
                 with open(src, 'rb') as f2:
@@ -997,11 +997,11 @@ def lay_out_sd(sd, name, nro, game_dir):
             extra += 1
     if extra:
         print(f'  from its mods, for the card: {extra} files (texture packs, cheats)')
-    os.makedirs(f'{sd}/3ds-nx/saves', exist_ok=True)
-    print(f'SD card layout in {sd}: copy its switch/ and 3ds-nx/ folders to the card\'s root')
+    os.makedirs(f'{sd}/WiiU-nx/saves', exist_ok=True)
+    print(f'SD card layout in {sd}: copy its switch/ and WiiU-nx/ folders to the card\'s root')
     if not os.path.isdir(f'{gd}/system_archives'):
-        print(f'  (no 3DS system files: games that load the shared font or Mii data stop without them. Import yours with the window\'s '
-              f'"3DS system files" (3ds-nx.bat), or put <title id>.romfs files in {shared})')
+        print(f'  (no WiiU system files: games that load the shared font or Mii data stop without them. Import yours with the window\'s '
+              f'"WiiU system files" (WiiU-nx.bat), or put <title id>.romfs files in {shared})')
 
 
 def find_entries_once(game_dir):
@@ -1020,7 +1020,7 @@ def find_entries_once(game_dir):
 
 
 def learn_missing(game_dir, sd):
-    """the code the console met and had no recompiled code for (core.cpp's dispatch_miss writes <card>/3ds-nx/saves/<title id>/
+    """the code the console met and had no recompiled code for (core.cpp's dispatch_miss writes <card>/WiiU-nx/saves/<title id>/
     missing_functions.txt), added to the game's functions.txt: this build then recompiles to C with it, so each address costs one run.
     Returns how many were new."""
     import json
@@ -1031,7 +1031,7 @@ def learn_missing(game_dir, sd):
     except (OSError, KeyError, ValueError, struct.error):
         return 0
     root = os.path.abspath(sd + os.sep if len(sd) == 2 and sd[1] == ':' else sd)
-    return learn_missing_file(game_dir, os.path.join(root, '3ds-nx', 'saves', tid, 'missing_functions.txt'))
+    return learn_missing_file(game_dir, os.path.join(root, 'WiiU-nx', 'saves', tid, 'missing_functions.txt'))
 
 
 def learn_missing_file(game_dir, met):
@@ -1052,7 +1052,7 @@ def learn_missing_file(game_dir, met):
     # "extra_texts", builder/mods.py): an address there was dropped, and another code mod's 0x005c79f0 would have stopped the
     # game at every build (2026-12-08). Two builds of one title (a game and its modded copy) share the card's list: each takes
     # only what lies in its own code
-    # (and the rest of the text's last page: code a patch put there is recompiled too, 3dsrecomp's image.py text_tail)
+    # (and the rest of the text's last page: code a patch put there is recompiled too, WiiUrecomp's image.py text_tail)
     size = max(size, info.get('text', {}).get('pages', 0) * 0x1000)
     code = [(0x100000, 0x100000 + size)] + [(e['addr'], e['addr'] + e['size']) for e in info.get('extra_texts', ())]
     got, outside = set(), 0
@@ -1127,18 +1127,18 @@ def keep_dates(gen_dir, before):
 
 
 def regenerate(game_dir, name, gen, full=False):
-    """The game's C made again when its entries (functions.txt) or the recompiler are newer than it: build3ds.py's own steps (Game,
+    """The game's C made again when its entries (functions.txt) or the recompiler are newer than it: buildWiiU.py's own steps (Game,
     need_gen, do_gen), without its check for the PC's toolchain, which recompiling to C doesn't need (only Python). The Switch build
-    uses the mixed C (fast code, the video decoder's range the safe way), as build3ds.py --mixed makes it.
+    uses the mixed C (fast code, the video decoder's range the safe way), as buildWiiU.py --mixed makes it.
     When only the entries changed, and by a few, just those functions are written (patch_entries.py): one new file and the table to
     compile instead of the whole game again. `full` (--full-gen) makes everything again regardless."""
     sys.path.insert(0, ROOT + '/tools/win')
     saved = dict(os.environ)
-    import build3ds
-    # (build3ds.py sets DEVKITPRO to the Wii U toolchain's copy when it's imported: the link here then looked for switch.ld there)
+    import buildWiiU
+    # (buildWiiU.py sets DEVKITPRO to the Wii U toolchain's copy when it's imported: the link here then looked for switch.ld there)
     os.environ.clear()
     os.environ.update(saved)
-    g = build3ds.Game(name, game_dir)
+    g = buildWiiU.Game(name, game_dir)
     if gen in (None, 'gen_mixed'):
         g.mixed()
     if gen and g.gen != gen:  # an explicit --gen that this game's analysis wouldn't pick: use it as it is
@@ -1155,12 +1155,12 @@ def regenerate(game_dir, name, gen, full=False):
     had = open(a64_mark).read().strip() == 'a64' if os.path.isfile(a64_mark) else bool(glob.glob(g.gen_dir + '/code_*.s'))
     if a64 != had:
         full = True
-    if build3ds.code_changed(g):  # (the game's code itself changed: all of it made again, not patched with the new entries)
+    if buildWiiU.code_changed(g):  # (the game's code itself changed: all of it made again, not patched with the new entries)
         full = True
-    if not full and not build3ds.need_gen(g):
+    if not full and not buildWiiU.need_gen(g):
         return
     table = f'{g.gen_dir}/table.c'
-    if not full and os.path.isfile(table) and not any(os.path.getmtime(f) > os.path.getmtime(table) for f in build3ds.recompiler_sources()):
+    if not full and os.path.isfile(table) and not any(os.path.getmtime(f) > os.path.getmtime(table) for f in buildWiiU.recompiler_sources()):
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
         import patch_entries
         if patch_entries.patch(game_dir, log=lambda m: print(m, flush=True)) is not None:
@@ -1168,7 +1168,7 @@ def regenerate(game_dir, name, gen, full=False):
     print(f'recompiling the game to C ({g.gen}): its entries or the recompiler changed', flush=True)
     before = c_files(g.gen_dir) if os.path.isdir(g.gen_dir) else {}
     t = time.time()
-    build3ds.do_gen(g, None)
+    buildWiiU.do_gen(g, None)
     took = time.time() - t
     if probes:
         open(probes_mark, 'w').write(probes)
@@ -1211,7 +1211,7 @@ def main():
                     help="what the screen before the game shows until the player chooses in the game's menu: the game's 3D banner "
                          "(the default; its icon when the game has none), or its icon. The banner's jingle plays with either")
     ap.add_argument('--fast-loads', type=int, default=0, choices=(0, 1, 2, 3),
-                    help="how long the game's loads take until the player chooses on the console: 0 as on a 3DS (the default), "
+                    help="how long the game's loads take until the player chooses on the console: 0 as on a WiiU (the default), "
                          "1 twice as fast, 2 four times, 3 the fastest (a game that loads while it plays may misbehave with the faster)")
     ap.add_argument('--fps60', type=int, nargs='?', const=1, default=0, choices=(0, 1, 2, 3, 4, 5),
                     help="frames made in between the game's own, from its start until the player chooses in its menus; they can show "
@@ -1224,7 +1224,7 @@ def main():
                          "screen's with AMD's filter, sharper than the plain one. 2: sharper still. 3: a lighter form, for a good part less of the GPU's time")
     ap.add_argument('--wide', metavar='off|included|layouts|PATCH',
                     help="16:9 for the top screen: the game's own camera made wider by a patch, which can show graphical glitches at the "
-                         "sides. included: the patch 3ds-nx has for this game, if it has one, on only in the layouts with a 16:9 top screen; a code .ips or .bps (or a mod's folder or "
+                         "sides. included: the patch WiiU-nx has for this game, if it has one, on only in the layouts with a 16:9 top screen; a code .ips or .bps (or a mod's folder or "
                          "zip with one): your own; layouts: no patch, for a game or a mod that already draws 16:9; off: as the game is. "
                          "Without this option the game stays as it was last built; one never chosen for has its included patch on, when it has "
                          "one that follows the layout and the method is --fast (tools/switch/wide.py)")
@@ -1271,14 +1271,14 @@ def main():
         found = shader_tool().uam2_available()
         if not found and uam2rt_object() and glob.glob(f'{ROOT}/port/switch/dksh2/*.dksh'):
             print('Switch 2: the drako3d renderer too. No uam2 on this PC (its shader compiler, github.com/ouncebrew/uam2; on Windows '
-                  'in WSL, third_party/drako3d/README-3ds-nx.md), so the game\'s shaders are not compiled here: the console compiles '
+                  'in WSL, third_party/drako3d/README-WiiU-nx.md), so the game\'s shaders are not compiled here: the console compiles '
                   'each the first time it appears (a short stutter each, once) and keeps it', flush=True)
             args.no_shaders = True
             global NO_PC_COMPILER
             NO_PC_COMPILER = True
         elif not found:
             print('Switch 2: no uam2 on this PC (the drako3d renderer\'s shader compiler, github.com/ouncebrew/uam2; on Windows in WSL, '
-                  'third_party/drako3d/README-3ds-nx.md): this NRO has OpenGL through Zink and the software rasterizer only', flush=True)
+                  'third_party/drako3d/README-WiiU-nx.md): this NRO has OpenGL through Zink and the software rasterizer only', flush=True)
             args.backend = 'gl'
         else:
             print(f'Switch 2: the drako3d renderer too, its shaders by {found}', flush=True)
@@ -1339,7 +1339,7 @@ def main():
         # gigabytes, and three side by side filled 16 GB and ran ~100 times slower (2026-12-07). gcc's part still runs side by side.
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
         import build_lock
-        with build_lock.held(os.path.join(tempfile.gettempdir(), '3ds-nx-tools', 'recompiler.lock'),
+        with build_lock.held(os.path.join(tempfile.gettempdir(), 'WiiU-nx-tools', 'recompiler.lock'),
                              'waiting for another build to finish turning its game into C (one at a time: each takes every core)'):
             if args.sd:
                 learn_missing(game_dir, args.sd)
@@ -1349,7 +1349,7 @@ def main():
     gen = args.gen or next((g for g in ('gen_mixed', 'gen_abi', 'gen_safe') if os.path.isdir(f'{game_dir}/{g}')), 'gen_abi')
     gen_dir = f'{game_dir}/{gen}'
     if METHOD != 'fast' and not os.path.isdir(gen_dir):
-        sys.exit(f'no {gen_dir}: the game has no recompiled C (python tools/win/build3ds.py gen {name})')
+        sys.exit(f'no {gen_dir}: the game has no recompiled C (python tools/win/buildWiiU.py gen {name})')
 
     if METHOD != 'fast' and not os.path.isfile(f'{game_dir}/functions.txt'):  # (the translator finds them itself)
         print(f'warning: no functions.txt in {game_dir}: code reached only by hand-written jumps (video decoders) will be missing, and the '
@@ -1374,7 +1374,7 @@ def main():
     # The version: the game's, and on the Switch which renderer this NRO is (each its own NRO there), so the Homebrew Menu tells them
     # apart. The author: the game's publisher as its icon names it, never changed (the title and icon can be).
     version = args.version or game_version(game_dir) + ('' if ONE or TARGET == 'switch2' else ' (deko3d)' if BACKEND == 'deko3d' else ' (OpenGL)')
-    nro = make_nro(name, elf, args.title or long_name or smdh_title(game_dir) or name, icon, version, publisher or '3ds-nx')
+    nro = make_nro(name, elf, args.title or long_name or smdh_title(game_dir) or name, icon, version, publisher or 'WiiU-nx')
     step_done('linked, the NRO made')
     def card(got):  # ("I:" alone would be that drive's current folder: a bare drive is its root)
         return os.path.abspath(got + os.sep if len(got) == 2 and got[1] == ':' else got).replace('\\', '/')
@@ -1390,14 +1390,14 @@ def main():
         dk_shaders.prepare(game_dir, shaders, jobs=max(args.jobs, 4), card=sd)  # (a card's runs add what they met: fs_keys.bin)
         step_done('shaders made and compiled')
     # Everything for the card, laid out as it is, on this PC: pasted onto the card's root it's ready. The game's files are hard links
-    # (no second copy of a romfs); the shaders are the game's own pack (3ds-nx/cache/<title id>/shaders.bin), so pasting it over a card
+    # (no second copy of a romfs); the shaders are the game's own pack (WiiU-nx/cache/<title id>/shaders.bin), so pasting it over a card
     # replaces nothing the console compiled itself, or another game's. One folder for both renderers' NROs (--backend both).
     # (the Switch 2's in the Switch's folder: its NRO is <name>-switch2.nro, the game's files the same, so one paste serves both consoles)
     ready = f'{(GAME_WORK or WORK)[:-len("/switch2")] if TARGET == "switch2" else GAME_WORK or WORK}/{name}/sd'
     lay_out_sd(ready, name, nro, game_dir)
     if shaders:
         dk_shaders.install(shaders, ready, game_dir)
-    print(f'ready for the card: paste the switch and 3ds-nx folders in {ready} onto its root', flush=True)
+    print(f'ready for the card: paste the switch and WiiU-nx folders in {ready} onto its root', flush=True)
     if not sd and sys.stdin.isatty() and not os.environ.get('THREEDS_NX_BOTH'):  # (both: asked once, after the second)
         got = ask("Or type the SD card's drive or folder to copy them there now (Enter: leave them on this PC): ")
         if got:

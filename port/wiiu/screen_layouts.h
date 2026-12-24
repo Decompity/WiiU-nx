@@ -1,4 +1,4 @@
-// Where the 3DS's two screens go on the Wii U's TV and GamePad: the options menu's TV and GAMEPAD lines (settings.ini's tv_layout and
+// Where the WiiU's two screens go on the Wii U's TV and GamePad: the options menu's TV and GAMEPAD lines (settings.ini's tv_layout and
 // pad_layout), which split the screens either way between the two or put both on one, as the Wii U's DS Virtual Console lets a player do.
 // Only arithmetic, so tools/test_screen_layouts.cpp can check every layout on every screen size.
 #pragma once
@@ -63,22 +63,22 @@ inline bool tv_rect(int layout, int which, uint32_t tw, uint32_t th, Rect &r) {
     }
 }
 
-// The GamePad's layouts: 0 the bottom screen, which it touches, 1 the top screen, 2 both at the 3DS's own size, the top above the bottom.
+// The GamePad's layouts: 0 the bottom screen, which it touches, 1 the top screen, 2 both at the WiiU's own size, the top above the bottom.
 // Where screen `which` goes on a GamePad of dw x dh (854x480), and the rows [band0, band1) it alone has there, which it fills from side to side
 // when drawn (with black, or the game's bezel picture, beside it); false where the layout leaves it off the GamePad.
 constexpr int kPadLayouts = 3;
 inline bool pad_rect(int layout, int which, uint32_t dw, uint32_t dh, Rect &r, uint32_t &band0, uint32_t &band1) {
     switch (layout) {
-    case 1:  // the top screen, twice the 3DS's size
+    case 1:  // the top screen, twice the WiiU's size
         if (which) return false;
         r = Rect{(dw - 800) / 2, (dh - 480) / 2, 800, 480};
         band0 = 0, band1 = dh;
         return true;
-    case 2:  // both at the 3DS's own size
+    case 2:  // both at the WiiU's own size
         r = which ? Rect{(dw - 320) / 2, dh / 2, 320, 240} : Rect{(dw - 400) / 2, dh / 2 - 240, 400, 240};
         band0 = which ? dh / 2 : 0, band1 = which ? dh : dh / 2;
         return true;
-    default:  // the bottom screen, twice the 3DS's size
+    default:  // the bottom screen, twice the WiiU's size
         if (!which) return false;
         r = Rect{(dw - 640) / 2, (dh - 480) / 2, 640, 480};
         band0 = 0, band1 = dh;

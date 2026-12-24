@@ -75,7 +75,7 @@ try:
     img.save(art)
     icon = gui.icon_url([[(90, 120, 150)] * 48] * 48)
     state.set(hasGame=True, gameName='A game', badge='Untested', icon=icon, hasArt=True, artUrl=QUrl.fromLocalFile(art).toString(),
-              library=[dict(path='C:/a.3ds', name='One', icon=icon, cover='', current=True), dict(path='C:/b.3ds', name='Two', icon=icon, cover='', current=False)],
+              library=[dict(path='C:/a.WiiU', name='One', icon=icon, cover='', current=True), dict(path='C:/b.WiiU', name='Two', icon=icon, cover='', current=False)],
               cards=[dict(path='E:\\', label='E:\\    set up for a Wii U'), dict(path='F:\\', label='F:\\    removable drive')],
               games=[dict(name='Finished', status='Complete', note='A note.')] + state.games)
     for page in ('games', 'help', 'build'):
@@ -428,7 +428,7 @@ try:
     state.removeGameSound()
     assert state.game_sound is None and not state.hasGameSound and not os.path.exists(kept) and title not in json.load(open(settings))['boot_sound']
     assert state.gameSoundText == gui.NO_GAME_SOUND
-    # a 3DS save to pack into the build: chosen (an emulator's folder, its save taken from data/00000001), kept for the game, removed
+    # a WiiU save to pack into the build: chosen (an emulator's folder, its save taken from data/00000001), kept for the game, removed
     emu = os.path.join(base, 'emu_save')
     os.makedirs(os.path.join(emu, 'data', '00000001'))
     open(os.path.join(emu, 'data', '00000001', 'main'), 'wb').write(b'save')
@@ -443,9 +443,9 @@ try:
     state.answer(True)  # the message closed
     state.game = None
 
-    # One folder of the 3DS's files (boot9.bin beside 0004009b and 000400db, as a tester kept them) fills both rows, from either Folder button.
+    # One folder of the WiiU's files (boot9.bin beside 0004009b and 000400db, as a tester kept them) fills both rows, from either Folder button.
     # The archives' import itself is faked (test_system_archives.py checks it): only which folders are taken is looked at here.
-    three = os.path.join(base, '3DS files')
+    three = os.path.join(base, 'WiiU files')
     for d in ('0004009b', '000400db'):
         os.makedirs(os.path.join(three, d))
     open(os.path.join(three, 'boot9.bin'), 'wb').write(bytes(65536))

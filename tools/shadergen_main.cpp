@@ -256,7 +256,7 @@ int main(int argc, char **argv) {
         }
     }
     // a vertex shader and the geometry shader after it, for the set of bools the run met: the index entry's inputs carry the triangles a run makes.
-    // gsx.txt names them, for tools/win/build3ds.py: one a GPU can't take is left out of the index, and its draws stay with the CPU.
+    // gsx.txt names them, for tools/win/buildWiiU.py: one a GPU can't take is left out of the index, and its draws stay with the CPU.
     u32 gsx = 0;
     std::set<u32> gsx_shaders;
     for (const GsxRecord &r : gsx_records) {
@@ -296,7 +296,7 @@ int main(int argc, char **argv) {
     printf("%zu fragment and %zu vertex shaders to compile (%u drawing geometry shaders); %u variants could not be translated\n", ps_files.size(), vs_files.size(),
            gsx, failed);
 
-    // compiler "-": only list the files, in order, for tools/win/build3ds.py. Windows can't take thousands of file names on one command line, so it compiles them in batches.
+    // compiler "-": only list the files, in order, for tools/win/buildWiiU.py. Windows can't take thousands of file names on one command line, so it compiles them in batches.
     const bool list_only = compiler == "-";
     if (list_only) {
         std::string names;

@@ -4,8 +4,8 @@
 #include <initializer_list>
 
 namespace kernel {
-// Languages as a 3DS and a Wii U both number them: 0 Japanese, 1 English, 2 French, 3 German, 4 Italian, 5 Spanish, 6 Chinese,
-// 7 Korean, 8 Dutch, 9 Portuguese, 10 Russian, 11 Chinese (Taiwan). A 3DS offers the ones of where it was sold, and a game is made
+// Languages as a WiiU and a Wii U both number them: 0 Japanese, 1 English, 2 French, 3 German, 4 Italian, 5 Spanish, 6 Chinese,
+// 7 Korean, 8 Dutch, 9 Portuguese, 10 Russian, 11 Chinese (Taiwan). A WiiU offers the ones of where it was sold, and a game is made
 // for the ones of its region. region: CFG's (0 JPN, 1 USA, 2 EUR, 3 AUS, 4 CHN, 5 KOR, 6 TWN); a bit each.
 inline uint32_t region_languages(uint32_t region) {
     switch (region) {

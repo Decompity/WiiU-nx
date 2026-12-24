@@ -10,7 +10,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'tools', 'win'))
-from build3ds import Game  # noqa: E402
+from buildWiiU import Game  # noqa: E402
 
 UPDATE_APP_TYPE = '0800001B'  # the app type of a game's update title, not a game: the menu shows no second icon for it
 

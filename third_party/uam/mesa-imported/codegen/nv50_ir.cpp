@@ -1177,7 +1177,7 @@ void Program::releaseValue(Value *value)
 }
 
 
-#ifdef UAM_HOST_DEBUG  // (3ds-nx: uam's PC debug build, to find code-generation bugs; not in the console's)
+#ifdef UAM_HOST_DEBUG  // (WiiU-nx: uam's PC debug build, to find code-generation bugs; not in the console's)
 extern void uam_dbg_stage(Program *, const char *);
 #endif
 } // namespace nv50_ir

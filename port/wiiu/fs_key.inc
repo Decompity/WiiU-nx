@@ -1,4 +1,4 @@
-// From runtime/gpu/metal.mm (nathsou/3dsrecomp, EUPL-1.2): the keys in games/<title>/pipelines.bin use this layout.
+// From runtime/gpu/metal.mm (nathsou/WiiUrecomp, EUPL-1.2): the keys in games/<title>/pipelines.bin use this layout.
 // can the PICA blend / logic op be done by Metal's fixed-function blender?
 bool hw_blend(const DrawState &ds) {
     if (!ds.blend) return ds.logic_op == 3;  // copy

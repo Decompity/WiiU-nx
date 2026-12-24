@@ -123,7 +123,7 @@ int launcher_choose(const std::vector<LauncherGame> &games, int selected) {
                 case SDL_GAMEPAD_BUTTON_DPAD_RIGHT: move(1); break;
                 case SDL_GAMEPAD_BUTTON_DPAD_UP: move(-cols); break;
                 case SDL_GAMEPAD_BUTTON_DPAD_DOWN: move(cols); break;
-                case SDL_GAMEPAD_BUTTON_EAST:  // the 3DS's A position
+                case SDL_GAMEPAD_BUTTON_EAST:  // the WiiU's A position
                 case SDL_GAMEPAD_BUTTON_START: chosen = sel; break;
                 default: break;
                 }

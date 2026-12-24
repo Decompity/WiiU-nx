@@ -27,7 +27,7 @@ static inline u8 *interp_mem(u8 *m, u32 a) { return m + guest_addr_once(a); }
 
 #pragma STDC FP_CONTRACT OFF
 #if defined(__GNUC__) && !defined(__clang__)
-#pragma GCC optimize("fp-contract=off")  // (as the generated code's -ffp-contract=off: a*b+c is two operations on a 3DS)
+#pragma GCC optimize("fp-contract=off")  // (as the generated code's -ffp-contract=off: a*b+c is two operations on a WiiU)
 #endif
 
 extern "C" {

@@ -14,7 +14,7 @@ set -e
 B=${BUILD:?BUILD: the iOS cmake build folder}
 if [ "$1" = --games ]; then
   shift
-  EXE=recomp; APP="3DS Games"; GAMES=
+  EXE=recomp; APP="WiiU Games"; GAMES=
   while [ $# -gt 0 ]; do
     if [ "$1" = --name ]; then APP=$2; shift 2; else GAMES="$GAMES $1"; shift; fi
   done
@@ -25,7 +25,7 @@ else
 fi
 SYSROOT=$(sed -n 's/^CMAKE_OSX_SYSROOT:[A-Z]*=//p' "$B/CMakeCache.txt")
 case "$SYSROOT" in *[Ss]imulator*) PLATFORM=iPhoneSimulator ;; *) PLATFORM=iPhoneOS ;; esac
-BUNDLE_ID=${BUNDLE_ID:-local.3dsrecomp.$EXE}
+BUNDLE_ID=${BUNDLE_ID:-local.WiiUrecomp.$EXE}
 OUT="$B/$APP.app"
 rm -rf "$OUT"
 mkdir -p "$OUT"

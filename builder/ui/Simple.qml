@@ -118,10 +118,10 @@ ApplicationWindow {
 
             ColumnLayout {  // what every build needs
                 spacing: 8
-                PathRow { label: "Game..."; text: app.hasGame ? app.gameName + "   " + app.meta : "Choose one of your 3DS games"; onChoose: app.chooseGame() }
+                PathRow { label: "Game..."; text: app.hasGame ? app.gameName + "   " + app.meta : "Choose one of your WiiU games"; onChoose: app.chooseGame() }
                 PathRow { label: "Wii U otp.bin..."; text: app.otpText; onChoose: app.chooseOtp() }
-                PathRow { label: "3DS keys..."; text: app.keysText; onChoose: app.chooseKeys() }
-                PathRow { label: "3DS system files..."; text: app.sysText; onChoose: app.chooseSystem() }
+                PathRow { label: "WiiU keys..."; text: app.keysText; onChoose: app.chooseKeys() }
+                PathRow { label: "WiiU system files..."; text: app.sysText; onChoose: app.chooseSystem() }
                 GridLayout {
                     columns: 2
                     columnSpacing: 12
@@ -154,7 +154,7 @@ ApplicationWindow {
                     onRemove: app.removeExtra("dlc")
                 }
                 PathRow {
-                    label: "3DS save..."; text: app.saveText; removable: app.hasSave
+                    label: "WiiU save..."; text: app.saveText; removable: app.hasSave
                     onChoose: app.hasGame ? app.bringSave() : app.chooseGame()
                     onRemove: app.removeSave()
                 }
@@ -170,7 +170,7 @@ ApplicationWindow {
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
                     opacity: 0.85
-                    text: "Mods made for Luma on a 3DS work: a .zip or a folder with luma/titles/<title id>/ inside. Plugins (.3gx) aren't supported."
+                    text: "Mods made for Luma on a WiiU work: a .zip or a folder with luma/titles/<title id>/ inside. Plugins (.3gx) aren't supported."
                 }
                 Item { Layout.fillHeight: true }
             }

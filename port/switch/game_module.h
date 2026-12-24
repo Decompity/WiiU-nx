@@ -9,7 +9,7 @@ namespace game_module {
 
 // the file: this header in its first 4 KB, then the image as it is in memory, linked at address 0
 struct Header {
-    char magic[8];             // "3DSNXMOD"
+    char magic[8];             // "WiiUNXMOD"
     uint32_t version;          // k_version
     uint32_t interface_hash;   // of cpu.h, the structures both sides share: a module made for another layout is refused
     uint64_t image_size;       // page aligned

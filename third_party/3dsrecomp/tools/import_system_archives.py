@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Imports the open-source replacements of 3DS system archives (Mii data, shared font, bad word list, country
+"""Imports the open-source replacements of WiiU system archives (Mii data, shared font, bad word list, country
 list) from an Azahar/Citra source checkout into system_archives/<title id>.romfs, where the runtime's fs looks
 for NCCH archives. usage: import_system_archives.py <azahar source dir> [out dir]"""
 import os

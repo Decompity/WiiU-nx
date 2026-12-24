@@ -491,7 +491,7 @@ ApplicationWindow {
             Hit { anchors.margins: 10; name: "Help page"; role: Accessible.PageTab; checked: win.page === "help"; onActivated: win.page = "help" }
         }
 
-        // ---- the title row: 3DiiU Builder, a 3DS, dots, a GamePad
+        // ---- the title row: 3DiiU Builder, a WiiU, dots, a GamePad
         Row {
             x: 208; y: -2
             TwoTone { text: "3D"; color: pal.red }
@@ -614,7 +614,7 @@ ApplicationWindow {
                         transform: Scale { yScale: -1; origin.y: choose.baselineOffset }
                     }
                 }
-                Label { anchors.horizontalCenter: parent.horizontalCenter; y: 63; text: ".3ds    .cci    .cia    .cxi"; color: pal.sub; font.pixelSize: 21 }
+                Label { anchors.horizontalCenter: parent.horizontalCenter; y: 63; text: ".WiiU    .cci    .cia    .cxi"; color: pal.sub; font.pixelSize: 21 }
                 Label { anchors.horizontalCenter: parent.horizontalCenter; y: 102; text: "encrypted or decrypted"; color: pal.sub; font.pixelSize: 21 }
                 Label { anchors.horizontalCenter: parent.horizontalCenter; y: 123; text: "ctrl + o"; color: pal.sub; font.pixelSize: 21 }
             }
@@ -729,9 +729,9 @@ ApplicationWindow {
                             Pill { text: "Remove"; tone: "red"; onClicked: app.removeExtra("mod") }
                         }
                         CardRow {
-                            label: "3DS save"; sub: app.saveText; light: app.hasSave ? "cyan" : "grey"
-                            Pill { text: "Choose"; accessibleName: "Choose a 3DS save to pack in"; tone: "cyan"; onClicked: app.hasGame ? app.bringSave() : app.chooseGame() }
-                            Pill { text: "Remove"; accessibleName: "Remove the 3DS save"; tone: "red"; onClicked: app.removeSave() }
+                            label: "WiiU save"; sub: app.saveText; light: app.hasSave ? "cyan" : "grey"
+                            Pill { text: "Choose"; accessibleName: "Choose a WiiU save to pack in"; tone: "cyan"; onClicked: app.hasGame ? app.bringSave() : app.chooseGame() }
+                            Pill { text: "Remove"; accessibleName: "Remove the WiiU save"; tone: "red"; onClicked: app.removeSave() }
                         }
                     }
 
@@ -741,7 +741,7 @@ ApplicationWindow {
                         title: "Your Files"
                         subtitle: "These will be staying in your PC.\nThe Builder won't ever show or keep keys."
                         CardRow {
-                            label: "3DS Keys"; sub: app.keysText; light: app.keysOk ? "cyan" : app.keysNeeded ? "red" : "grey"
+                            label: "WiiU Keys"; sub: app.keysText; light: app.keysOk ? "cyan" : app.keysNeeded ? "red" : "grey"
                             Pill { text: "Info"; onClicked: app.explain("keys") }
                             Pill { text: "Folder"; tone: "cyan"; onClicked: app.chooseKeys() }
                         }
@@ -751,7 +751,7 @@ ApplicationWindow {
                             Pill { text: "File"; tone: "cyan"; onClicked: app.chooseOtp() }
                         }
                         CardRow {
-                            label: "3DS System Files"; sub: app.sysText; light: app.sysOk ? "cyan" : "red"
+                            label: "WiiU System Files"; sub: app.sysText; light: app.sysOk ? "cyan" : "red"
                             Pill { text: "Info"; onClicked: app.explain("system") }
                             Pill { text: "Folder"; tone: "cyan"; onClicked: app.chooseSystem() }
                         }
@@ -961,7 +961,7 @@ ApplicationWindow {
                     }
                     CardRow {
                         label: "Start-up screens"
-                        sub: app.artStyle === "console" ? "As the Wii U's Virtual Console shows a game: its art, its name and when it came out, before a drawing of the 3DS."
+                        sub: app.artStyle === "console" ? "As the Wii U's Virtual Console shows a game: its art, its name and when it came out, before a drawing of the WiiU."
                                                         : "A game's art on its own, filling the screen."
                         Pill { text: "Art"; accessibleName: "Art on its own"; tone: app.artStyle === "picture" ? "cyan" : "grey"; onClicked: app.setArtStyle("picture") }
                         Pill { text: "Virtual Console"; accessibleName: "As the Virtual Console shows a game"; tone: app.artStyle === "console" ? "cyan" : "grey"; onClicked: app.setArtStyle("console") }

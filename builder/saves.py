@@ -1,11 +1,11 @@
-"""A 3DS save packed into a game as it is built: the files of a save, as Checkpoint, JKSM or an emulator keep them, go into the title as
+"""A WiiU save packed into a game as it is built: the files of a save, as Checkpoint, JKSM or an emulator keep them, go into the title as
 save_import, and the game takes them in on the console once it has made a save of its own (port/wiiu/save_storage.cpp, save_from_content).
 No SD card: the save travels inside the game."""
 import os
 import re
 import shutil
 
-ROOM = 8 << 20  # more than any 3DS game's save, and copied while the game starts within the watchdog's time (frontend_wiiu.cpp)
+ROOM = 8 << 20  # more than any WiiU game's save, and copied while the game starts within the watchdog's time (frontend_wiiu.cpp)
 
 
 class SaveError(Exception):
@@ -43,7 +43,7 @@ def checked(chosen):
         raise SaveError('There are no files in that folder. Choose the folder with the save in it: Checkpoint\'s or JKSM\'s folder for the game, '
                         'or the emulator\'s folder of it.')
     if sum(size for _, size in found) > ROOM:
-        raise SaveError('That is bigger than any save of a 3DS game: choose the folder of this game\'s save alone.')
+        raise SaveError('That is bigger than any save of a WiiU game: choose the folder of this game\'s save alone.')
     return source, len(found)
 
 

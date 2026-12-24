@@ -1,4 +1,4 @@
-// Added for 3ds-nx (not part of uam): the compiler as a library, for a program that compiles its shaders on the console while it runs
+// Added for WiiU-nx (not part of uam): the compiler as a library, for a program that compiles its shaders on the console while it runs
 // (port/switch/dkgl.cpp's compile thread), in place of uam's command line (main.cpp, left out).
 #include "compiler_iface.h"
 
@@ -26,10 +26,10 @@ extern "C" int uam_compile_mem(int vertex, const char *glsl, void **data, unsign
     return 1;
 }
 
-// (3ds-nx) what this compiler is: a folder of shaders it compiled says so (dk_shaders.py's uam_id.txt, dkgl.cpp's card folder), and one
+// (WiiU-nx) what this compiler is: a folder of shaders it compiled says so (dk_shaders.py's uam_id.txt, dkgl.cpp's card folder), and one
 // made by another is set aside. Changed whenever a change here changes what comes out.
-extern "C" const char *uam_id(void) { return "uam 1.1.0, 3ds-nx 3 (no dual issue, Mesa 24 stalls)"; }
+extern "C" const char *uam_id(void) { return "uam 1.1.0, WiiU-nx 3 (no dual issue, Mesa 24 stalls)"; }
 
-// (3ds-nx) switches for a test of the Maxwell scheduling (nv50_ir_target_gm107.cpp's g_uam_gm107_test): 0 in every normal compile
+// (WiiU-nx) switches for a test of the Maxwell scheduling (nv50_ir_target_gm107.cpp's g_uam_gm107_test): 0 in every normal compile
 namespace nv50_ir { extern int g_uam_gm107_test; }
 extern "C" void uam_set_test(int flags) { nv50_ir::g_uam_gm107_test = flags; }

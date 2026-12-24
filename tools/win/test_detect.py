@@ -1,4 +1,4 @@
-"""Self-check of the detections that pick how a game builds (build3ds.py): coroutine_switches finds a setjmp call followed by a longjmp call
+"""Self-check of the detections that pick how a game builds (buildWiiU.py): coroutine_switches finds a setjmp call followed by a longjmp call
 (game W's task switch), and not a setjmp alone (an error handler, as in game S). Synthetic code, so it runs anywhere.
 Run: python tools/win/test_detect.py"""
 import importlib.util
@@ -8,7 +8,7 @@ import struct
 import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-spec = importlib.util.spec_from_file_location('b3', os.path.join(HERE, 'build3ds.py'))
+spec = importlib.util.spec_from_file_location('b3', os.path.join(HERE, 'buildWiiU.py'))
 b3 = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(b3)
 
@@ -31,7 +31,7 @@ def game(words):
     with open(os.path.join(d, 'code.bin'), 'wb') as f:
         f.write(code)
     head = bytearray(0x40)
-    struct.pack_into('<I', head, 0x18, len(code))  # the text size build3ds reads
+    struct.pack_into('<I', head, 0x18, len(code))  # the text size buildWiiU reads
     with open(os.path.join(d, 'exheader.bin'), 'wb') as f:
         f.write(head)
     return d

@@ -41,13 +41,13 @@ struct Button {
     int cond = -1;
 };
 
-// one-screen controls (runtime/onescreen.mm): host inputs bound to 3DS buttons or overlays, the hub's entries,
+// one-screen controls (runtime/onescreen.mm): host inputs bound to WiiU buttons or overlays, the hub's entries,
 // the map's part of the bottom screen, the tool ring's sources
 struct Bind {
     std::string host;    // a gamepad input by position: a b x y l r zl zr start back ls rs dup ddown dleft dright
                          // rs-up rs-down rs-left rs-right
-    std::string target;  // hub map tools tool-next tool-prev tool-away pointer none, or 3DS buttons (A+B, DUP, ...)
-    u32 buttons = 0;     // the 3DS buttons, when it is buttons
+    std::string target;  // hub map tools tool-next tool-prev tool-away pointer none, or WiiU buttons (A+B, DUP, ...)
+    u32 buttons = 0;     // the WiiU buttons, when it is buttons
 };
 struct HubEntry {
     std::string label;
@@ -67,7 +67,7 @@ struct Tools {
     u32 empty = 0x7ffe;           // the empty item
     std::vector<std::pair<int, int>> slots;  // where each pocket is on the bottom screen while the pockets are open
     int portrait_x = 0, portrait_y = 0;      // where an item is dropped to hold it
-    u32 open = 0;                 // the 3DS buttons that open the pockets
+    u32 open = 0;                 // the WiiU buttons that open the pockets
     int open_cond = -1;           // the pockets are open
     int ready_cond = -1;          // the tool ring can be used (the player is free to move)
     std::string items;            // item records (RomFS): a category byte per item, from "first"
@@ -117,6 +117,6 @@ const Stacks &stacks();
 // read from guest memory now, from any thread (runtime flags: as of the last update)
 bool value_now(int i, s64 &v, u32 *at = nullptr);
 bool cond_now(int i);
-u32 button_mask(const std::string &names);  // "A+B", "DUP", ... as 3DS button bits (0: none known)
+u32 button_mask(const std::string &names);  // "A+B", "DUP", ... as WiiU button bits (0: none known)
 
 }  // namespace profile

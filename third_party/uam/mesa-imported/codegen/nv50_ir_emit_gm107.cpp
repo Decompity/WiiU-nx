@@ -3736,7 +3736,7 @@ CodeEmitterGM107::getMinEncodingSize(const Instruction *i) const
  * sched data calculator
  ******************************************************************************/
 
-extern int g_uam_gm107_test;  // (3ds-nx) nv50_ir_target_gm107.cpp
+extern int g_uam_gm107_test;  // (WiiU-nx) nv50_ir_target_gm107.cpp
 
 class SchedDataCalculatorGM107 : public Pass
 {
@@ -3988,7 +3988,7 @@ SchedDataCalculatorGM107::setReuseFlag(Instruction *insn)
    Instruction *next = insn->next;
    BitSet defs(255, 1);
 
-   if (!targ->isReuseSupported(insn) || (g_uam_gm107_test & 2))  // (3ds-nx: the test's "no reuse")
+   if (!targ->isReuseSupported(insn) || (g_uam_gm107_test & 2))  // (WiiU-nx: the test's "no reuse")
       return;
 
    for (int d = 0; insn->defExists(d); ++d) {
@@ -4115,7 +4115,7 @@ SchedDataCalculatorGM107::setDelay(Instruction *insn, int delay,
       delay = 0xd;
    }
 
-   if (!(g_uam_gm107_test & 4)) {  // (3ds-nx: Mesa 24's setDelay, which never sets the yield flag; test bit 4: uam's own)
+   if (!(g_uam_gm107_test & 4)) {  // (WiiU-nx: Mesa 24's setDelay, which never sets the yield flag; test bit 4: uam's own)
       if (!next || !targ->canDualIssue(insn, next))
          delay = CLAMP(delay, GM107_MIN_ISSUE_DELAY, GM107_MAX_ISSUE_DELAY);
       else
@@ -4554,7 +4554,7 @@ SchedDataCalculatorGM107::visit(BasicBlock *bb)
             next = NULL;
       }
    }
-   if (!(g_uam_gm107_test & 4)) {  // (3ds-nx: as Mesa 24; test bit 4: uam's own)
+   if (!(g_uam_gm107_test & 4)) {  // (WiiU-nx: as Mesa 24; test bit 4: uam's own)
       if (bb->cfg.outgoingCount() != 1)
          next = NULL;
       setDelay(insn, bbDelay, next);

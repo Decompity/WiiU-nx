@@ -460,7 +460,7 @@ def confirm(build_logs, game_logs):
     build's own shader_logs folder in the order the shader generator met them (tools/shadergen_main.cpp: an earlier list first, then the folder
     as it lists), so a build with the same logs numbers its shaders the same. Later builds compile the list first, and no tool learns from it:
     it holds earlier guesses, not what runs met. Returns how many states it holds."""
-    if not os.path.isfile(os.path.join(build_logs, 'variants.bin')):  # what a build's shader stage leaves (prepare_logs in tools/win/build3ds.py)
+    if not os.path.isfile(os.path.join(build_logs, 'variants.bin')):  # what a build's shader stage leaves (prepare_logs in tools/win/buildWiiU.py)
         raise SystemExit(f'{build_logs} is not a finished build\'s shader_logs: a list from it would lack what the build guessed')
     names = [f for f in os.listdir(build_logs) if f.endswith('.bin')]
     names.sort(key=lambda f: f != CONFIRMED)  # a stable sort: the rest stay as the folder lists them

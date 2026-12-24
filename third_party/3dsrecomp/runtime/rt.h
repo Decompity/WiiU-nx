@@ -26,7 +26,7 @@ int rt_log_level();
 void rt_log_crash(const char *why);  // crashes only: the lines kept in memory to the log now, under a line that says why
 // Called with the message before a fatal error exits (the frontend shows it in a dialog).
 extern void (*g_fatal_hook)(const char *msg);
-extern std::string g_save_base;  // save/ (or Application Support/3dsrecomp in an app bundle)
+extern std::string g_save_base;  // save/ (or Application Support/WiiUrecomp in an app bundle)
 extern int g_verbose;
 extern u64 g_frame;  // VBlanks since boot (for logs)
 #define VLOG(...) do { if (g_verbose) rt_log(__VA_ARGS__); } while (0)
@@ -71,7 +71,7 @@ inline void w32(u32 a, u32 v) { v = le32(v); memcpy(g_mem + gaddr(a), &v, 4); }
 inline void w64(u32 a, u64 v) { v = le64(v); memcpy(g_mem + gaddr(a), &v, 8); }
 std::string read_cstr(u32 a, size_t max = 256);
 
-// Guest virtual memory layout (old 3DS application, kernel < 2.44)
+// Guest virtual memory layout (old WiiU application, kernel < 2.44)
 namespace mem {
 constexpr u32 CODE_BASE = 0x00100000;
 constexpr u32 HEAP_BASE = 0x08000000;

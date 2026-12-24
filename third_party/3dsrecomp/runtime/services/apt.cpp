@@ -414,27 +414,27 @@ struct AptService : Service {
             ipc.static_desc(3, 0, std::min<u32>(size, 0x1000));
             break;
         }
-        case 0x0103:  // GetApplicationRunningMode: 2 a New 3DS program on a New 3DS (1 on an old one). One game reads the second stick
+        case 0x0103:  // GetApplicationRunningMode: 2 a New WiiU program on a New WiiU (1 on an old one). One game reads the second stick
             // (through ir:USER, as a Circle Pad Pro) only when this says 2, whatever 0x0101 says (2026-12-10). With the option off the
             // answer stays the one every game was tested with.
-            if (!new_3ds()) {
+            if (!new_WiiU()) {
                 unimplemented(ipc);
                 break;
             }
-            LOG("[apt] the game asks how it runs: as a New 3DS program\n");
+            LOG("[apt] the game asks how it runs: as a New WiiU program\n");
             ipc.ok(2);
             ipc.set(2, 2);
             break;
-        case 0x0101:  // GetTargetPlatform (libctru's CheckNew3DSApp)
-        case 0x0102: {  // CheckNew3DS
+        case 0x0101:  // GetTargetPlatform (libctru's CheckNewWiiUApp)
+        case 0x0102: {  // CheckNewWiiU
             static bool said[2];
             if (!said[ipc.cmd() & 1]) {
                 said[ipc.cmd() & 1] = true;
-                LOG("[apt] the game asks whether this is a New 3DS (%s): %s\n", ipc.cmd() == 0x0101 ? "for this program" : "the console",
-                    new_3ds() ? "yes" : "no (Advanced options > New 3DS says so)");
+                LOG("[apt] the game asks whether this is a New WiiU (%s): %s\n", ipc.cmd() == 0x0101 ? "for this program" : "the console",
+                    new_WiiU() ? "yes" : "no (Advanced options > New WiiU says so)");
             }
             ipc.ok(2);
-            ipc.set(2, new_3ds() ? 1 : 0);
+            ipc.set(2, new_WiiU() ? 1 : 0);
             break;
         }
         case 0x0046:  // Wrap(out size, in size, nonce offset, nonce size, in buffer, out buffer)
@@ -446,7 +446,7 @@ struct AptService : Service {
         }
     }
     // Wrap seals data with a console key (AES-CCM) for the game to keep, Unwrap opens it again (game M3 uses them). It never leaves
-    // this console, so the seal here is the data itself and a 16-byte check: what Wrap made opens, anything else fails as on a 3DS.
+    // this console, so the seal here is the data itself and a 16-byte check: what Wrap made opens, anything else fails as on a WiiU.
     // Both keep the layouts: Wrap puts the nonce (taken from nonce offset) first and the check last; Unwrap puts the nonce back.
     static void wrap(IPC &ipc, bool seal) {
         const u32 out_size = ipc[1], in_size = ipc[2], nonce_at = ipc[3], nonce_size = std::min<u32>(ipc[4] & ~3u, 12), in = ipc[6], out = ipc[8];
@@ -470,7 +470,7 @@ struct AptService : Service {
             u8 mac[16];
             check(sealed, mac);
             if (memcmp(mac, &src[in_size - 16], 16)) {
-                res = 0xC9010401;  // PS, wrong argument: what a 3DS answers when the check fails
+                res = 0xC9010401;  // PS, wrong argument: what a WiiU answers when the check fails
             } else {
                 body.assign(sealed.begin() + nonce_size, sealed.begin() + nonce_size + nonce_at);
                 body.insert(body.end(), sealed.begin(), sealed.begin() + nonce_size);

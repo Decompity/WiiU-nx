@@ -14,7 +14,7 @@ code = open(os.path.join(d, 'code.bin'), 'rb').read()
 aci = ex[0x200:]
 services = [aci[0x50 + i * 8:0x58 + i * 8].split(b'\0')[0].decode('latin1') for i in range(32)]
 print('services:', [s for s in services if s])
-print('flags: new3ds', hex(aci[0xD]), 'old3ds-mode byte', hex(aci[0xE]), 'priority', aci[0xF])
+print('flags: newWiiU', hex(aci[0xD]), 'oldWiiU-mode byte', hex(aci[0xE]), 'priority', aci[0xF])
 print('text', round(info['text']['size'] / 2**20, 2), 'MiB, rodata', round(info['rodata']['size'] / 2**20, 2), 'MiB, data',
       round(info['data']['size'] / 2**20, 2), 'MiB, bss', round(info['bss'] / 2**20, 2), 'MiB')
 

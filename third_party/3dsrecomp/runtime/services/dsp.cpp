@@ -20,7 +20,7 @@ DspState dsp;
 static void dsp_interrupt() {  // (kernel lock held) the frame is there for the game
     static int n;
     if (n++ == 100) VLOG("[dsp] tick: pipe event %s\n", dsp.pipe_irq[2] ? dsp.pipe_irq[2]->name.c_str() : "none");
-    // The interrupt only after a frame that worked on one the game submitted since the last interrupt, as on a 3DS, where the game submits
+    // The interrupt only after a frame that worked on one the game submitted since the last interrupt, as on a WiiU, where the game submits
     // right after each interrupt, well before the next frame. Here a frame can come while the game is still at work on the last one: an
     // interrupt then stays pending, the game reads the status as soon as it has submitted, before any frame has worked on that submission,
     // and gets a status two frames old from the region it reads next. game G's stream took that old "stopped, no

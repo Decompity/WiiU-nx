@@ -96,7 +96,7 @@ GLuint program(const char *vs_text, const char *fs_text) {
     return p;
 }
 
-GLenum factor_of(u32 code) {  // the 3DS's blend factors; what is drawn on counts as solid (its alpha 1)
+GLenum factor_of(u32 code) {  // the WiiU's blend factors; what is drawn on counts as solid (its alpha 1)
     switch (code) {
     case 0: return GL_ZERO;
     case 2: return GL_SRC_COLOR;
@@ -109,7 +109,7 @@ GLenum factor_of(u32 code) {  // the 3DS's blend factors; what is drawn on count
     default: return GL_ONE;
     }
 }
-u32 sampler_of(u8 wrap_u, u8 wrap_v) {  // (the 3DS's wrap modes: 0 clamp, 1 its border, 2 repeat, 3 mirror)
+u32 sampler_of(u8 wrap_u, u8 wrap_v) {  // (the WiiU's wrap modes: 0 clamp, 1 its border, 2 repeat, 3 mirror)
     const auto kind = [](u8 m) { return m == 0 ? 0u : m == 1 ? 3u : m == 3 ? 2u : 1u; };  // (1: its border, which is clear)
     return kind(wrap_u) * 4 + kind(wrap_v);
 }
@@ -144,8 +144,8 @@ extern "C" void nx_banner_gl_release() {
 extern "C" bool nx_banner_dk_open(void *native_window) {
     if (g) return true;
     g = new State;
-    setenv("MESA_SHADER_CACHE_DIR", "sdmc:/3ds-nx/mesa_cache", 0);  // (as gl_backend.cpp sets them: this screen's shaders are kept there too)
-    setenv("MESA_GLSL_CACHE_DIR", "sdmc:/3ds-nx/mesa_cache", 0);
+    setenv("MESA_SHADER_CACHE_DIR", "sdmc:/WiiU-nx/mesa_cache", 0);  // (as gl_backend.cpp sets them: this screen's shaders are kept there too)
+    setenv("MESA_GLSL_CACHE_DIR", "sdmc:/WiiU-nx/mesa_cache", 0);
     setenv("NVK_I_WANT_A_BROKEN_VULKAN_DRIVER", "1", 0);
     const char *why = nullptr;
     EGLConfig cfg{};

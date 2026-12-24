@@ -89,7 +89,7 @@ const char *cmp_expr(u32 func) {
 }
 
 // q and -q are the same rotation, but interpolating between them passes through zero, which ruins lighting: gray patches on any model whose vertices
-// disagree. A 3DS flips them per triangle, and a GX2 vertex shader can't see the triangle. The rotated axes don't change with the sign, so those are what's interpolated.
+// disagree. A WiiU flips them per triangle, and a GX2 vertex shader can't see the triangle. The rotated axes don't change with the sign, so those are what's interpolated.
 const char *const frame_outputs =
     "    { float d = length(q); q = d > 0.0 ? q * (1.0 / d) : vec4(0.0, 0.0, 0.0, 1.0);\n"
     "      vQuat = vec4(2.0 * (q.x * q.z + q.w * q.y), 2.0 * (q.y * q.z - q.w * q.x), 1.0 - 2.0 * (q.x * q.x + q.y * q.y), 0.0);\n"

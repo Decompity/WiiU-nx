@@ -1,8 +1,8 @@
-// launch_switch.cpp: the screen before the game starts, and each game's own options (sdmc:/3ds-nx/launch/<game>.txt)
+// launch_switch.cpp: the screen before the game starts, and each game's own options (sdmc:/WiiU-nx/launch/<game>.txt)
 #pragma once
 
 namespace launch {
-// Every option the two menus show (this screen and the in-game one) is the game's own, kept in sdmc:/3ds-nx/launch/<game>.txt. A key a
+// Every option the two menus show (this screen and the in-game one) is the game's own, kept in sdmc:/WiiU-nx/launch/<game>.txt. A key a
 // game's file doesn't have yet starts from switch.txt's value (what every game started with before), else from defaults().
 struct Options {
     int res_handheld, res_docked, layout;
@@ -19,9 +19,9 @@ struct Options {
     bool show_res, show_stats;
     int log_level;  // the log: 0 crashes only, 1 normal, 2 detailed (rt.h's rt_log_set_level; the in-game menu's Advanced)
     unsigned r3_layouts;  // the screen layouts R3 goes through, a bit each (frontend_switch.cpp's layouts); never 0
-    // The game's language (3DS numbers: 0 Japanese, 1 English, ... 11 Chinese (traditional)); -1 the console's. language_known: this
+    // The game's language (WiiU numbers: 0 Japanese, 1 English, ... 11 Chinese (traditional)); -1 the console's. language_known: this
     // file has it (else the game's settings.ini says, as before this screen had it). in: languages, the ones the game's regions have (a
-    // bit each), and console_language, the console's own as a 3DS number (-1 none)
+    // bit each), and console_language, the console's own as a WiiU number (-1 none)
     int language;
     bool language_known;
     unsigned languages;
@@ -30,7 +30,7 @@ struct Options {
     // save (bit n for slot n)
     int save_slot;
     unsigned slots_used;
-    // The 3DS's local wireless play with other consoles (localplay_switch.cpp): 0 off, 1 the console's own local wireless, 2 consoles
+    // The WiiU's local wireless play with other consoles (localplay_switch.cpp): 0 off, 1 the console's own local wireless, 2 consoles
     // on the same network. Read when the game starts.
     int local_play;
     // The top screen drawn once a frame when the game draws it for each eye (gsp.cpp's one eye): 0 as the game does, 1 one eye.
@@ -38,16 +38,16 @@ struct Options {
     // What a click of each stick does while playing: 0 nothing, 1 the pointer for the bottom screen on and off, 2 the next screen
     // layout, 3 the menu. And the stick that moves the pointer while it is on: 0 the right one, 1 the left one.
     int l3_action, r3_action, pointer_stick;
-    // The threads of the 3DS's second core run beside the first's, as on a 3DS (kernel.cpp's beside): -1 the game's own choice, 0 off,
+    // The threads of the WiiU's second core run beside the first's, as on a WiiU (kernel.cpp's beside): -1 the game's own choice, 0 off,
     // 1 on. Applies at once. in: second_core_game, the game's own choice (its render.txt).
     int second_core;
     bool second_core_game;
-    // How long the game's RomFS reads take (fs.cpp's fast loads): 0 as on a 3DS, 1 twice as fast, 2 four times, 3 only the least a
+    // How long the game's RomFS reads take (fs.cpp's fast loads): 0 as on a WiiU, 1 twice as fast, 2 four times, 3 only the least a
     // read takes. Applies at once.
     int fast_loads;
-    // The console the game is told it runs on: 0 a 3DS, 1 a New 3DS (a game that only reads the second stick there then does; it may
-    // also turn its New 3DS extras on). Read when the game starts.
-    int new_3ds;
+    // The console the game is told it runs on: 0 a WiiU, 1 a New WiiU (a game that only reads the second stick there then does; it may
+    // also turn its New WiiU extras on). Read when the game starts.
+    int new_WiiU;
     // What the screen before the game shows: 0 the game's 3D banner, moving (the game's icon when it has none), 1 the game's icon.
     // Either way the banner's jingle plays.
     int start_view;

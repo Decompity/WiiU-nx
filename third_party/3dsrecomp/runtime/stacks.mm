@@ -192,7 +192,7 @@ void save_written(const std::string &path) {
     const std::string f = file_path(), tmp = f + ".tmp";
     {
         std::ofstream o(tmp);
-        o << "# stacks in the pockets (3dsrecomp): owner, item, extra items beyond the pocket's own\n";
+        o << "# stacks in the pockets (WiiUrecomp): owner, item, extra items beyond the pocket's own\n";
         for (const auto &[who, items] : extra)
             for (const auto &[item, n] : items)
                 if (n > 0) o << who << ' ' << std::hex << item << std::dec << ' ' << n << '\n';

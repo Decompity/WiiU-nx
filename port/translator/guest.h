@@ -1,4 +1,4 @@
-// The translator (translate.h): the guest program and its instructions. The same steps as third_party/3dsrecomp/tools/recomp (image.py,
+// The translator (translate.h): the guest program and its instructions. The same steps as third_party/WiiUrecomp/tools/recomp (image.py,
 // arm.py, thumb.py, flags.py), which explains each of them; tools/switch/test_translator.py checks that both give the same code.
 #pragma once
 #include <cstdint>

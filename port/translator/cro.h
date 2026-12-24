@@ -1,4 +1,4 @@
-// The translator: CRO modules, code a game keeps in its RomFS and loads while it runs (third_party/3dsrecomp/tools/recomp/cro.py, which has the why)
+// The translator: CRO modules, code a game keeps in its RomFS and loads while it runs (third_party/WiiUrecomp/tools/recomp/cro.py, which has the why)
 #pragma once
 #include <cstdio>
 #include <cstring>
@@ -11,7 +11,7 @@
 
 namespace translator {
 
-constexpr u32 CRO_BASE = 0x1C000000;  // where the modules' slots begin: a part of the guest's memory nothing else uses (build3ds.py)
+constexpr u32 CRO_BASE = 0x1C000000;  // where the modules' slots begin: a part of the guest's memory nothing else uses (buildWiiU.py)
 
 struct Cro {
     std::string name;

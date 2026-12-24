@@ -258,7 +258,7 @@ inline void dk_unused_inputs_out(std::string &glsl) {
 inline std::string dk_vertex_glsl(std::string glsl, std::vector<uint8_t> &loop_ints, std::string *raw, uint32_t entry, uint64_t key, int rounds = UNROLL) {
     dk_unused_inputs_out(glsl);
     if (glsl.find("for (int it") != std::string::npos) {
-        // (unroll_loops = 0 in sdmc:/3ds-nx/dkgl.txt leaves them to the CPU. The fatal error screen of the first start with a loop
+        // (unroll_loops = 0 in sdmc:/WiiU-nx/dkgl.txt leaves them to the CPU. The fatal error screen of the first start with a loop
         // written out was the shader pack's leak of open files, dkgl.cpp's pack_add, not this)
         if (!DK_TEXT_UNROLL) {
             DK_TEXT_LOG("[gl] vertex program entry %u (%016llx) has a loop: the CPU shades it (deko3d)\n", entry, (unsigned long long)key);

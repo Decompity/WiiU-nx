@@ -1,4 +1,4 @@
-// A CRO module's export tree, which ldr:ro (ro.cpp) looks named exports up with, as the 3DS's RO module does. An entry is four u16s:
+// A CRO module's export tree, which ldr:ro (ro.cpp) looks named exports up with, as the WiiU's RO module does. An entry is four u16s:
 // the bit a name is tested at (its byte << 3 | the bit), the left and the right child (bit 15: a leaf), and a leaf's index in the named
 // export table. The walk starts at entry 0's left child. A child names one of 0x8000 entries, so a walk of a sound tree takes no more steps.
 #pragma once

@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Builds the 3DS-to-Wii-U ports on Windows, with no WSL. Run with Windows Python from anywhere:
+"""Builds the WiiU-to-Wii-U ports on Windows, with no WSL. Run with Windows Python from anywhere:
 
-    build3ds.py code <game>            runtime, game code and link: the RPX and game.nm
-    build3ds.py shaders <game>         the shader pack
-    build3ds.py title <game>           the title folder, for Cemu and the WUP packer
-    build3ds.py all <game>             those three
-    build3ds.py pack <game> <otp.bin>  the WUP folder, in dist/
-    build3ds.py gen <game>             the game's ARM code to C again
-    build3ds.py trial <game> [frames]  the game on this PC, headless: finds code static analysis missed and logs the shaders used. See --help for its options.
+    buildWiiU.py code <game>            runtime, game code and link: the RPX and game.nm
+    buildWiiU.py shaders <game>         the shader pack
+    buildWiiU.py title <game>           the title folder, for Cemu and the WUP packer
+    buildWiiU.py all <game>             those three
+    buildWiiU.py pack <game> <otp.bin>  the WUP folder, in dist/
+    buildWiiU.py gen <game>             the game's ARM code to C again
+    buildWiiU.py trial <game> [frames]  the game on this PC, headless: finds code static analysis missed and logs the shaders used. See --help for its options.
 
 Options: --jobs N (default 4), --force, --extra-flags "...", --only a.cpp,b.cpp (recompile only these runtime files), --opt -O1, --out <folder> (keep a test build apart).
 
@@ -37,7 +37,7 @@ import objcache  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))).replace('\\', '/')
 WORK = ROOT + '/build_win'
-RT = ROOT + '/third_party/3dsrecomp/runtime'
+RT = ROOT + '/third_party/WiiUrecomp/runtime'
 PORT = ROOT + '/port'
 DKP = os.environ.get('THREEDII_DEVKITPRO') or 'C:/devkitPro/opt/devkitpro'  # the standalone builder brings its own copy
 BIN = DKP + '/devkitPPC/bin/powerpc-eabi-'
@@ -323,7 +323,7 @@ class Game:
             self.out = f'{ROOT}/build_measure/{name}'
         self.rpx, self.nm, self.shaders = f'{self.out}/{name}.rpx', f'{self.out}/game.nm', f'{self.out}/shaders'
         self.extra_functions = f'{self.dir}/functions.txt'  # what runs of the game found that static analysis missed
-        # what the 3dsrecomp project's own runs of this game learned: its functions and the render states it uses
+        # what the WiiUrecomp project's own runs of this game learned: its functions and the render states it uses
         with open(f'{self.dir}/info.json', encoding='utf-8') as f:
             info = json.load(f)
         program = info["program_id"].lower()
@@ -339,7 +339,7 @@ class Game:
                     r = tuple(int(x, 16) for x in l.split('-')) if l else None
                     if r and r not in self.mod_ranges:
                         self.mod_ranges.append(r)
-        upstream = f'{ROOT}/third_party/3dsrecomp/games/{program}'
+        upstream = f'{ROOT}/third_party/WiiUrecomp/games/{program}'
         self.upstream_functions = f'{upstream}/functions.txt' if os.path.isfile(f'{upstream}/functions.txt') else None
         self.pipelines = f'{upstream}/pipelines.bin' if os.path.isfile(f'{upstream}/pipelines.bin') else None
         # Hand-written code that keeps values in any register across its own calls (Mobiclip's video decoder) runs right only when every register
@@ -364,7 +364,7 @@ class Game:
 
 # ---------------------------------------------------------------- recompiling the game's ARM code to C
 def recompiler_sources():
-    return glob.glob(f'{ROOT}/third_party/3dsrecomp/tools/recomp/*.py')
+    return glob.glob(f'{ROOT}/third_party/WiiUrecomp/tools/recomp/*.py')
 
 
 def mod_entries(g):
@@ -413,7 +413,7 @@ def mod_entries(g):
 
 
 def functions_list(g):
-    """The recompiler's --extra: the entries this game's runs found, the 3dsrecomp project's runs of it if it has any, and the functions
+    """The recompiler's --extra: the entries this game's runs found, the WiiUrecomp project's runs of it if it has any, and the functions
     in code a mod added. A merged list is written only when it changes, so its date says when the entries did."""
     lists = [p for p in (g.extra_functions, g.upstream_functions, mod_entries(g)) if p and os.path.isfile(p) and os.path.getsize(p)]
     if len(lists) == 1:
@@ -456,7 +456,7 @@ def do_gen(g, args, gen_dir=None, abi=None):
     if g.mode == 'abi' if abi is None else abi:
         argv.append('--abi')
         argv += [f'--safe-range={lo:x}-{hi:x}' for lo, hi in getattr(g, 'safe_ranges', [])]
-    r = run(argv, cwd=ROOT + '/third_party/3dsrecomp', env=game_env(g), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace')
+    r = run(argv, cwd=ROOT + '/third_party/WiiUrecomp', env=game_env(g), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace')
     for line in r.stdout.splitlines():
         if re.search(r'instructions:|^functions|undefined instructions|Error|Traceback', line):
             print(line[:140])
@@ -834,7 +834,7 @@ def host_runtime(args):
     obj_dir = WORK + '/pc_rt'
     os.makedirs(obj_dir, exist_ok=True)
     flags = HOST_CXX + ['-std=c++20', '-O1', '-g', '-w', '-DRECOMP_VS_LOG', '-DRECOMP_MEASURE', '-D_FILE_OFFSET_BITS=64', f'-I{PORT}/pc/win', f'-I{PORT}/wiiu', f'-I{PORT}/pc', f'-I{RT}', f'-I{RT}/audio', f'-I{RT}/gpu',
-                        f'-I{RT}/services', '-include', f'{PORT}/pc/shim.h', '-DRECOMP_GAME="game T"', f'-DRECOMP_SOURCE_DIR="{ROOT}/third_party/3dsrecomp"'] + shlex.split(args.extra_flags or '')
+                        f'-I{RT}/services', '-include', f'{PORT}/pc/shim.h', '-DRECOMP_GAME="game T"', f'-DRECOMP_SOURCE_DIR="{ROOT}/third_party/WiiUrecomp"'] + shlex.split(args.extra_flags or '')
     skip = {'frontend.cpp', 'main.cpp', 'host_sdl.cpp', 'watch.cpp'}
     sources = []
     for pat in (RT + '/*.cpp', RT + '/services/*.cpp', RT + '/gpu/*.cpp', RT + '/audio/*.cpp', PORT + '/pc/*.cpp', PORT + '/pc/win/*.cpp'):
@@ -892,7 +892,7 @@ def do_lazy(g, address, run_dir, gen_dir, obj_dir):
     """Code the static analysis missed, found while running: into a DLL, with what it needs from the game coming from the running program."""
     os.makedirs(run_dir + '/lazy', exist_ok=True)
     base = f'{run_dir}/lazy/lazy_{address}'
-    r = run([sys.executable, ROOT + '/tools/win/gen_lf.py', g.dir, gen_dir, '--lazy', address, '--lazy-out', base + '.c'], cwd=ROOT + '/third_party/3dsrecomp', env=game_env(g),
+    r = run([sys.executable, ROOT + '/tools/win/gen_lf.py', g.dir, gen_dir, '--lazy', address, '--lazy-out', base + '.c'], cwd=ROOT + '/third_party/WiiUrecomp', env=game_env(g),
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace')
     if r.returncode:
         sys.exit(r.stdout[-800:])
@@ -924,7 +924,7 @@ def trial(g, args):
         k, v = item.split('=', 1)
         env[k] = v
     with open(run_dir + '/lazy.cmd', 'w', newline='\r\n') as f:
-        f.write(f'@"{sys.executable}" "{ROOT}/tools/win/build3ds.py" lazy {g.name} %1 --gen "{os.path.basename(gen_dir)}"' + (f' --run {args.run}' if args.run else '') + '\n')
+        f.write(f'@"{sys.executable}" "{ROOT}/tools/win/buildWiiU.py" lazy {g.name} %1 --gen "{os.path.basename(gen_dir)}"' + (f' --run {args.run}' if args.run else '') + '\n')
     print(f'running {frames} frames, autoplay {args.autoplay}', flush=True)
     code = 'timed out'
     with open(run_dir + '/run.log', 'wb') as log:

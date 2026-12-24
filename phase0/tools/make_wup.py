@@ -8,7 +8,7 @@ import sys
 COMMON_KEY_OFFSET = 0xE0  # wiiubrew: OTP bank 1
 
 otp = sys.argv[1]
-name = sys.argv[2] if len(sys.argv) > 2 else '3DS_Recomp_Benchmark'
+name = sys.argv[2] if len(sys.argv) > 2 else 'WiiU_Recomp_Benchmark'
 title = sys.argv[3] if len(sys.argv) > 3 else 'title'
 if os.path.getsize(otp) != 1024:
     sys.exit('That is not a Wii U otp.bin: it should be exactly 1024 bytes.')

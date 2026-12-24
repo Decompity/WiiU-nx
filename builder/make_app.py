@@ -5,7 +5,7 @@ The app is one program (app.py): the window, the build (--pipeline), and python.
 Its engine/ folder holds what a build needs, in the repository's own layout: the recompiler, runtime and port sources, the build scripts,
 devkitPro, the shader compilers, and what the games' runs learned: where their code starts and the render states they met, with the vertex
 programs they ran named by fingerprints (shaderlogs.py), as those are the games' own code. None of the games' code or data goes in.
-The 3DS system archives aren't in it: they are each user's own files, imported from their emulator into the work folder.
+The WiiU system archives aren't in it: they are each user's own files, imported from their emulator into the work folder.
 Run: python builder/make_app.py [--release <tag>] (needs the toolchain installed here, as the shader generator is built for the app).
 --release: this build's tag, like builder-1.0-beta-2026-11-13. The app carries it and its zip is named after it, which is how an app out
 there knows a newer build from its own, whichever release the zip is put under, and hands over to one it downloaded (updater.py); a build
@@ -25,10 +25,10 @@ import shaderlogs  # noqa: E402
 ROOT = os.path.dirname(HERE)
 OUT = os.path.join(HERE, 'dist')
 DEVKITPRO = 'C:/devkitPro/opt/devkitpro'
-ENGINE_DIRS = ('tools', 'phase0/tools', 'phase0/title_code', 'port','third_party/3dsrecomp/runtime', 'third_party/3dsrecomp/tools', 'third_party/3dsrecomp/games',
+ENGINE_DIRS = ('tools', 'phase0/tools', 'phase0/title_code', 'port','third_party/WiiUrecomp/runtime', 'third_party/WiiUrecomp/tools', 'third_party/WiiUrecomp/games',
                'third_party/cafeglsl_ppc/cafeglsl-1.0.0-rc1-wiiu-ppc', 'toolchain/aac_ppc')
 ENGINE_FILES = ('third_party/cafeglsl/glslcompiler.exe', 'third_party/cafeglsl/libwinpthread-1.dll', 'third_party/cafeglsl/zlib1.dll',
-                'third_party/3dsrecomp/LICENSE')
+                'third_party/WiiUrecomp/LICENSE')
 WORK = os.path.join(HERE, 'build_app')  # PyInstaller's own work folder, gone afterwards
 NAME = '3Dii U Builder'
 # what the build's scripts import that the window's code doesn't (they're run from the repository by path, so PyInstaller can't see them)
@@ -70,9 +70,9 @@ def prune(qt):
 
 
 def shadergen():
-    """the shader generator, built with this PC's host compiler (LLVM and MinGW) through build3ds, as the app has none"""
+    """the shader generator, built with this PC's host compiler (LLVM and MinGW) through buildWiiU, as the app has none"""
     import importlib.util
-    spec = importlib.util.spec_from_file_location('build3ds', os.path.join(ROOT, 'tools', 'win', 'build3ds.py'))
+    spec = importlib.util.spec_from_file_location('buildWiiU', os.path.join(ROOT, 'tools', 'win', 'buildWiiU.py'))
     b3 = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(b3)
     b3.WORK = os.path.join(ROOT, 'build_win_builder').replace('\\', '/')
@@ -112,7 +112,7 @@ def bundle_logs(src, dst):
 
 def bundle_engine(engine):
     """the build engine, in the repository's layout, so the app builds wherever it is"""
-    def skip(folder, names):  # caches, links WSL left that Windows can't open (third_party/3dsrecomp/games/*/profile.txt), and the tools
+    def skip(folder, names):  # caches, links WSL left that Windows can't open (third_party/WiiUrecomp/games/*/profile.txt), and the tools
         # for testing on this PC's own console (its address, this PC's paths), which no build runs
         console = os.path.normcase(folder) == os.path.normcase(os.path.join(ROOT, 'tools'))
         return [n for n in names if n == '__pycache__' or n.endswith('.pyc') or (console and n.startswith('console_'))
@@ -211,7 +211,7 @@ def main():
             '--add-data', f'{os.path.join(HERE, "faq.json")}{os.pathsep}.',
             '--add-data', f'{os.path.join(HERE, "icon.png")}{os.pathsep}.',
             '--add-data', f'{os.path.join(HERE, "bin", "makerom.exe")}{os.pathsep}bin',
-            '--collect-submodules', 'pyctr', '--hidden-import', 'gui', '--hidden-import', 'covers', '--hidden-import', 'cia_to_decrypted_3ds']
+            '--collect-submodules', 'pyctr', '--hidden-import', 'gui', '--hidden-import', 'covers', '--hidden-import', 'cia_to_decrypted_WiiU']
     for m in SCRIPT_MODULES:
         args += ['--hidden-import', m]
     for m in EXCLUDE:

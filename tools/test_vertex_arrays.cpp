@@ -1,6 +1,6 @@
 // Checks port/wiiu/vertex_arrays.h on a PC: every attribute of a draw lands in an array whose copy holds all the bytes its fetch reads, however
 // the attributes are interleaved and in whatever order they come, and every fetch is one a real GPU can make: from a multiple of 4 bytes into
-// a vertex, in steps of a multiple of 4 bytes. `python tools/win/build3ds.py selftest` builds and runs it.
+// a vertex, in steps of a multiple of 4 bytes. `python tools/win/buildWiiU.py selftest` builds and runs it.
 #include <cstdio>
 #include <cstdlib>
 #include <vector>

@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Turns a 3DS game dump into a WUP for WUP Installer GX2, with its update and DLC if given. The app (builder/app.py) runs this; it works on its own too:
+"""Turns a WiiU game dump into a WUP for WUP Installer GX2, with its update and DLC if given. The app (builder/app.py) runs this; it works on its own too:
 
     pipeline.py --game <dump> [--update <dump>] [--dlc <dump>] [--mod <folder or .zip> ...] [--keys <folder>] [--emulator <folder>] --otp <otp.bin> (--card D: | --out <folder>) [--keep] [--jobs N]
 
---keys: the folder with boot9.bin and seeddb.bin from your own 3DS, ~/.3ds by default; only encrypted dumps need it, and they're decrypted the way
-cia_to_decrypted_3ds.py does it (decrypt.py). --emulator: a 3DS emulator's user folder (Azahar, Citra) or the 0004009b folder GodMode9 copies off
-your 3DS, for the system archives (shared font, Mii data) if this PC has none yet. --otp: your Wii U's otp.bin, for the common key the WUP is
+--keys: the folder with boot9.bin and seeddb.bin from your own WiiU, ~/.WiiU by default; only encrypted dumps need it, and they're decrypted the way
+cia_to_decrypted_WiiU.py does it (decrypt.py). --emulator: a WiiU emulator's user folder (Azahar, Citra) or the 0004009b folder GodMode9 copies off
+your WiiU, for the system archives (shared font, Mii data) if this PC has none yet. --otp: your Wii U's otp.bin, for the common key the WUP is
 packed with.
 Lines starting with @ are for the app: @stage <name>, @progress <0-100>, @done <where it went>, @error <why>.
 
-It builds with tools/win/build3ds.py, in folders of its own (builder_work/, build_win_builder/), so it never touches the nine ports' builds."""
+It builds with tools/win/buildWiiU.py, in folders of its own (builder_work/, build_win_builder/), so it never touches the nine ports' builds."""
 import argparse
 import errno
 import filecmp
@@ -38,7 +38,7 @@ WORK = os.environ.get('THREEDII_WORK') or ROOT  # the standalone app's engine ma
 # Where games are built: each game's work while it builds and the compiled code kept between builds, gigabytes of files the build makes
 # again as it needs them. A folder the player chose (a drive with room: a tester's C: had none), or the work folder.
 BUILD = os.environ.get('THREEDII_BUILD') or WORK
-BUILD_FILES = ('builder_work', 'build_win_builder', 'objcache')  # what it holds, all of it: build3ds puts objcache beside build_win_builder
+BUILD_FILES = ('builder_work', 'build_win_builder', 'objcache')  # what it holds, all of it: buildWiiU puts objcache beside build_win_builder
 WORK_GAMES = os.path.join(BUILD, 'builder_work')
 ARCHIVES = os.path.join(WORK, 'system_archives') if WORK != ROOT else os.path.join(ROOT, 'games', 'system_archives')
 STAGES = [('Reading your game', 2), ('Decrypting', 8), ('Unpacking', 7), ('Finding the game\'s code', 2), ('Recompiling', 48), ('Shaders', 14),
@@ -63,7 +63,7 @@ class Progress:
 
 
 class Watch:
-    """build3ds prints 'game code: 120 of 1300, 50 s': that's the recompile stage's progress"""
+    """buildWiiU prints 'game code: 120 of 1300, 50 s': that's the recompile stage's progress"""
     def __init__(self, out, progress):
         self.out, self.progress, self.parts = out, progress, ''
 
@@ -83,7 +83,7 @@ class Watch:
 
 
 class Held:
-    """stdout while the shaders are made alongside the code: what that work prints (build3ds.context.tag 'shaders', handed down to its workers)
+    """stdout while the shaders are made alongside the code: what that work prints (buildWiiU.context.tag 'shaders', handed down to its workers)
     waits here until the Shaders stage, as the app shows one stage at a time"""
     def __init__(self, out, context):
         self.out, self.context, self.held = out, context, io.StringIO()
@@ -106,7 +106,7 @@ def profile_for(dump):
 
 
 def derived(dump):
-    """title id, product code, slug and folder for a game the list doesn't have: kept clear of real Wii U titles (high byte 0x3D), and the 3DS id stays readable"""
+    """title id, product code, slug and folder for a game the list doesn't have: kept clear of real Wii U titles (high byte 0x3D), and the WiiU id stays readable"""
     code = (dump.product or 'CTR-X-XXXX').split('-')[-1][:4].upper().ljust(4, 'X')
     folder = re.sub(r'[^A-Za-z0-9]+', '_', dump.name or code).strip('_') or code
     return {'slug': 'g_' + code.lower(), 'title_id': '00050000%08X' % (0x3D000000 | (dump.unique >> 8)), 'name': dump.name or code, 'product': 'WUP-N-' + code,
@@ -207,8 +207,8 @@ def main():
     ap.add_argument('--update')
     ap.add_argument('--dlc')
     ap.add_argument('--mod', action='append', default=[], help="a mod in Luma's layout (luma/titles/<title id>/: romfs, code.ips/.bps/.bin); several go on in order")
-    ap.add_argument('--keys', help='boot9.bin and seeddb.bin from your own 3DS (default ~/.3ds)')
-    ap.add_argument('--emulator', help='a 3DS emulator\'s user folder (Azahar, Citra) or the 0004009b folder GodMode9 copies off your 3DS '
+    ap.add_argument('--keys', help='boot9.bin and seeddb.bin from your own WiiU (default ~/.WiiU)')
+    ap.add_argument('--emulator', help='a WiiU emulator\'s user folder (Azahar, Citra) or the 0004009b folder GodMode9 copies off your WiiU '
                                          '(title, in CTRNAND), for the system archives')
     ap.add_argument('--otp', required=True)
     ap.add_argument('--card', help='an SD card: the WUP goes in its install folder')
@@ -219,12 +219,12 @@ def main():
     ap.add_argument('--pad-bezel', help="a picture (854x480, say) the GamePad shows where it shows no screen, a bezel or overlay; black otherwise")
     ap.add_argument('--pad-art', help="a picture of its own for the GamePad's start-up screen, shown as it is; the TV's otherwise")
     ap.add_argument('--boot-sound', help="the game's own start-up sound, a .btsnd (tools/make_boot_sound.py); the one for every game otherwise")
-    ap.add_argument('--save', help="a 3DS save to pack in, which the game takes on the console (saves.py): Checkpoint's, JKSM's or an emulator's folder")
+    ap.add_argument('--save', help="a WiiU save to pack in, which the game takes on the console (saves.py): Checkpoint's, JKSM's or an emulator's folder")
     ap.add_argument('--no-menu', action='store_true', help='no options menu in the game: clicking the left stick does nothing (content/no_menu)')
     ap.add_argument('--art-style', choices=('picture', 'console'), default='console',
                     help='the start-up screens: laid out as the Virtual Console shows a game, or --art as it is')
-    ap.add_argument('--tdb', help="a folder for GameTDB's list of 3DS games, where the Virtual Console's screens find the year a game came out")
-    ap.add_argument('--mixed', action='store_true', help='trial: fast code with only the video decoder in safe mode (build3ds.Game.mixed); a game '
+    ap.add_argument('--tdb', help="a folder for GameTDB's list of WiiU games, where the Virtual Console's screens find the year a game came out")
+    ap.add_argument('--mixed', action='store_true', help='trial: fast code with only the video decoder in safe mode (buildWiiU.Game.mixed); a game '
                                                          'compat.json marks "mixed" uses this policy for base code; updates/code mods require --mixed')
     ap.add_argument('--cold', action='store_true', help="for the checks: build it as a game nobody has built before, with none of this PC's lists of "
                                                         'its code and shaders (tools/check_ports.py --cold)')
@@ -237,7 +237,7 @@ def main():
         fail('Building on Linux isn\'t ready yet: this version builds on Windows.')
     if not (a.card or a.out):
         fail('Choose an SD card or a folder for the WUP.')
-    # a measuring build for Cemu is never packed (THREEDII_MEASURE, build3ds.py), so it needs no common key
+    # a measuring build for Cemu is never packed (THREEDII_MEASURE, buildWiiU.py), so it needs no common key
     problem = None if os.environ.get('THREEDII_MEASURE', '') not in ('', 'console') else user_files.check_otp(a.otp)
     if problem:
         fail(problem)
@@ -259,7 +259,7 @@ def main():
                 extras.append(d)
         encrypted = [d for d in [game] + extras if d.encrypted()]
         if encrypted and not decrypt.have_keys(a.keys):
-            fail(f'{os.path.basename(encrypted[0].path)} is encrypted. Put boot9.bin and seeddb.bin from your own 3DS in {a.keys or decrypt.KEYS_DEFAULT}.')
+            fail(f'{os.path.basename(encrypted[0].path)} is encrypted. Put boot9.bin and seeddb.bin from your own WiiU in {a.keys or decrypt.KEYS_DEFAULT}.')
         problem = user_files.check_key_folder(a.keys or decrypt.KEYS_DEFAULT) if encrypted else None
         if problem:
             fail(problem)
@@ -320,15 +320,15 @@ def main():
         d.f.close()
     shutil.rmtree(tmp, ignore_errors=True)
     if not dumps.have_system_archives(archives):  # a game Y built without them stopped on the console with FS "not found" (Nov 9)
-        fail('The 3DS system files are missing: the Mii data, without which Mii games stop, and the shared font. Give --emulator Azahar\'s '
-             'user folder (after its File > Set Up System Files) or the 0004009b folder GodMode9 copies off your 3DS (title, in CTRNAND).')
+        fail('The WiiU system files are missing: the Mii data, without which Mii games stop, and the shared font. Give --emulator Azahar\'s '
+             'user folder (after its File > Set Up System Files) or the 0004009b folder GodMode9 copies off your WiiU (title, in CTRNAND).')
     with open(os.path.join(game_dir, 'code.bin'), 'rb') as f:  # and what this game's own code names of them (dumps.archives_named)
         lacking = [t for t in dumps.archives_named(f.read()) if not os.path.isfile(os.path.join(archives, t + '.romfs'))]
     if lacking:
         t = lacking[0]
-        fail(f'This game reads {dumps.ARCHIVE_NAMES.get(t, "a font")} from the 3DS itself, and your 3DS system files don\'t have it: the game would '
-             f'stop as it starts. It is in the {t[:8]} folder: with GodMode9, copy that folder off your 3DS too ([1:] SYSNAND CTRNAND > title), '
-             f'next to the 0004009b one, and choose the folder again under "3DS system files". Azahar\'s File > Set Up System Files brings it too.')
+        fail(f'This game reads {dumps.ARCHIVE_NAMES.get(t, "a font")} from the WiiU itself, and your WiiU system files don\'t have it: the game would '
+             f'stop as it starts. It is in the {t[:8]} folder: with GodMode9, copy that folder off your WiiU too ([1:] SYSNAND CTRNAND > title), '
+             f'next to the 0004009b one, and choose the folder again under "WiiU system files". Azahar\'s File > Set Up System Files brings it too.')
     # what earlier runs of a game learned (render states it uses; code only static analysis misses) goes with it, if the code is the same.
     # An untested game's live under its own slug (games/g_<code>/shader_logs): a run's shader_misses.bin put there is compiled ahead next time.
     logs = os.path.join(ROOT, 'games', (known or derived(game))['slug'], 'shader_logs')
@@ -343,9 +343,9 @@ def main():
 
     # after the dumps, as it sets the toolchain up as it loads; by path, so the standalone app uses the repository's copy and its paths
     import importlib.util
-    spec = importlib.util.spec_from_file_location('build3ds', os.path.join(ROOT, 'tools', 'win', 'build3ds.py'))
+    spec = importlib.util.spec_from_file_location('buildWiiU', os.path.join(ROOT, 'tools', 'win', 'buildWiiU.py'))
     b3 = importlib.util.module_from_spec(spec)
-    sys.modules['build3ds'] = b3
+    sys.modules['buildWiiU'] = b3
     spec.loader.exec_module(b3)
     b3.WORK = os.path.join(BUILD, 'build_win_builder').replace('\\', '/')
     prepare_logs = b3.prepare_logs
@@ -358,7 +358,7 @@ def main():
     b3.prepare_logs = with_vertex_programs
     if not os.path.exists(b3.BIN + 'gcc.exe'):
         fail('The build tools aren\'t installed: see builder/README.md.')
-    g = b3.Game(info['slug'], game_dir)  # the recipe every game gets, read from this game's own code (build3ds.py)
+    g = b3.Game(info['slug'], game_dir)  # the recipe every game gets, read from this game's own code (buildWiiU.py)
     if a.cold:
         g.twin = derived(game)['slug']  # its own folder in games/ is no other game's: nothing of it is borrowed
     # Cold checks exclude learned data, while testing the same compiler policy as a normal build.
@@ -401,7 +401,7 @@ def main():
         b3.context.tag = 'shaders'
         try:
             b3.build_shaders(g, args)
-        except BaseException as e:  # build3ds stops with SystemExit; anything else keeps its traceback, shown with the stage's output
+        except BaseException as e:  # buildWiiU stops with SystemExit; anything else keeps its traceback, shown with the stage's output
             if not isinstance(e, SystemExit):
                 import traceback
                 traceback.print_exc(file=held.held)
@@ -438,11 +438,11 @@ def main():
         try:
             saves.pack(a.save, os.path.join(out, 'title', 'content'))
         except (saves.SaveError, OSError) as e:
-            fail(f"The 3DS save couldn't be packed in: {e}")
+            fail(f"The WiiU save couldn't be packed in: {e}")
     if a.no_menu:  # the game looks for it as it starts (frontend_wiiu.cpp)
         open(os.path.join(out, 'title', 'content', 'no_menu'), 'wb').close()
 
-    if b3.MEASURE and not b3.MEASURE_CONSOLE:  # the checks' own kind of build, for Cemu (build3ds.py): packed only when asked by name
+    if b3.MEASURE and not b3.MEASURE_CONSOLE:  # the checks' own kind of build, for Cemu (buildWiiU.py): packed only when asked by name
         print('a measuring build: not packed', flush=True)
         PROGRESS.done, PROGRESS.share = 100, 0
         PROGRESS.at(1)

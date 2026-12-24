@@ -1,8 +1,8 @@
-# uam2's runtime library in 3ds-nx
+# uam2's runtime library in WiiU-nx
 
 `uam2rt.o` is the Switch 2's shader compiler for the console: [uam2](https://github.com/ouncebrew/uam2)'s runtime
 library (`libuam2rt`: Mesa's NAK for the Switch 2's GPU), built **with Mesa's GLSL compiler in it**, as uam2's PC tool
-has. Upstream's library takes SPIR-V only; 3ds-nx's renderer writes GLSL, so `uam2rt-glsl.patch` adds a build option
+has. Upstream's library takes SPIR-V only; WiiU-nx's renderer writes GLSL, so `uam2rt-glsl.patch` adds a build option
 (`-Druntime-glsl=true`) and one function:
 
     void* uam2rt_compile_glsl(const char* source, Uam2rtStage stage, size_t* out_size, char** out_log);
@@ -28,13 +28,13 @@ Licences: `LICENSE` (uam2's, zlib, and Mesa's, MIT). The object also holds Rust'
 ## Building it (Linux, or WSL)
 
     git clone https://github.com/ouncebrew/uam2 && cd uam2 && git checkout 57adc81
-    git apply <3ds-nx>/third_party/uam2rt/uam2rt-glsl.patch
+    git apply <WiiU-nx>/third_party/uam2rt/uam2rt-glsl.patch
     export DEVKITPRO=/opt/devkitpro
     bash cross/rust/build-std-sysroot.sh
     meson setup build-switch2 --cross-file cross/switch2.cross -Druntime=true -Druntime-glsl=true
     ninja -C build-switch2
     cd build-switch2/source && $DEVKITPRO/devkitA64/bin/aarch64-none-elf-ar x libuam2rt.a
-    $DEVKITPRO/devkitA64/bin/aarch64-none-elf-objcopy --strip-debug libuam2rt.a.o <3ds-nx>/third_party/uam2rt/uam2rt.o
+    $DEVKITPRO/devkitA64/bin/aarch64-none-elf-objcopy --strip-debug libuam2rt.a.o <WiiU-nx>/third_party/uam2rt/uam2rt.o
 
 Two things met while building it here (2026-12-17):
 

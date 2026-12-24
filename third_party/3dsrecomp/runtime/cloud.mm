@@ -1,7 +1,7 @@
 // Cloud saves: each device uploads its save of each game to an S3-compatible bucket (Backblaze B2, Cloudflare R2,
 // MinIO, AWS), and a game's launch uses the newest save of that game any device uploaded.
 //
-// - One object per device and game: [<folder>/]<title id>/<device id>.3dssave, the save (savedata/ and extdata/ of
+// - One object per device and game: [<folder>/]<title id>/<device id>.WiiUsave, the save (savedata/ and extdata/ of
 //   <save dir>/<title id>/) as a tar. A device only writes its own, so two devices never overwrite each other's
 //   save. Its metadata (x-amz-meta-nx-*) says which device it is from, when it was saved, which game files (a hash
 //   of code.bin) and the tar's SHA-256, checked when it's downloaded.
@@ -151,7 +151,7 @@ static bool parse_conn(std::string s, Conn *c, std::string *why) {
 // The application key's secret: the Keychain on iOS (this app's own, not synced to iCloud), else an owner-only file
 #if TARGET_OS_IPHONE
 static NSMutableDictionary *kc_query(const std::string &kid) {
-    return [@{(id)kSecClass: (id)kSecClassGenericPassword, (id)kSecAttrService: @"3dsrecomp cloud saves",
+    return [@{(id)kSecClass: (id)kSecClassGenericPassword, (id)kSecAttrService: @"WiiUrecomp cloud saves",
               (id)kSecAttrAccount: @(kid.c_str())} mutableCopy];
 }
 static std::string secret_get(const std::string &kid) {
@@ -484,7 +484,7 @@ static std::string device_name() {
     const char *e = getenv("RECOMP_CLOUD_DEVICE");
     return e && *e ? std::string(e) : cfg().device;
 }
-static std::string slot_key(const Conn &c, const std::string &game) { return game_prefix(c, game) + device_id() + ".3dssave"; }
+static std::string slot_key(const Conn &c, const std::string &game) { return game_prefix(c, game) + device_id() + ".WiiUsave"; }
 
 // The game's slots, each with its metadata (one HEAD each: a few devices)
 static bool list_slots(const Conn &c, const std::string &game, std::vector<Slot> *out, std::string *why) {
@@ -495,7 +495,7 @@ static bool list_slots(const Conn &c, const std::string &game, std::vector<Slot>
         Slot s;
         s.key = s3::xml_one(item, "Key");
         s.size = strtoull(s3::xml_one(item, "Size").c_str(), nullptr, 10);
-        if (s.key.size() < 8 || s.key.compare(s.key.size() - 8, 8, ".3dssave")) continue;
+        if (s.key.size() < 8 || s.key.compare(s.key.size() - 8, 8, ".WiiUsave")) continue;
         Resp h = request(c, "HEAD", s.key, {}, "", {}, 10);
         if (!h.error.empty()) { *why = h.error; return false; }
         size_t slash = s.key.rfind('/');

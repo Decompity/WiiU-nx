@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Runs the recompiler with the same output as on other systems: text files with plain newlines, not Windows' CRLF, so the C is byte for byte what WSL's run writes.
-Run from third_party/3dsrecomp with the arguments of tools.recomp.gen."""
+Run from third_party/WiiUrecomp with the arguments of tools.recomp.gen."""
 import builtins
 import runpy
 import sys

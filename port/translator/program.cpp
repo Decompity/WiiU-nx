@@ -468,7 +468,7 @@ void Program::find_entries(u32 text_size) {
     }
 }
 
-// build3ds.py's mod_entries: the functions in code a mod added, which calls from the game's code don't all lead to
+// buildWiiU.py's mod_entries: the functions in code a mod added, which calls from the game's code don't all lead to
 void Program::added_entries(const Range &r) {
     const auto word = [&](u32 a) {
         u32 v;

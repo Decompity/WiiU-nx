@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """
-CIA to Decrypted .3DS Converter
-Converts Nintendo 3DS CIA dumps into clean, fully decrypted .3ds (CCI) ROMs.
+CIA to Decrypted .WiiU Converter
+Converts Nintendo WiiU CIA dumps into clean, fully decrypted .WiiU (CCI) ROMs.
 Supports FW 9.6+ SeedDB titles and older titles alike.
 
-The builder's copy of the user's converter: makerom -ciatocci, then pyctr decrypts every partition in place with the keys in ~/.3ds
+The builder's copy of the user's converter: makerom -ciatocci, then pyctr decrypts every partition in place with the keys in ~/.WiiU
 (boot9.bin, seeddb.bin). Changed from the original only in where it looks for makerom (bin/ beside this file) and in having the in-place
-decryption as a function of its own, decrypt_in_place, which the builder also runs on encrypted .3ds dumps.
+decryption as a function of its own, decrypt_in_place, which the builder also runs on encrypted .WiiU dumps.
 """
 
 import sys
@@ -42,7 +42,7 @@ def clean_game_name(filename):
     """
     Cleans dump names like:
     '0004000000F00800 game M3 (CTR-P-ABCE) (v2.4.0) (U).legit.cia'
-    into: 'game M3.3ds'
+    into: 'game M3.WiiU'
     """
     base = os.path.basename(filename)
     name = re.sub(r"\.cia$", "", base, flags=re.IGNORECASE)
@@ -58,19 +58,19 @@ def clean_game_name(filename):
     name = re.sub(r"\s+", " ", name).strip()
     if not name:
         name = os.path.splitext(base)[0]
-    return name + ".3ds"
+    return name + ".WiiU"
 
-def decrypt_in_place(out_3ds_path):
+def decrypt_in_place(out_WiiU_path):
     """Step 2: full in-place partition decryption with pyctr (supporting SeedDB & 7.x/9.x keys)"""
     print("[2/3] Decrypting partitions (ExeFS, RomFS, ExHeader)...")
     try:
-        with CCIReader(out_3ds_path) as cci:
+        with CCIReader(out_WiiU_path) as cci:
             parts_to_decrypt = []
             for p_idx, ncch in cci.contents.items():
                 region = cci.sections[p_idx]
                 parts_to_decrypt.append((p_idx, region.offset, region.size, ncch.open_raw_section(NCCHSection.FullDecrypted)))
 
-            with open(out_3ds_path, "r+b") as out_f:
+            with open(out_WiiU_path, "r+b") as out_f:
                 for p_idx, offset, size, stream in parts_to_decrypt:
                     size_mb = size // (1024 * 1024)
                     print(f"  -> Decrypting Partition {p_idx} ({size_mb} MB)...")
@@ -89,11 +89,11 @@ def decrypt_in_place(out_3ds_path):
         return False
     return True
 
-def verify(out_3ds_path):
+def verify(out_WiiU_path):
     """Step 3: verification"""
     print("[3/3] Verifying decrypted ROM integrity...")
     try:
-        with CCIReader(out_3ds_path) as cci:
+        with CCIReader(out_WiiU_path) as cci:
             ncch = cci.contents[0]
             with ncch.exefs.open(".code") as cf:
                 code_header = cf.read(16)
@@ -109,7 +109,7 @@ def verify(out_3ds_path):
         print(f"[!] Verification warning: {e}")
         return False
 
-def convert_and_decrypt(cia_path, out_3ds_path=None, makerom_path=None):
+def convert_and_decrypt(cia_path, out_WiiU_path=None, makerom_path=None):
     cia_path = os.path.abspath(cia_path)
     if not os.path.isfile(cia_path):
         print(f"[!] File not found: {cia_path}")
@@ -121,24 +121,24 @@ def convert_and_decrypt(cia_path, out_3ds_path=None, makerom_path=None):
         print("[!] makerom.exe not found! Please place makerom.exe beside this script or install to PATH.")
         return False
 
-    if out_3ds_path is None:
+    if out_WiiU_path is None:
         out_dir = os.path.dirname(cia_path)
-        out_3ds_path = os.path.join(out_dir, clean_game_name(cia_path))
+        out_WiiU_path = os.path.join(out_dir, clean_game_name(cia_path))
 
     print(f"\n=======================================================")
     print(f"Input:  {os.path.basename(cia_path)}")
-    print(f"Output: {os.path.basename(out_3ds_path)}")
+    print(f"Output: {os.path.basename(out_WiiU_path)}")
     print(f"=======================================================")
 
     # Step 1: Repackage CIA to CCI container using makerom
-    print("[1/3] Converting CIA container to CCI (.3ds)...")
-    cmd = [makerom_path, "-ciatocci", cia_path, "-o", out_3ds_path, "-target", "p"]
+    print("[1/3] Converting CIA container to CCI (.WiiU)...")
+    cmd = [makerom_path, "-ciatocci", cia_path, "-o", out_WiiU_path, "-target", "p"]
     proc = subprocess.run(cmd, capture_output=True, text=True, creationflags=0x08000000 if os.name == "nt" else 0)
     if proc.returncode != 0:
         print(f"[!] makerom failed: {proc.stderr or proc.stdout}")
         return False
 
-    return decrypt_in_place(out_3ds_path) and verify(out_3ds_path)
+    return decrypt_in_place(out_WiiU_path) and verify(out_WiiU_path)
 
 def main():
     makerom = find_makerom()
@@ -167,8 +167,8 @@ def main():
     if not targets:
         print("No .cia files found to convert.")
         print("Usage:")
-        print("  python cia_to_decrypted_3ds.py [path/to/game.cia ...]")
-        print("  Or drag and drop .cia files onto Convert_CIA_to_Decrypted_3DS.bat")
+        print("  python cia_to_decrypted_WiiU.py [path/to/game.cia ...]")
+        print("  Or drag and drop .cia files onto Convert_CIA_to_Decrypted_WiiU.bat")
         return
 
     print(f"Found {len(targets)} file(s) to process.")

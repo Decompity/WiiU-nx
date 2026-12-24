@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""3ds-nx: the build window in Material Design 3 (Flet). The same work as the classic window (gui.py, Tkinter), which stays as the
-fallback: the requirement checks with their fixes, building a port of your own 3DS game (its update, DLC and a mod too), sending it to
+"""WiiU-nx: the build window in Material Design 3 (Flet). The same work as the classic window (gui.py, Tkinter), which stays as the
+fallback: the requirement checks with their fixes, building a port of your own WiiU game (its update, DLC and a mod too), sending it to
 the console (the SD card in this PC, FTP, or Toronja Transfer), and sharing a game's compiled shaders between your consoles.
 
-    python tools/switch/gui_material.py                      the window (3ds-nx.bat starts it)
+    python tools/switch/gui_material.py                      the window (WiiU-nx.bat starts it)
     python tools/switch/gui_material.py --dry-run [opts]     print the build's command lines from the saved settings, build nothing
     python tools/switch/gui_material.py --screenshot <section> <out.png> [--lang en|es]
                                                              open at a section with example state, save the window as a PNG, exit
@@ -11,7 +11,7 @@ the console (the SD card in this PC, FTP, or Toronja Transfer), and sharing a ga
 
 English by default; Spanish is chosen in Settings (Language / Idioma), and the window changes language right away.
 
-Settings are kept in ~/.3ds-nx/gui.json (shared with the classic window; this one's keys start with m_). Needs flet==0.28.3."""
+Settings are kept in ~/.WiiU-nx/gui.json (shared with the classic window; this one's keys start with m_). Needs flet==0.28.3."""
 import argparse
 import os
 import sys
@@ -22,7 +22,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import gui_core as core  # noqa: E402
 
-SEED = '#00796B'  # a deep teal: the seed every Material colour of the window is made from
+SEED = '#E65100'  # a deep teal: the seed every Material colour of the window is made from
 SECTIONS = ('inicio', 'juego', 'consola', 'tarjeta', 'layouts', 'texturas', 'shaders', 'ajustes', 'ayuda')
 LY_K = 0.625  # the Layouts editor's picture: 1280x720 at this scale
 LY_W, LY_H = 800, 450
@@ -30,8 +30,8 @@ LY_TOP, LY_BOTTOM = '#3B82F6', '#F59E0B'
 
 # ---------------------------------------------------------------- every word the window shows, in English and in Spanish
 STRINGS = {'en': {
-    'app_title': '3ds-nx',
-    'app_tagline': 'Your 3DS games, as homebrew for Switch and Switch 2',
+    'app_title': 'WiiU-nx',
+    'app_tagline': 'Your WiiU games, as homebrew for Switch and Switch 2',
     'nav_inicio': 'Home', 'nav_juego': 'Game', 'nav_consola': 'Console', 'nav_shaders': 'Shaders', 'nav_ajustes': 'Settings',
     'nav_ayuda': 'Help',
     'theme_toggle': 'Change theme (system, light, dark)',
@@ -46,8 +46,8 @@ STRINGS = {'en': {
     'busy': 'Wait for the running task to finish (or cancel it).',
     'step_error': '*** {what}: ended with an error ({code})',
     # home / requirements
-    'home_welcome': 'Welcome to 3ds-nx',
-    'home_intro': ('Turns your own 3DS dumps into native Switch homebrew (NRO) by static recompilation. '
+    'home_welcome': 'Welcome to WiiU-nx',
+    'home_intro': ('Turns your own WiiU dumps into native Switch homebrew (NRO) by static recompilation. '
                    'Three steps: check what is needed here, build your game and send it to the console.'),
     'home_go_game': 'Build a game', 'home_go_console': 'Send to the console',
     'req_title': 'Requirements', 'req_sub': 'What is required goes by the console, renderer and build method chosen in Game. Recommended items are not needed to build, but a game can lose something without them. Optional items are only needed for what their row says.',
@@ -55,7 +55,7 @@ STRINGS = {'en': {
     'req_all_ok': 'Everything needed to build is installed.',
     'req_missing': 'Something required is missing: use the button on its row, then "Check again".',
     'req_for': 'for {use}', 'req_optional': 'Optional', 'req_required': 'Required', 'req_recommended': 'Recommended',
-    'req_dump_note': 'The dump can be encrypted if you have boot9.bin and seeddb.bin from your 3DS (Settings); if not, decrypt it first with GodMode9.',
+    'req_dump_note': 'The dump can be encrypted if you have boot9.bin and seeddb.bin from your WiiU (Settings); if not, decrypt it first with GodMode9.',
     'req_decrypt_page': 'Dump decryptor',
     'req_ok_count': '{ok} of {n} ready',
     'ounce_confirm_title': 'Install ounce-devkit',
@@ -63,14 +63,14 @@ STRINGS = {'en': {
                       'repository and signing key to devkitPro\'s pacman, and installs libounce, ouncevk and libkaihen.\n\nContinue?'),
     'continue': 'Continue', 'close': 'Close', 'ok': 'OK',
     'need_dkp_first': 'Install devkitPro first: its installer brings the console for the packages.',
-    'sysarc_pick': 'The 0004009b folder GodMode9 copied from your 3DS (or Azahar\'s user folder)',
+    'sysarc_pick': 'The 0004009b folder GodMode9 copied from your WiiU (or Azahar\'s user folder)',
     'sysarc_task': 'System files', 'installing': 'Installing {what}',
-    'gm9_pick': "Your 3DS's SD card (the GodMode9 script goes to its gm9/scripts)", 'gm9_task': 'GodMode9 script',
+    'gm9_pick': "Your WiiU's SD card (the GodMode9 script goes to its gm9/scripts)", 'gm9_task': 'GodMode9 script',
     # game
     'game_title': 'Build a game', 'game_sub': 'Your own dump, or a game already extracted in games/<name>.',
     'game_card': 'Your game', 'game_card_sub': 'Its name and icon come from the dump itself.',
     'game_pick_dump': 'Choose dump…', 'game_pick_folder': 'Choose extracted folder…',
-    'game_none': 'No game chosen', 'game_none_hint': 'A .3ds, .cci, .cia, .cxi or .app of your own, or a games/<name> folder.',
+    'game_none': 'No game chosen', 'game_none_hint': 'A .WiiU, .cci, .cia, .cxi or .app of your own, or a games/<name> folder.',
     'game_reading': 'Reading the game…',
     'game_short': 'Short name', 'game_short_hint': 'lowercase, digits or _',
     'game_kind_dump': 'Dump', 'game_kind_folder': 'Extracted folder', 'game_encrypted': 'Encrypted', 'game_extracted': 'Already extracted',
@@ -103,15 +103,15 @@ STRINGS = {'en': {
     'start_title': 'Start screen',
     'start_banner': 'The 3D banner',
     'start_icon': "The game's icon",
-    'start_desc': ("What the screen before the game shows, as a 3DS's HOME Menu: the game's 3D banner, moving, or its icon on a plate of "
+    'start_desc': ("What the screen before the game shows, as a WiiU's HOME Menu: the game's 3D banner, moving, or its icon on a plate of "
                    "glass. The banner's jingle plays with either. Both are on the card: the game's menu (Advanced) changes it later."),
     'loads_title': 'Loads',
-    'loads_3ds': 'As on a 3DS',
+    'loads_WiiU': 'As on a WiiU',
     'loads_2x': '2x',
     'loads_4x': '4x',
     'loads_max': 'Fastest',
     'loads_desc': ("How long the game's loads take until the player chooses on the console (the screen before the game, or the game's "
-                   "menu, Advanced). As on a 3DS is how the game was made for; a game that loads while it plays may misbehave with the "
+                   "menu, Advanced). As on a WiiU is how the game was made for; a game that loads while it plays may misbehave with the "
                    "faster ones."),
     'fps60_title': 'Frames in between',
     'fps60_off': 'Off', 'fps60_30': '30 fps, drops filled', 'fps60_30all': '30 fps, forced', 'fps60_on': '60 fps, from 30',
@@ -134,8 +134,8 @@ STRINGS = {'en': {
                   'The game already does it: for one that has 16:9 in its own options, or from a mod. It is built in: build the game again '
                   'after changing it.'),
     'wide_warn': 'A wider picture can show graphical glitches, mostly at the sides.',
-    'wide_switch': '16:9 patch for this game (adds the two 16:9 layouts)', 'wide_yes': '3ds-nx has a patch for this game: it is on unless you turn it off.', 'wide_other': '3ds-nx has a patch for this game, but for another version of it.',
-    'wide_no': '3ds-nx has no patch for this game: you can add your own.', 'wide_pick': 'Choose patch…', 'wide_mine': 'Your patch: {name}',
+    'wide_switch': '16:9 patch for this game (adds the two 16:9 layouts)', 'wide_yes': 'WiiU-nx has a patch for this game: it is on unless you turn it off.', 'wide_other': 'WiiU-nx has a patch for this game, but for another version of it.',
+    'wide_no': 'WiiU-nx has no patch for this game: you can add your own.', 'wide_pick': 'Choose patch…', 'wide_mine': 'Your patch: {name}',
     'wide_need': 'Choose your 16:9 patch first.', 'wide_need_game': 'Choose a game to see whether there is a patch for it.',
     'renderer_s2_note': 'On Switch 2 the game has both renderers: drako3d (deko3d\'s twin, the default) and OpenGL. Its start screen chooses.',
     'shaders_title': 'Shaders',
@@ -163,14 +163,14 @@ STRINGS = {'en': {
     'learn_step': 'Reading the console\'s notes',
     'learn_title': 'When a game closes by itself',
     'learn_text': ('A game can reach code the translation did not find. It then closes, and writes that address to the SD card '
-                   '(3ds-nx/saves/<title ID>/missing_functions.txt).\n\nThis button reads that list through the connection chosen '
+                   '(WiiU-nx/saves/<title ID>/missing_functions.txt).\n\nThis button reads that list through the connection chosen '
                    'in Console (the card in this PC, FTP or Toronja Transfer) and adds it to the game. Then press Build: only what '
                    'changed is compiled, so it takes a few minutes, and send the port again. Your save is kept.\n\n'
                    'With the card in this PC, Build reads the list by itself.'),
     'learn_go': 'Read from the console',
     'learn_new': '{n} new addresses added. Press Build, then send the port again.',
     'learn_known': 'Nothing new: every address the console noted is already in the game. If it still closes, build with Advanced > Log on Detailed in the in-game menu and report it with the log.',
-    'learn_none': 'The console has noted no missing code for this game. If it closed, the cause is another: see its log (3ds-nx/saves/<title ID>/log.txt).',
+    'learn_none': 'The console has noted no missing code for this game. If it closed, the cause is another: see its log (WiiU-nx/saves/<title ID>/log.txt).',
     'learn_auto': 'the console noted missing code: {n} new addresses added to this build',
     'q_add': 'Add to queue', 'q_added': '{name} added to the queue', 'q_title': 'Build queue',
     'q_sub': 'Games built one after another, each with the options it had when it was added.',
@@ -194,7 +194,7 @@ STRINGS = {'en': {
     'phase_gen': 'Recompiling the game to C', 'phase_runtime': 'Building the runtime', 'phase_game': 'Building the game code',
     'phase_link': 'Making the NRO', 'phase_shaders': 'Compiling the shaders', 'phase_ready': 'Preparing the folder for the SD',
     'phase_extract': 'Extracting the dump', 'phase_entries': 'Finding entries',
-    'ready_title': 'Ready for the card', 'ready_desc': 'Paste the switch and 3ds-nx folders from here onto the root of the SD, or send them from here.',
+    'ready_title': 'Ready for the card', 'ready_desc': 'Paste the switch and WiiU-nx folders from here onto the root of the SD, or send them from here.',
     'ready_open': 'Open folder', 'ready_copy': 'Copy to the SD…', 'ready_send': 'Send to the console…', 'ready_nsp': 'NSP forwarder',
     'ready_shaders': '{n} game shaders compiled',
     'nsp_missing': 'The NSP needs: {what}. Get it in Home.',
@@ -205,8 +205,8 @@ STRINGS = {'en': {
     # console
     'console_title': 'Send to the console', 'console_sub': 'The SD card in this PC, FTP, Toronja Transfer or a local folder.',
     'conn_title': 'Connection', 'conn_sd': 'SD card', 'conn_ftp': 'FTP', 'conn_ttx': 'Toronja Transfer', 'conn_folder': 'Local folder',
-    'conn_folder_desc': ('Any folder on this PC: the port goes there with the card\'s folders (switch/3ds-nx/ with the NRO, '
-                         '3ds-nx/games/, 3ds-nx/textures/, 3ds-nx/nsp/...), ready to copy onto the card\'s root whenever you like.'),
+    'conn_folder_desc': ('Any folder on this PC: the port goes there with the card\'s folders (switch/WiiU-nx/ with the NRO, '
+                         'WiiU-nx/games/, WiiU-nx/textures/, WiiU-nx/nsp/...), ready to copy onto the card\'s root whenever you like.'),
     'conn_folder_pick': 'Choose folder…', 'conn_folder_none': 'No folder chosen',
     'conn_sd_desc': 'The console\'s card in a reader on this PC: the fastest.',
     'conn_ftp_desc': 'ftpd or sys-ftpd open on the console (port 5000 by default).',
@@ -222,7 +222,7 @@ STRINGS = {'en': {
     'send_progress': '{file} · {done} of {total}', 'send_done': '{n} files, {size}: sent to {where}.',
     'send_finish': 'On the console: Homebrew Menu (open a game holding R to run it as an application) or the installed NSP.',
     'gamelog_title': 'The game on the console', 'gamelog_tid': 'Title ID', 'gamelog_read': 'Read the game\'s log',
-    'gamelog_desc': 'sdmc:/3ds-nx/saves/<title id>/log.txt, the last 200 lines, into the log.',
+    'gamelog_desc': 'sdmc:/WiiU-nx/saves/<title id>/log.txt, the last 200 lines, into the log.',
     'gamelog_need_tid': 'Enter the title ID (16 hex digits).',
     'sv_title': 'Saves on the console', 'sv_sub': 'Each game has 9 save slots, chosen on the screen before it starts. Back them up, '
     'bring them back, copy one slot into another or delete one.',
@@ -244,12 +244,12 @@ STRINGS = {'en': {
     'sh_title': 'Shaders', 'sh_sub': 'Share them between your consoles: what one compiled, the other doesn\'t have to compile.',
     'sh_note': ('Only between your own consoles: the vertex shaders are translations of the game\'s own code. '
                 'Everyone makes their own with their copy of the game.'),
-    'sh_export_title': 'Export from a console', 'sh_export_desc': 'A game\'s shaders (from its /3ds-nx/cache/<title id> folder) into a .3dsnx-shaders file.',
+    'sh_export_title': 'Export from a console', 'sh_export_desc': 'A game\'s shaders (from its /WiiU-nx/cache/<title id> folder) into a .WiiUnx-shaders file.',
     'sh_game': 'Game', 'sh_tid': 'Title ID', 'sh_scan': 'Look on the console', 'sh_scan_found': '{n} games with shaders on the console.',
     'sh_scan_none': 'The console has no shaders for any game yet.',
     'sh_export': 'Export…', 'sh_import_title': 'Import to a console',
-    'sh_import_desc': 'A .3dsnx-shaders file, added to what the game already has (close the game first).',
-    'sh_file': '.3dsnx-shaders file', 'sh_import': 'Import', 'sh_need_file': 'Choose the .3dsnx-shaders file.',
+    'sh_import_desc': 'A .WiiUnx-shaders file, added to what the game already has (close the game first).',
+    'sh_file': '.WiiUnx-shaders file', 'sh_import': 'Import', 'sh_need_file': 'Choose the .WiiUnx-shaders file.',
     'sh_sync_title': 'Compile the new shaders',
     'sh_sync_desc': ('The ones the game asked for on the console and didn\'t have yet: they are fetched, compiled here and sent back. '
                      'The next time you open the game it uses them. For Switch and Switch 2, by SD card or FTP.'),
@@ -258,14 +258,14 @@ STRINGS = {'en': {
     'sh_deko_only': ('For deko3d (Switch) and drako3d (Switch 2). Each console\'s shaders only work on its own kind, so a file from a Switch '
                      'is for another Switch, and one from a Switch 2 for another Switch 2. OpenGL keeps its own cache, which is not shared.'),
     'sh_count': '{n} shaders', 'sh_file_info': 'For {game} ({tid}): {n} shaders.',
-    'sh_file_bad': 'This is not a shader file from 3ds-nx: {err}', 'sh_target': 'Add them to',
+    'sh_file_bad': 'This is not a shader file from WiiU-nx: {err}', 'sh_target': 'Add them to',
     'sh_target_note': 'Another region of the same game can take them too: pick it here.',
     # the games on the card
     'nav_tarjeta': 'SD games',
-    'sg_title': 'Games on the card', 'sg_sub': 'Add cheats, mods, textures, layouts and shaders to any game there: the ones built here, and the ones Toronja Loader plays straight from their .3ds or .cia.',
+    'sg_title': 'Games on the card', 'sg_sub': 'Add cheats, mods, textures, layouts and shaders to any game there: the ones built here, and the ones Toronja Loader plays straight from their .WiiU or .cia.',
     'sg_list': 'Games', 'sg_list_desc': 'Everything goes to the card: nothing is built. Close the game first.',
     'sg_read': 'Find games', 'sg_reading': 'Looking for games', 'sg_not_read': 'Press "Find games" to see what the card has.',
-    'sg_empty': 'No games on that card. Toronja Loader\'s go in 3ds-nx/roms (.3ds, .cia); the ones built here are sent from Console.',
+    'sg_empty': 'No games on that card. Toronja Loader\'s go in WiiU-nx/roms (.WiiU, .cia); the ones built here are sent from Console.',
     'sg_pc': 'Built here', 'sg_direct': 'Toronja Loader', 'sg_new': 'Not opened yet', 'sg_cheats': '{n} cheats', 'sg_layouts': '{n} layouts', 'sg_textures': 'Textures',
     'sg_textures_of': 'Textures: {name}', 'sg_always': 'Mod always on', 'sg_update': 'Update', 'sg_dlc': 'DLC',
     'sg_file': 'Add file…', 'sg_dir': 'Add folder…', 'sg_file_tip': 'Cheats (.txt), a layouts.txt, or a mod or texture pack (.zip, .7z, .rar): it goes where it belongs.',
@@ -278,7 +278,7 @@ STRINGS = {'en': {
     'sg_wide_done': '16:9 is on, with its two layouts.', 'sg_wide_off': '16:9 is off.', 'sg_mod_done': 'Done. It counts from the next start.',
     'sg_first': 'Choose the card or the console above, then find its games.', 'sg_found': '{n} games on the card.',
     'sg_shaders': 'Shaders', 'sg_shaders_tip': ('Every shader the game\'s files show, compiled on this PC into the game\'s pack on the card, as a port '
-                                             'built here carries them. It takes minutes. An encrypted game needs your 3DS\'s keys on this PC.'),
+                                             'built here carries them. It takes minutes. An encrypted game needs your WiiU\'s keys on this PC.'),
     'sg_step_shaders': 'Compiling the shaders of {name}', 'sg_shaders_done': 'Shaders compiled and added to the game\'s pack on the card.',
     # your own screen layouts
     'nav_layouts': 'Layouts',
@@ -313,9 +313,9 @@ STRINGS = {'en': {
     # texture packs
     'nav_texturas': 'Textures',
     'tx_title': 'Texture mods', 'tx_sub': 'Citra or Azahar texture packs: sent once, then turned on or off without building again.',
-    'tx_note': ('The packs you send are kept in the card\'s 3ds-nx-mods folder. Turning one on moves it to '
-                '3ds-nx/textures/<title id>, where the game reads it; one active pack per game (turning on another sends the previous one back '
-                'to 3ds-nx-mods). They show with the OpenGL (GPU) renderer. Close the game before changing them.'),
+    'tx_note': ('The packs you send are kept in the card\'s WiiU-nx-mods folder. Turning one on moves it to '
+                'WiiU-nx/textures/<title id>, where the game reads it; one active pack per game (turning on another sends the previous one back '
+                'to WiiU-nx-mods). They show with the OpenGL (GPU) renderer. Close the game before changing them.'),
     'tx_add_title': 'Add a pack', 'tx_add_desc': 'A .zip, .7z or .rar, or its already unpacked folder.',
     'tx_pick_file': 'Archive…', 'tx_pick_dir': 'Folder…', 'tx_pick_title': 'Choose the texture pack',
     'tx_none': 'No pack chosen.', 'tx_reading': 'Checking the mod…',
@@ -349,18 +349,18 @@ STRINGS = {'en': {
     # settings
     'set_title': 'Settings', 'set_sub': 'Paths, appearance, language and the default choices.',
     'set_paths': 'Paths', 'set_dkp': 'devkitPro', 'set_games': 'Games folder', 'set_keys': 'Your console\'s prod.keys (for the NSP)',
-    'set_3ds_keys': 'Your 3DS\'s keys (boot9.bin, seeddb.bin) for encrypted dumps', 'set_hbp': 'hacBrewPack', 'set_hbl': 'nx-hbloader',
+    'set_WiiU_keys': 'Your WiiU\'s keys (boot9.bin, seeddb.bin) for encrypted dumps', 'set_hbp': 'hacBrewPack', 'set_hbl': 'nx-hbloader',
     'set_work': 'Work folder', 'set_keys_note': 'The keys stay where they are: only hacBrewPack and the decryptor read them.',
     'set_look': 'Appearance', 'set_theme': 'Theme', 'theme_system': 'System', 'theme_light': 'Light', 'theme_dark': 'Dark',
     'set_lang': 'Language / Idioma', 'set_lang_desc': 'The window\'s language. It changes right away.',
     'set_defaults': 'Defaults', 'set_classic': 'Open the classic window', 'set_classic_desc': 'The previous window (Tkinter), with the same settings.',
-    'set_saved': 'Changes are saved by themselves in ~/.3ds-nx/gui.json.',
+    'set_saved': 'Changes are saved by themselves in ~/.WiiU-nx/gui.json.',
     # help
     'help_title': 'Help', 'help_sub': 'A short guide and about.',
     'help_steps_title': 'How to use it',
     'help_steps': [
         ('Requirements', 'In Home, install whatever has a ✕ (devkitPro and its Switch packages). Optional items are only needed for what they say.'),
-        ('Your game', 'In Game, choose your dump (.3ds, .cci, .cia, .cxi, .app). If its update or DLC are in the same folder, they are found by themselves.'),
+        ('Your game', 'In Game, choose your dump (.WiiU, .cci, .cia, .cxi, .app). If its update or DLC are in the same folder, they are found by themselves.'),
         ('Build', 'Choose the console and renderer and press "Build". The first time takes a while: the game is translated to C and built in full.'),
         ('To the console', 'Copy the ready folder to the SD, or send it by FTP or Toronja Transfer from Console. Open it in the Homebrew Menu.'),
     ],
@@ -368,20 +368,20 @@ STRINGS = {'en': {
     'help_faq': [
         ('Which renderer should I choose?', 'Both: the game starts with deko3d, the fastest and the best choice; OpenGL is there for a game that has problems or does not start with deko3d.'),
         ('Why does it stutter the first time?', 'A shader the game\'s files don\'t show is compiled on the console the first time it appears; then it is kept.'),
-        ('Does the game stop at the start?', 'It may be missing the 3DS system files (font, Mii): import them in Home.'),
+        ('Does the game stop at the start?', 'It may be missing the WiiU system files (font, Mii): import them in Home.'),
         ('Does the game close by itself later on?', 'It may have reached code the translation did not find. In Game, press "Crashed on the console?", then Build and send it again.'),
         ('Are my keys or games uploaded anywhere?', 'No. Everything stays on this PC and your console.'),
     ],
     'help_about_title': 'About',
-    'help_about': ('3ds-nx turns your own 3DS games into native Switch homebrew by static recompilation. It includes no games '
+    'help_about': ('WiiU-nx turns your own WiiU games into native Switch homebrew by static recompilation. It includes no games '
                    'and no keys: everything it builds comes from your dumps.'),
     'help_classic': 'Classic window',
     # dialogs
-    'pick_dump_title': 'Choose your 3DS dump', 'pick_folder_title': 'Choose the extracted game\'s folder (games/<name>)',
+    'pick_dump_title': 'Choose your WiiU dump', 'pick_folder_title': 'Choose the extracted game\'s folder (games/<name>)',
     'save_shaders_title': 'Save the shaders', 'pick_shaders_title': 'Choose the shaders file',
 }, 'es': {
-    'app_title': '3ds-nx',
-    'app_tagline': 'Tus juegos de 3DS, como homebrew para Switch y Switch 2',
+    'app_title': 'WiiU-nx',
+    'app_tagline': 'Tus juegos de WiiU, como homebrew para Switch y Switch 2',
     'nav_inicio': 'Inicio', 'nav_juego': 'Juego', 'nav_consola': 'Consola', 'nav_shaders': 'Shaders', 'nav_ajustes': 'Ajustes',
     'nav_ayuda': 'Ayuda',
     'theme_toggle': 'Cambiar tema (sistema, claro, oscuro)',
@@ -396,8 +396,8 @@ STRINGS = {'en': {
     'busy': 'Espera a que termine lo que está corriendo (o cancélalo).',
     'step_error': '*** {what}: terminó con error ({code})',
     # home / requirements
-    'home_welcome': 'Bienvenido a 3ds-nx',
-    'home_intro': ('Convierte tus propios dumps de 3DS en homebrew nativo para Switch (NRO) por recompilación estática. '
+    'home_welcome': 'Bienvenido a WiiU-nx',
+    'home_intro': ('Convierte tus propios dumps de WiiU en homebrew nativo para Switch (NRO) por recompilación estática. '
                    'Tres pasos: revisa lo que hace falta aquí, compila tu juego y envíalo a la consola.'),
     'home_go_game': 'Compilar un juego', 'home_go_console': 'Enviar a la consola',
     'req_title': 'Requisitos', 'req_sub': 'Lo obligatorio depende de la consola, el renderer y el método de compilación elegidos en Juego. Lo recomendado no hace falta para compilar, pero sin ello un juego puede perder algo. Lo opcional solo hace falta para lo que dice su fila.',
@@ -405,7 +405,7 @@ STRINGS = {'en': {
     'req_all_ok': 'Todo lo necesario para compilar está instalado.',
     'req_missing': 'Falta algo necesario: usa el botón de su fila y luego «Volver a revisar».',
     'req_for': 'para {use}', 'req_optional': 'Opcional', 'req_required': 'Obligatorio', 'req_recommended': 'Recomendado',
-    'req_dump_note': 'El dump puede estar cifrado si tienes boot9.bin y seeddb.bin de tu 3DS (Ajustes); si no, descífralo antes con GodMode9.',
+    'req_dump_note': 'El dump puede estar cifrado si tienes boot9.bin y seeddb.bin de tu WiiU (Ajustes); si no, descífralo antes con GodMode9.',
     'req_decrypt_page': 'Descifrador de dumps',
     'req_ok_count': '{ok} de {n} listos',
     'ounce_confirm_title': 'Instalar ounce-devkit',
@@ -413,14 +413,14 @@ STRINGS = {'en': {
                       'repositorio de paquetes y su llave de firma al pacman de devkitPro, e instala libounce, ouncevk y libkaihen.\n\n¿Continuar?'),
     'continue': 'Continuar', 'close': 'Cerrar', 'ok': 'Aceptar',
     'need_dkp_first': 'Primero instala devkitPro: su instalador trae la consola para los paquetes.',
-    'sysarc_pick': 'La carpeta 0004009b que GodMode9 copió de tu 3DS (o la carpeta de usuario de Azahar)',
+    'sysarc_pick': 'La carpeta 0004009b que GodMode9 copió de tu WiiU (o la carpeta de usuario de Azahar)',
     'sysarc_task': 'Archivos de sistema', 'installing': 'Instalando {what}',
-    'gm9_pick': 'La SD de tu 3DS (el script de GodMode9 va a su gm9/scripts)', 'gm9_task': 'Script de GodMode9',
+    'gm9_pick': 'La SD de tu WiiU (el script de GodMode9 va a su gm9/scripts)', 'gm9_task': 'Script de GodMode9',
     # game
     'game_title': 'Compilar un juego', 'game_sub': 'Tu propio dump, o un juego ya extraído en games/<nombre>.',
     'game_card': 'Tu juego', 'game_card_sub': 'Su nombre e ícono salen del propio dump.',
     'game_pick_dump': 'Elegir dump…', 'game_pick_folder': 'Elegir carpeta extraída…',
-    'game_none': 'Ningún juego elegido', 'game_none_hint': 'Un .3ds, .cci, .cia, .cxi o .app tuyo, o una carpeta games/<nombre>.',
+    'game_none': 'Ningún juego elegido', 'game_none_hint': 'Un .WiiU, .cci, .cia, .cxi o .app tuyo, o una carpeta games/<nombre>.',
     'game_reading': 'Leyendo el juego…',
     'game_short': 'Nombre corto', 'game_short_hint': 'minúsculas, números o _',
     'game_kind_dump': 'Dump', 'game_kind_folder': 'Carpeta extraída', 'game_encrypted': 'Cifrado', 'game_extracted': 'Ya extraído',
@@ -453,16 +453,16 @@ STRINGS = {'en': {
     'start_title': 'Pantalla de inicio',
     'start_banner': 'El banner 3D',
     'start_icon': 'El ícono del juego',
-    'start_desc': ('Lo que muestra la pantalla antes del juego, como el menú HOME de un 3DS: el banner 3D del juego, en movimiento, o su '
+    'start_desc': ('Lo que muestra la pantalla antes del juego, como el menú HOME de un WiiU: el banner 3D del juego, en movimiento, o su '
                    'ícono sobre una placa de vidrio. El audio del banner suena con cualquiera. Ambos van en la tarjeta: el menú del juego '
                    '(Avanzado) lo cambia después.'),
     'loads_title': 'Cargas',
-    'loads_3ds': 'Como en un 3DS',
+    'loads_WiiU': 'Como en un WiiU',
     'loads_2x': '2x',
     'loads_4x': '4x',
     'loads_max': 'Lo más rápido',
     'loads_desc': ('Cuánto tardan las cargas del juego hasta que el jugador elija en la consola (la pantalla antes del juego, o el menú '
-                   'del juego, Avanzado). Como en un 3DS es como se hizo el juego; uno que carga mientras se juega puede fallar con las '
+                   'del juego, Avanzado). Como en un WiiU es como se hizo el juego; uno que carga mientras se juega puede fallar con las '
                    'más rápidas.'),
     'fps60_title': 'Cuadros intermedios',
     'fps60_off': 'Apagado', 'fps60_30': '30 fps, sin bajones', 'fps60_30all': '30 fps, forzado', 'fps60_on': '60 fps, desde 30',
@@ -480,8 +480,8 @@ STRINGS = {'en': {
                   '.bps del código, o el mod que lo trae. El juego ya lo hace: para uno que tiene 16:9 en sus opciones o por un mod. Va '
                   'dentro del juego: vuelve a compilarlo después de cambiarlo.'),
     'wide_warn': 'Una imagen más ancha puede mostrar glitches gráficos, sobre todo a los lados.',
-    'wide_switch': 'Parche 16:9 para este juego (agrega los dos layouts 16:9)', 'wide_yes': '3ds-nx tiene un parche para este juego: va activo a menos que lo apagues.', 'wide_other': '3ds-nx tiene un parche para este juego, pero es para otra versión.',
-    'wide_no': '3ds-nx no tiene parche para este juego: puedes agregar el tuyo.', 'wide_pick': 'Elegir parche…', 'wide_mine': 'Tu parche: {name}',
+    'wide_switch': 'Parche 16:9 para este juego (agrega los dos layouts 16:9)', 'wide_yes': 'WiiU-nx tiene un parche para este juego: va activo a menos que lo apagues.', 'wide_other': 'WiiU-nx tiene un parche para este juego, pero es para otra versión.',
+    'wide_no': 'WiiU-nx no tiene parche para este juego: puedes agregar el tuyo.', 'wide_pick': 'Elegir parche…', 'wide_mine': 'Tu parche: {name}',
     'wide_need': 'Elige primero tu parche 16:9.', 'wide_need_game': 'Elige un juego para ver si hay un parche para él.',
     'fsr_title': 'FSR 1',
     'fsr_off': 'Apagado', 'fsr_light': 'Ligero', 'fsr_on': 'Completo', 'fsr_sharp': 'Completo, más nítido',
@@ -514,14 +514,14 @@ STRINGS = {'en': {
     'learn_step': 'Leyendo lo que anotó la consola',
     'learn_title': 'Cuando un juego se cierra solo',
     'learn_text': ('Un juego puede llegar a código que la traducción no encontró. Entonces se cierra y anota esa dirección en la SD '
-                   '(3ds-nx/saves/<title ID>/missing_functions.txt).\n\nEste botón lee esa lista por la conexión elegida en Consola '
+                   '(WiiU-nx/saves/<title ID>/missing_functions.txt).\n\nEste botón lee esa lista por la conexión elegida en Consola '
                    '(la tarjeta en esta PC, FTP o Toronja Transfer) y la agrega al juego. Luego pulsa Compilar: solo se compila lo que '
                    'cambió, así que tarda unos minutos, y envía el port de nuevo. Tu partida se conserva.\n\n'
                    'Con la tarjeta en esta PC, Compilar lee la lista por sí solo.'),
     'learn_go': 'Leer de la consola',
     'learn_new': 'Se agregaron {n} direcciones nuevas. Pulsa Compilar y envía el port de nuevo.',
     'learn_known': 'Nada nuevo: todo lo que anotó la consola ya está en el juego. Si se sigue cerrando, pon Avanzadas > Log en Detallado en el menú del juego y repórtalo con el log.',
-    'learn_none': 'La consola no ha anotado código faltante para este juego. Si se cerró, la causa es otra: revisa su log (3ds-nx/saves/<title ID>/log.txt).',
+    'learn_none': 'La consola no ha anotado código faltante para este juego. Si se cerró, la causa es otra: revisa su log (WiiU-nx/saves/<title ID>/log.txt).',
     'learn_auto': 'la consola anotó código faltante: {n} direcciones nuevas agregadas a esta compilación',
     'q_add': 'Agregar a la cola', 'q_added': '{name} se agregó a la cola', 'q_title': 'Cola de compilación',
     'q_sub': 'Juegos compilados uno tras otro, cada uno con las opciones que tenía al agregarlo.',
@@ -545,7 +545,7 @@ STRINGS = {'en': {
     'phase_gen': 'Recompilando el juego a C', 'phase_runtime': 'Compilando el runtime', 'phase_game': 'Compilando el código del juego',
     'phase_link': 'Creando el NRO', 'phase_shaders': 'Compilando los shaders', 'phase_ready': 'Preparando la carpeta para la SD',
     'phase_extract': 'Extrayendo el dump', 'phase_entries': 'Buscando entradas',
-    'ready_title': 'Listo para la tarjeta', 'ready_desc': 'Pega las carpetas switch y 3ds-nx de aquí en la raíz de la SD, o envíalas desde aquí.',
+    'ready_title': 'Listo para la tarjeta', 'ready_desc': 'Pega las carpetas switch y WiiU-nx de aquí en la raíz de la SD, o envíalas desde aquí.',
     'ready_open': 'Abrir carpeta', 'ready_copy': 'Copiar a la SD…', 'ready_send': 'Enviar a la consola…', 'ready_nsp': 'Forwarder NSP',
     'ready_shaders': '{n} shaders del juego compilados',
     'nsp_missing': 'Para el NSP falta: {what}. Consíguelo en Inicio.',
@@ -556,8 +556,8 @@ STRINGS = {'en': {
     # console
     'console_title': 'Enviar a la consola', 'console_sub': 'La tarjeta SD en esta PC, FTP, Toronja Transfer o una carpeta local.',
     'conn_title': 'Conexión', 'conn_sd': 'Tarjeta SD', 'conn_ftp': 'FTP', 'conn_ttx': 'Toronja Transfer', 'conn_folder': 'Carpeta local',
-    'conn_folder_desc': ('Una carpeta cualquiera de esta PC: el port queda ahí con las carpetas de la tarjeta (switch/3ds-nx/ con el NRO, '
-                         '3ds-nx/games/, 3ds-nx/textures/, 3ds-nx/nsp/...), listo para copiar a la raíz de la tarjeta cuando quieras.'),
+    'conn_folder_desc': ('Una carpeta cualquiera de esta PC: el port queda ahí con las carpetas de la tarjeta (switch/WiiU-nx/ con el NRO, '
+                         'WiiU-nx/games/, WiiU-nx/textures/, WiiU-nx/nsp/...), listo para copiar a la raíz de la tarjeta cuando quieras.'),
     'conn_folder_pick': 'Elegir carpeta…', 'conn_folder_none': 'Ninguna carpeta elegida',
     'conn_sd_desc': 'La tarjeta de la consola en un lector de esta PC: lo más rápido.',
     'conn_ftp_desc': 'ftpd o sys-ftpd abierto en la consola (puerto 5000 por defecto).',
@@ -573,7 +573,7 @@ STRINGS = {'en': {
     'send_progress': '{file} · {done} de {total}', 'send_done': '{n} archivos, {size}: enviado a {where}.',
     'send_finish': 'En la consola: Homebrew Menu (abre un juego con R para entrar como aplicación) o el NSP instalado.',
     'gamelog_title': 'El juego en la consola', 'gamelog_tid': 'Title ID', 'gamelog_read': 'Leer el log del juego',
-    'gamelog_desc': 'sdmc:/3ds-nx/saves/<title id>/log.txt, las últimas 200 líneas, al registro.',
+    'gamelog_desc': 'sdmc:/WiiU-nx/saves/<title id>/log.txt, las últimas 200 líneas, al registro.',
     'gamelog_need_tid': 'Escribe el title ID (16 cifras hexadecimales).',
     'sv_title': 'Partidas en la consola', 'sv_sub': 'Cada juego tiene 9 slots de guardado, que se eligen en la pantalla previa al juego. '
     'Respáldalos, regrésalos, copia un slot a otro o borra uno.',
@@ -595,12 +595,12 @@ STRINGS = {'en': {
     'sh_title': 'Shaders', 'sh_sub': 'Compártelos entre tus consolas: lo que una compiló, la otra ya no lo tiene que compilar.',
     'sh_note': ('Solo entre tus propias consolas: los vertex shaders son traducciones del código del propio juego. '
                 'Cada persona prepara los suyos con su copia del juego.'),
-    'sh_export_title': 'Exportar de una consola', 'sh_export_desc': 'Los shaders de un juego (de su carpeta /3ds-nx/cache/<title id>) a un archivo .3dsnx-shaders.',
+    'sh_export_title': 'Exportar de una consola', 'sh_export_desc': 'Los shaders de un juego (de su carpeta /WiiU-nx/cache/<title id>) a un archivo .WiiUnx-shaders.',
     'sh_game': 'Juego', 'sh_tid': 'Title ID', 'sh_scan': 'Buscar en la consola', 'sh_scan_found': '{n} juegos con shaders en la consola.',
     'sh_scan_none': 'La consola no tiene shaders de ningún juego todavía.',
     'sh_export': 'Exportar…', 'sh_import_title': 'Importar a una consola',
-    'sh_import_desc': 'Un archivo .3dsnx-shaders, añadido a lo que el juego ya tenga (cierra el juego antes).',
-    'sh_file': 'Archivo .3dsnx-shaders', 'sh_import': 'Importar', 'sh_need_file': 'Elige el archivo .3dsnx-shaders.',
+    'sh_import_desc': 'Un archivo .WiiUnx-shaders, añadido a lo que el juego ya tenga (cierra el juego antes).',
+    'sh_file': 'Archivo .WiiUnx-shaders', 'sh_import': 'Importar', 'sh_need_file': 'Elige el archivo .WiiUnx-shaders.',
     'sh_sync_title': 'Compilar los shaders nuevos',
     'sh_sync_desc': ('Los que el juego pidió en la consola y aún no tenía: se traen, se compilan aquí y se devuelven. '
                      'La próxima vez que abras el juego ya los usa. Para Switch y Switch 2, por tarjeta SD o FTP.'),
@@ -609,14 +609,14 @@ STRINGS = {'en': {
     'sh_deko_only': ('Para deko3d (Switch) y drako3d (Switch 2). Los shaders de cada consola solo sirven en las de su tipo: un archivo de una '
                      'Switch es para otra Switch, y uno de una Switch 2 para otra Switch 2. OpenGL tiene su propia caché, que no se comparte.'),
     'sh_count': '{n} shaders', 'sh_file_info': 'Para {game} ({tid}): {n} shaders.',
-    'sh_file_bad': 'No es un archivo de shaders de 3ds-nx: {err}', 'sh_target': 'Añadirlos a',
+    'sh_file_bad': 'No es un archivo de shaders de WiiU-nx: {err}', 'sh_target': 'Añadirlos a',
     'sh_target_note': 'Otra región del mismo juego también puede usarlos: elígela aquí.',
     # the games on the card
     'nav_tarjeta': 'Juegos SD',
-    'sg_title': 'Juegos en la tarjeta', 'sg_sub': 'Agrega trucos, mods, texturas, layouts y shaders a cualquier juego de ahí: los compilados aquí, y los que Toronja Loader abre directo de su .3ds o .cia.',
+    'sg_title': 'Juegos en la tarjeta', 'sg_sub': 'Agrega trucos, mods, texturas, layouts y shaders a cualquier juego de ahí: los compilados aquí, y los que Toronja Loader abre directo de su .WiiU o .cia.',
     'sg_list': 'Juegos', 'sg_list_desc': 'Todo va a la tarjeta: no se compila nada. Cierra antes el juego.',
     'sg_read': 'Buscar juegos', 'sg_reading': 'Buscando juegos', 'sg_not_read': 'Pulsa «Buscar juegos» para ver lo que tiene la tarjeta.',
-    'sg_empty': 'No hay juegos en esa tarjeta. Los de Toronja Loader van en 3ds-nx/roms (.3ds, .cia); los compilados aquí se envían desde Consola.',
+    'sg_empty': 'No hay juegos en esa tarjeta. Los de Toronja Loader van en WiiU-nx/roms (.WiiU, .cia); los compilados aquí se envían desde Consola.',
     'sg_pc': 'Compilado aquí', 'sg_direct': 'Toronja Loader', 'sg_new': 'Sin abrir todavía', 'sg_cheats': '{n} trucos', 'sg_layouts': '{n} layouts', 'sg_textures': 'Texturas',
     'sg_textures_of': 'Texturas: {name}', 'sg_always': 'Mod siempre activo', 'sg_update': 'Actualización', 'sg_dlc': 'DLC',
     'sg_file': 'Agregar archivo…', 'sg_dir': 'Agregar carpeta…', 'sg_file_tip': 'Trucos (.txt), un layouts.txt, o un mod o pack de texturas (.zip, .7z, .rar): va a donde corresponde.',
@@ -629,7 +629,7 @@ STRINGS = {'en': {
     'sg_wide_done': '16:9 activado, con sus dos layouts.', 'sg_wide_off': '16:9 desactivado.', 'sg_mod_done': 'Listo. Cuenta desde el próximo inicio.',
     'sg_first': 'Elige arriba la tarjeta o la consola y busca sus juegos.', 'sg_found': '{n} juegos en la tarjeta.',
     'sg_shaders': 'Shaders', 'sg_shaders_tip': ('Todos los shaders que muestran los archivos del juego, compilados en esta PC y agregados al pack del juego en la '
-                                             'tarjeta, como los trae un port compilado aquí. Tarda minutos. Un juego cifrado necesita las claves de tu 3DS en esta PC.'),
+                                             'tarjeta, como los trae un port compilado aquí. Tarda minutos. Un juego cifrado necesita las claves de tu WiiU en esta PC.'),
     'sg_step_shaders': 'Compilando los shaders de {name}', 'sg_shaders_done': 'Shaders compilados y agregados al pack del juego en la tarjeta.',
     # your own screen layouts
     'nav_layouts': 'Layouts',
@@ -664,9 +664,9 @@ STRINGS = {'en': {
     # texture packs
     'nav_texturas': 'Texturas',
     'tx_title': 'Mods de texturas', 'tx_sub': 'Packs de texturas de Citra o Azahar: se envían una vez y se activan o desactivan sin volver a compilar.',
-    'tx_note': ('Los packs que envías quedan guardados en la carpeta 3ds-nx-mods de la tarjeta. Al activar uno se mueve a '
-                '3ds-nx/textures/<title id>, de donde lo lee el juego; un pack activo por juego (al activar otro, el anterior regresa a '
-                '3ds-nx-mods). Se ven con el renderizado OpenGL (GPU). Cierra el juego antes de cambiarlos.'),
+    'tx_note': ('Los packs que envías quedan guardados en la carpeta WiiU-nx-mods de la tarjeta. Al activar uno se mueve a '
+                'WiiU-nx/textures/<title id>, de donde lo lee el juego; un pack activo por juego (al activar otro, el anterior regresa a '
+                'WiiU-nx-mods). Se ven con el renderizado OpenGL (GPU). Cierra el juego antes de cambiarlos.'),
     'tx_add_title': 'Agregar un pack', 'tx_add_desc': 'Un .zip, .7z o .rar, o su carpeta ya descomprimida.',
     'tx_pick_file': 'Archivo…', 'tx_pick_dir': 'Carpeta…', 'tx_pick_title': 'Elige el pack de texturas',
     'tx_none': 'Ningún pack elegido.', 'tx_reading': 'Revisando el mod…',
@@ -700,18 +700,18 @@ STRINGS = {'en': {
     # settings
     'set_title': 'Ajustes', 'set_sub': 'Rutas, apariencia, idioma y lo que se elige por defecto.',
     'set_paths': 'Rutas', 'set_dkp': 'devkitPro', 'set_games': 'Carpeta de juegos', 'set_keys': 'prod.keys de tu consola (para el NSP)',
-    'set_3ds_keys': 'Llaves de tu 3DS (boot9.bin, seeddb.bin) para dumps cifrados', 'set_hbp': 'hacBrewPack', 'set_hbl': 'nx-hbloader',
+    'set_WiiU_keys': 'Llaves de tu WiiU (boot9.bin, seeddb.bin) para dumps cifrados', 'set_hbp': 'hacBrewPack', 'set_hbl': 'nx-hbloader',
     'set_work': 'Carpeta de trabajo', 'set_keys_note': 'Las llaves se quedan donde están: solo las leen hacBrewPack y el descifrador.',
     'set_look': 'Apariencia', 'set_theme': 'Tema', 'theme_system': 'Sistema', 'theme_light': 'Claro', 'theme_dark': 'Oscuro',
     'set_lang': 'Language / Idioma', 'set_lang_desc': 'El idioma de la ventana. Cambia en el momento.',
     'set_defaults': 'Por defecto', 'set_classic': 'Abrir la ventana clásica', 'set_classic_desc': 'La ventana de antes (Tkinter), con los mismos ajustes.',
-    'set_saved': 'Los cambios se guardan solos en ~/.3ds-nx/gui.json.',
+    'set_saved': 'Los cambios se guardan solos en ~/.WiiU-nx/gui.json.',
     # help
     'help_title': 'Ayuda', 'help_sub': 'Guía corta y acerca de.',
     'help_steps_title': 'Cómo se usa',
     'help_steps': [
         ('Requisitos', 'En Inicio, instala lo que tenga una ✕ (devkitPro y sus paquetes de Switch). Lo opcional solo hace falta para lo que dice.'),
-        ('Tu juego', 'En Juego, elige tu dump (.3ds, .cci, .cia, .cxi, .app). Si su actualización o DLC están en la misma carpeta, se encuentran solos.'),
+        ('Tu juego', 'En Juego, elige tu dump (.WiiU, .cci, .cia, .cxi, .app). Si su actualización o DLC están en la misma carpeta, se encuentran solos.'),
         ('Compilar', 'Elige consola y renderizador y pulsa «Compilar». La primera vez tarda: el juego se traduce a C y se compila entero.'),
         ('A la consola', 'Copia la carpeta lista a la SD, o envíala por FTP o Toronja Transfer desde Consola. Ábrelo en el Homebrew Menu.'),
     ],
@@ -719,16 +719,16 @@ STRINGS = {'en': {
     'help_faq': [
         ('¿Qué renderizador elijo?', 'Ambos: el juego arranca con deko3d, el más rápido y la mejor opción; OpenGL queda para un juego que tenga problemas o no arranque con deko3d.'),
         ('¿Por qué tironea la primera vez?', 'Un shader que los archivos del juego no muestran se compila en la consola la primera vez que aparece; queda guardado.'),
-        ('¿El juego se detiene al empezar?', 'Puede que le falten los archivos de sistema del 3DS (fuente, Mii): impórtalos en Inicio.'),
+        ('¿El juego se detiene al empezar?', 'Puede que le falten los archivos de sistema del WiiU (fuente, Mii): impórtalos en Inicio.'),
         ('¿El juego se cierra solo más adelante?', 'Puede haber llegado a código que la traducción no encontró. En Juego pulsa «¿Se cerró en la consola?», luego Compilar y envíalo de nuevo.'),
         ('¿Se suben mis llaves o juegos a algún lado?', 'No. Todo se queda en esta PC y en tu consola.'),
     ],
     'help_about_title': 'Acerca de',
-    'help_about': ('3ds-nx convierte tus propios juegos de 3DS en homebrew nativo para Switch por recompilación estática. No incluye juegos '
+    'help_about': ('WiiU-nx convierte tus propios juegos de WiiU en homebrew nativo para Switch por recompilación estática. No incluye juegos '
                    'ni llaves: todo lo que compila sale de tus dumps.'),
     'help_classic': 'Ventana clásica',
     # dialogs
-    'pick_dump_title': 'Elige tu dump de 3DS', 'pick_folder_title': 'Elige la carpeta del juego extraído (games/<nombre>)',
+    'pick_dump_title': 'Elige tu dump de WiiU', 'pick_folder_title': 'Elige la carpeta del juego extraído (games/<nombre>)',
     'save_shaders_title': 'Guardar los shaders', 'pick_shaders_title': 'Elige el archivo de shaders',
 }}
 LANGS = (('en', 'English'), ('es', 'Español'))
@@ -748,7 +748,7 @@ FPS60_CHOICES = (('0', 'fps60_off'), ('4', 'fps60_30'), ('5', 'fps60_30all'), ('
 FSR_CHOICES = (('0', 'fsr_off'), ('3', 'fsr_light'), ('1', 'fsr_on'), ('2', 'fsr_sharp'))
 METHOD_CHOICES = (('fast', 'method_fast'), ('a64', 'method_a64'), ('gcc', 'method_gcc'))
 WIDE_CHOICES = (('off', 'wide_off'), ('included', 'wide_included'), ('own', 'wide_own'), ('layouts', 'wide_layouts'))
-LOADS_CHOICES = (('0', 'loads_3ds'), ('1', 'loads_2x'), ('2', 'loads_4x'), ('3', 'loads_max'))
+LOADS_CHOICES = (('0', 'loads_WiiU'), ('1', 'loads_2x'), ('2', 'loads_4x'), ('3', 'loads_max'))
 
 
 def t(key, **kw):
@@ -757,7 +757,7 @@ def t(key, **kw):
 
 
 def open_classic_window():
-    """the classic window (gui.py, Tkinter): what 3ds-nx.bat falls back on when this one can't start"""
+    """the classic window (gui.py, Tkinter): what WiiU-nx.bat falls back on when this one can't start"""
     import subprocess
     exe = sys.executable
     if os.name == 'nt' and exe.lower().endswith('python.exe') and os.path.isfile(exe[:-10] + 'pythonw.exe'):
@@ -886,9 +886,9 @@ class App:
         self.rail = ft.NavigationRail(
             selected_index=0, label_type=ft.NavigationRailLabelType.ALL, min_width=92, min_extended_width=210, group_alignment=-0.9,
             leading=ft.Container(ft.Column([
-                ft.Container(ft.Text('3DS', size=13, weight=ft.FontWeight.W_800, color=ft.Colors.ON_PRIMARY), width=48, height=48,
+                ft.Container(ft.Text('WiiU', size=13, weight=ft.FontWeight.W_800, color=ft.Colors.ON_PRIMARY), width=48, height=48,
                              border_radius=14, bgcolor=ft.Colors.PRIMARY, alignment=ft.alignment.center),
-                ft.Text('3ds-nx', size=12, weight=ft.FontWeight.W_600)], spacing=4, horizontal_alignment=ft.CrossAxisAlignment.CENTER),
+                ft.Text('WiiU-nx', size=12, weight=ft.FontWeight.W_600)], spacing=4, horizontal_alignment=ft.CrossAxisAlignment.CENTER),
                 padding=ft.padding.only(top=16, bottom=12)),
             trailing=ft.Container(self.theme_btn, padding=ft.padding.only(top=16)),
             destinations=[ft.NavigationRailDestination(icon=icons[k][0], selected_icon=icons[k][1], label=t('nav_' + k)) for k in SECTIONS],
@@ -1256,7 +1256,7 @@ class App:
                 ft.Row([ft.FilledButton(t('home_go_game'), icon=ft.Icons.VIDEOGAME_ASSET, on_click=lambda e: self.show('juego')),
                         ft.OutlinedButton(t('home_go_console'), icon=ft.Icons.SEND_TO_MOBILE_OUTLINED, on_click=lambda e: self.show('consola'))],
                        spacing=10)], spacing=10, expand=True),
-            ft.Container(ft.Row([badge('3DS', ft.Colors.PRIMARY, ft.Colors.ON_PRIMARY),
+            ft.Container(ft.Row([badge('WiiU', ft.Colors.PRIMARY, ft.Colors.ON_PRIMARY),
                                  ft.Icon(ft.Icons.ARROW_FORWARD_ROUNDED, size=28, color=ft.Colors.ON_PRIMARY_CONTAINER),
                                  badge('NX', ft.Colors.TERTIARY, ft.Colors.ON_TERTIARY)], spacing=10, tight=True),
                          padding=ft.padding.only(left=20))],
@@ -1405,7 +1405,7 @@ class App:
             ft.Row([self.g_icon, ft.Column([self.g_name, self.g_sub, self.g_chips, self.g_path], spacing=5, expand=True)], spacing=18,
                    vertical_alignment=ft.CrossAxisAlignment.START),
             ft.Row([ft.FilledTonalButton(t('game_pick_dump'), icon=ft.Icons.INSERT_DRIVE_FILE_OUTLINED,
-                                         on_click=lambda e: self.pick_file(self.set_source, t('pick_dump_title'), ['3ds', 'cci', 'cia', 'cxi', 'app'])),
+                                         on_click=lambda e: self.pick_file(self.set_source, t('pick_dump_title'), ['WiiU', 'cci', 'cia', 'cxi', 'app'])),
                     ft.OutlinedButton(t('game_pick_folder'), icon=ft.Icons.FOLDER_OPEN_OUTLINED,
                                       on_click=lambda e: self.pick_dir(self.set_source, t('pick_folder_title'))),
                     ft.Container(expand=True), self.g_short], spacing=10, vertical_alignment=ft.CrossAxisAlignment.START)],
@@ -1420,7 +1420,7 @@ class App:
             sub = soft('', size=12)
             btn = ft.TextButton(t('extra_pick'), icon=ft.Icons.FOLDER_OPEN_OUTLINED,
                                 on_click=lambda e, k=kind: self.pick_file(lambda p, k=k: self.set_extra(k, p), t('extra_' + k),
-                                                                          ['cia', '3ds', 'cci', 'cxi', 'app']))
+                                                                          ['cia', 'WiiU', 'cci', 'cxi', 'app']))
             self.ex_rows[kind] = (sw, name, sub, btn)
             rows.append(ft.Row([ft.Icon(ft.Icons.SYSTEM_UPDATE_ALT if kind == 'update' else ft.Icons.EXTENSION_OUTLINED, size=20,
                                         color=ft.Colors.ON_SURFACE_VARIANT),
@@ -1503,7 +1503,7 @@ class App:
         self.wide_btn = ft.TextButton(t('wide_pick'), icon=ft.Icons.FOLDER_ZIP_OUTLINED,
                                       on_click=lambda e: self.pick_file(self.wide_own, t('wide_own'), sorted(set(core.MOD_EXTS) | {'ips', 'bps'})))
         self.wide_has = soft('', size=12.5)
-        # (a game 3ds-nx has a patch for starts with it on: a switch in plain sight to turn it off)
+        # (a game WiiU-nx has a patch for starts with it on: a switch in plain sight to turn it off)
         self.wide_sw = ft.Switch(label=t('wide_switch'), value=False, visible=False,
                                  on_change=lambda e: self.wide_changed('included' if e.control.value else 'off'))
         self.wide_note = ft.Container(note(t('wide_warn'), ft.Icons.WARNING_AMBER_ROUNDED, ft.Colors.AMBER), visible=False)
@@ -1627,7 +1627,7 @@ class App:
             self.later()
 
         def read():
-            info = core.game_info(path, self.s.get('m_3ds_keys'))
+            info = core.game_info(path, self.s.get('m_WiiU_keys'))
             found = core.nearby_extras(path) if info['kind'] == 'dump' and not info['error'] else {}
             self.game, self.extras = info, found
             self.wide_read()
@@ -1874,7 +1874,7 @@ class App:
                        or (update and not os.path.isfile(os.path.join(game_dir, 'update_title.bin')))
                        or (dlc and not os.path.isfile(os.path.join(game_dir, 'dlc_contents.bin'))))
             if extract:
-                steps.append((t('step_extract'), 'proc', (core.extract_argv(src, game_dir, update, dlc, mods, s.get('m_3ds_keys')),
+                steps.append((t('step_extract'), 'proc', (core.extract_argv(src, game_dir, update, dlc, mods, s.get('m_WiiU_keys')),
                                                           None, t('phase_extract'))))
         elif mods or core.mods_marker(game_dir, 'card_mods.txt'):
             if core.mods_marker(game_dir, 'card_mods.txt') != mods or s.get('m_reextract'):
@@ -2536,7 +2536,7 @@ class App:
         extra = []
         nsp = core.nsp_for(self.work_dir(), name)
         if nsp and self.s.get('m_nsp', True):
-            extra.append((nsp, f'/3ds-nx/nsp/{name}.nsp'))
+            extra.append((nsp, f'/WiiU-nx/nsp/{name}.nsp'))
 
         def go(task):
             link = core.open_link(kind, s)
@@ -2582,7 +2582,7 @@ class App:
             ft.Row([ft.OutlinedButton(t('sh_scan'), icon=ft.Icons.TRAVEL_EXPLORE, on_click=lambda e: self.sh_scan(conn)), ft.Container(expand=True),
                     ft.FilledButton(t('sh_export'), icon=ft.Icons.DOWNLOAD, on_click=lambda e: self.sh_export(conn))])],
             icon=ft.Icons.DOWNLOAD_OUTLINED, subtitle=t('sh_export_desc'))
-        file_row, self.sh_file = self.path_field(t('sh_file'), 'm_sh_file', 'file', ['3dsnx-shaders'], on_set=lambda p: self.sh_file_picked(p))
+        file_row, self.sh_file = self.path_field(t('sh_file'), 'm_sh_file', 'file', ['WiiUnx-shaders'], on_set=lambda p: self.sh_file_picked(p))
         self.sh_file_info = soft('', size=13)
         self.sh_target = ft.Dropdown(label=t('sh_target'), dense=True, expand=True, text_size=13, options=[])
         self.sh_file_picked(self.sh_file.value, quiet=True)
@@ -2666,10 +2666,10 @@ class App:
                 finally:
                     link.close()
             self.run_task(t('step_export'), [(t('step_export'), 'fn', go)])
-        self.pick_file(save, t('save_shaders_title'), ['3dsnx-shaders'], save_name=tid + core.SHARE_EXT)
+        self.pick_file(save, t('save_shaders_title'), ['WiiUnx-shaders'], save_name=tid + core.SHARE_EXT)
 
     def sh_file_picked(self, path, quiet=False):
-        """a .3dsnx-shaders file chosen: which game it is for and how many it holds, and that game as the one to add them to"""
+        """a .WiiUnx-shaders file chosen: which game it is for and how many it holds, and that game as the one to add them to"""
         import dk_shaders
         known = self.sh_known()
         tid = None
@@ -3220,7 +3220,7 @@ class App:
             return
         what = t('sg_step_shaders', name=self.sg_name(g))
         argv = [sys.executable, '-u', os.path.join(HERE, 'card_games.py'), where, 'shaders', g['tid'], '--else=' + (self.s.get('m_target') or 'switch')]
-        argv += ['--keys=' + self.s['m_3ds_keys']] if self.s.get('m_3ds_keys') else []
+        argv += ['--keys=' + self.s['m_WiiU_keys']] if self.s.get('m_WiiU_keys') else []
         self.run_task(what, [(what, 'proc', (argv, None, what))], on_done=lambda: self.toast(t('sg_shaders_done')))
 
     def sg_mod(self, g, name, on):
@@ -3304,7 +3304,7 @@ class App:
                             bgcolor=ft.Colors.TERTIARY_CONTAINER)
         if self.shot:  # example state: a made-up pack and console
             hd = core.tr('hd-textures', 'texturas-hd')
-            self.tx_path = f'D:/3DS/mods/{hd}.7z'
+            self.tx_path = f'D:/WiiU/mods/{hd}.7z'
             self.tx_name.value = hd
             self.tx_info = {'tids': [], 'textures': 1624, 'built': True}
             self.tx_state = {EXAMPLE_TID.upper(): {'stored': [core.tr('retro-textures', 'texturas-retro')], 'active': hd},
@@ -3576,7 +3576,7 @@ class App:
     def build_settings(self):
         rows = []
         for key, label, kind, exts in (('devkitpro', 'set_dkp', 'dir', None), ('m_games', 'set_games', 'dir', None),
-                                       ('m_work', 'set_work', 'dir', None), ('m_3ds_keys', 'set_3ds_keys', 'dir', None),
+                                       ('m_work', 'set_work', 'dir', None), ('m_WiiU_keys', 'set_WiiU_keys', 'dir', None),
                                        ('keys', 'set_keys', 'file', ['keys']), ('hacbrewpack', 'set_hbp', 'file', None),
                                        ('hbloader', 'set_hbl', 'dir', None)):
             row, _tf = self.path_field(t(label), key, kind, exts, hint=t('adv_work_hint') if key == 'm_work' else None)
@@ -3798,7 +3798,7 @@ EXAMPLE_TID = '000400000F800100'
 
 
 def example_name():
-    return core.tr('My 3DS game', 'Mi juego de 3DS')
+    return core.tr('My WiiU game', 'Mi juego de WiiU')
 
 
 def example_short():
@@ -3806,7 +3806,7 @@ def example_short():
 
 
 def example_dump():
-    return core.tr('D:/3DS/my-game.3ds', 'D:/3DS/mi-juego.3ds')
+    return core.tr('D:/WiiU/my-game.WiiU', 'D:/WiiU/mi-juego.WiiU')
 
 
 def example_user():
@@ -3815,13 +3815,13 @@ def example_user():
 
 def example_settings():
     return {
-        'devkitpro': 'C:/devkitPro', 'm_games': 'C:/3ds-nx/games', 'm_work': '', 'm_3ds_keys': f'{example_user()}/.3ds',
-        'keys': f'{example_user()}/.3ds-nx/prod.keys', 'hacbrewpack': 'C:/3ds-nx/third_party/nxtools/hacbrewpack.exe',
-        'hbloader': 'C:/3ds-nx/third_party/nxtools/nx-hbloader', 'm_source': example_dump(), 'm_name': example_short(),
-        'm_update': core.tr('D:/3DS/my-game (update).cia', 'D:/3DS/mi-juego (update).cia'), 'm_dlc': '', 'm_mod': '',
+        'devkitpro': 'C:/devkitPro', 'm_games': 'C:/WiiU-nx/games', 'm_work': '', 'm_WiiU_keys': f'{example_user()}/.WiiU',
+        'keys': f'{example_user()}/.WiiU-nx/prod.keys', 'hacbrewpack': 'C:/WiiU-nx/third_party/nxtools/hacbrewpack.exe',
+        'hbloader': 'C:/WiiU-nx/third_party/nxtools/nx-hbloader', 'm_source': example_dump(), 'm_name': example_short(),
+        'm_update': core.tr('D:/WiiU/my-game (update).cia', 'D:/WiiU/mi-juego (update).cia'), 'm_dlc': '', 'm_mod': '',
         'm_target': 'switch', 'm_backend': 'both', 'm_shaders': True, 'm_jobs': os.cpu_count() or 8, 'm_link': 'sd', 'm_sd': 'I:',
         'ftp_host': '192.168.1.20', 'ftp_port': '5000', 'm_ttx_host': '192.168.1.20', 'm_ttx_port': '28302',
-        'm_ready': f'C:/3ds-nx/build_switch/{example_short()}/sd', 'm_log_open': True, 'm_theme': 'system', 'm_sh_file': '',
+        'm_ready': f'C:/WiiU-nx/build_switch/{example_short()}/sd', 'm_log_open': True, 'm_theme': 'system', 'm_sh_file': '',
     }
 
 
@@ -3833,20 +3833,20 @@ def example_requirements():
     return [ok(tr('Python 3.10 or newer', 'Python 3.10 o más nuevo'), tr('everything', 'todo'), sys.version.split()[0]),
             ok('devkitPro (devkitA64)', build, 'C:/devkitPro/devkitA64/bin/aarch64-none-elf-gcc.exe'),
             ok(tr('libnx and switch-tools', 'libnx y switch-tools'), build, 'ok'), ok('switch-mesa, libdrm_nouveau, glad (OpenGL)', build, 'ok'),
-            ok(tr('deko3d and uam (come with 3ds-nx)', 'deko3d y uam (vienen con 3ds-nx)'), tr("the Switch's deko3d renderer", 'el renderer deko3d de Switch'), 'ok'),
+            ok(tr('deko3d and uam (come with WiiU-nx)', 'deko3d y uam (vienen con WiiU-nx)'), tr("the Switch's deko3d renderer", 'el renderer deko3d de Switch'), 'ok'),
             ok(tr('C++ compiler for this PC (g++)', 'Compilador de C++ para esta PC (g++)'), tr("the Fast build method, and deko3d's shaders", 'el método de compilación Rápido, y los shaders de deko3d'),
                'C:/devkitPro/msys2/usr/bin/g++.exe'),
             ok('ounce-devkit' + opt, tr('the Switch 2 NRO', 'el NRO de Switch 2'), 'ok'),
             ok('uam2' + opt, tr("a Switch 2 game's shaders compiled on this PC", 'compilar en esta PC los shaders de un juego de Switch 2'), 'uam2 0.1.0 (Mesa 26.3.0 NAK)'),
             ok('switch-ffmpeg' + tr(' (recommended)', ' (recomendado)'), tr('AAC sound, such as the voices of some games: silent without it', 'el sonido AAC, como las voces de algunos juegos: sin él quedan en silencio'), 'ok'),
             ok('Pillow' + opt, tr("the game's icon", 'el ícono del juego'), 'ok'),
-            ('hacBrewPack' + opt, nsp, False, 'C:/3ds-nx/third_party/nxtools/hacbrewpack.exe',
+            ('hacBrewPack' + opt, nsp, False, 'C:/WiiU-nx/third_party/nxtools/hacbrewpack.exe',
              [(tr('How to get it', 'Cómo obtenerlo'), ('none',)), (pick, ('none',)), (tr('Page', 'Página'), ('url', ''))]),
-            ok('nx-hbloader' + opt, nsp, 'C:/3ds-nx/third_party/nxtools/nx-hbloader'),
-            (tr("Your console's prod.keys", 'prod.keys de tu consola') + opt, nsp, False, f'{example_user()}/.3ds-nx/prod.keys',
+            ok('nx-hbloader' + opt, nsp, 'C:/WiiU-nx/third_party/nxtools/nx-hbloader'),
+            (tr("Your console's prod.keys", 'prod.keys de tu consola') + opt, nsp, False, f'{example_user()}/.WiiU-nx/prod.keys',
              [(tr('Get from the console by FTP', 'Traer de la consola por FTP'), ('none',)), (pick, ('none',)), ('Lockpick_RCM', ('url', ''))]),
-            ok(tr('3DS system files', 'Archivos de sistema del 3DS') + tr(' (recommended)', ' (recomendado)'),
-               tr("games that use the 3DS's shared font or Miis: they don't build or stop at their start without them", 'los juegos que usan la fuente compartida o los Mii del 3DS: sin ellos no compilan o se detienen al arrancar'), tr('7 imported', '7 importados'))]
+            ok(tr('WiiU system files', 'Archivos de sistema del WiiU') + tr(' (recommended)', ' (recomendado)'),
+               tr("games that use the WiiU's shared font or Miis: they don't build or stop at their start without them", 'los juegos que usan la fuente compartida o los Mii del WiiU: sin ellos no compilan o se detienen al arrancar'), tr('7 imported', '7 importados'))]
 
 
 def example_drives():
@@ -3864,7 +3864,7 @@ def example_layouts():
 
 
 def example_known():
-    return {EXAMPLE_TID.lower(): (example_name(), ''), '000400000f800200': (core.tr('Another 3DS game', 'Otro juego de 3DS'), ''),
+    return {EXAMPLE_TID.lower(): (example_name(), ''), '000400000f800200': (core.tr('Another WiiU game', 'Otro juego de WiiU'), ''),
             '000400000f800300': (core.tr('A third game', 'Un tercer juego'), '')}
 
 
@@ -3919,14 +3919,14 @@ def apply_example_state(app, section):
     app.s['m_name'] = short
     app.s['m_source'] = example_dump()
     app.extras = {'update': app.s['m_update']}
-    mods = [core.tr('D:/3DS/mods/my-code-mod.7z', 'D:/3DS/mods/mi-mod-de-codigo.7z'), core.tr('D:/3DS/mods/hd-textures.zip', 'D:/3DS/mods/texturas-hd.zip')]
+    mods = [core.tr('D:/WiiU/mods/my-code-mod.7z', 'D:/WiiU/mods/mi-mod-de-codigo.7z'), core.tr('D:/WiiU/mods/hd-textures.zip', 'D:/WiiU/mods/texturas-hd.zip')]
     app.s['m_mods'] = mods
     app.mod_info[(mods[0], EXAMPLE_TID)] = {'ok': True, 'error': '', 'card': [],
                                             'built': ['code.bps', 'exheader', core.tr('3 versions: the one made for your game is used',
                                                                                       '3 versiones: se usa la hecha para tu juego')]}
     app.mod_info[(mods[1], EXAMPLE_TID)] = {'ok': True, 'error': '', 'built': [],
-                                            'card': [core.tr(f'texture pack: 1624 files → 3ds-nx/textures/{EXAMPLE_TID}',
-                                                             f'texture pack: 1624 archivos → 3ds-nx/textures/{EXAMPLE_TID}')]}
+                                            'card': [core.tr(f'texture pack: 1624 files → WiiU-nx/textures/{EXAMPLE_TID}',
+                                                             f'texture pack: 1624 archivos → WiiU-nx/textures/{EXAMPLE_TID}')]}
     app.ready = app.s['m_ready']
     app.last_shaders = (1843, 1843)
     for line in ['=== ' + t('build_what', name=short), '> python -u tools/switch/build_switch.py games/' + short + ' --backend both --target switch',
@@ -3949,7 +3949,7 @@ def apply_example_state(app, section):
         app.st_cancel.visible = True
         app.st_icon.name = ft.Icons.PENDING_OUTLINED
         app.pending.clear()
-        app.status_set(t('send_what', name=short) + '…', t('send_progress', file=f'3ds-nx/games/{short}/romfs.bin', done='412.6 MB', total='689.3 MB'),
+        app.status_set(t('send_what', name=short) + '…', t('send_progress', file=f'WiiU-nx/games/{short}/romfs.bin', done='412.6 MB', total='689.3 MB'),
                        412.6 / 689.3)
     else:
         app.pending.clear()
@@ -4032,7 +4032,7 @@ def dry_run(args):
     class Fake(App):  # the plan alone, without a window
         def __init__(self):
             self.s, self.shot = s, None
-            self.game = core.game_info(s['m_source'], s.get('m_3ds_keys')) if s.get('m_source') and os.path.exists(s['m_source']) else None
+            self.game = core.game_info(s['m_source'], s.get('m_WiiU_keys')) if s.get('m_source') and os.path.exists(s['m_source']) else None
             if self.game and not s.get('m_name'):
                 s['m_name'] = self.game.get('short', '')
     try:
@@ -4087,7 +4087,7 @@ def main():
             if args.size:
                 w, h = (int(x) for x in args.size.lower().split('x'))
                 page.window.width, page.window.height = w, h
-            page.title = f'3ds-nx screenshot {os.getpid()}'
+            page.title = f'WiiU-nx screenshot {os.getpid()}'
             fit_screen(page)
             app.on_resize(None)
             page.update()

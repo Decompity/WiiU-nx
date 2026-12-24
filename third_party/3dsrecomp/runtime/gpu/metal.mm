@@ -624,7 +624,7 @@ void wait_cb(id<MTLCommandBuffer> cb, const char *why, u32 addr) {
 
 // Before writing a target back: the guest memory must still hold what it held when the GPU copy took over. A
 // game that freed a target and reused its memory (heap objects, other buffers) has written it since, and on the
-// 3DS those later CPU writes land on top of what the GPU drew: the guest's bytes win, the GPU copy is dropped.
+// WiiU those later CPU writes land on top of what the GPU drew: the guest's bytes win, the GPU copy is dropped.
 bool guest_kept(GRT &r) {
     if (hash_bytes(pptr(r.addr), rt_bytes(r)) == r.hash) return true;
     static int logged;

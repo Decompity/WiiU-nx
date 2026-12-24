@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """A PICA200 shader disassembler, for reading a program the runtime logged: pica_disasm.py <log> [entry]
 The log holds "[gscode] <word offset> <words...>" and "[gsswz] <offset> <words...>" lines, as a measuring build writes them for a
-geometry shader it runs on the CPU (third_party/3dsrecomp/runtime/gpu/vertex.cpp). Prints from entry (default 0) to the first END."""
+geometry shader it runs on the CPU (third_party/WiiUrecomp/runtime/gpu/vertex.cpp). Prints from entry (default 0) to the first END."""
 import re
 import sys
 

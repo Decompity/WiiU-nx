@@ -23,7 +23,7 @@ const std::string &save_account_dir();  // the player's storage, /vol/save/<pers
 bool save_pending();                     // saved by the game and not flushed yet
 bool save_copy_tree(const std::string &from, const std::string &to);
 extern volatile u32 files_copied;  // by save_copy_tree: the watchdog counts them as work while a game starts
-// a 3DS save packed into the game by the builder, taken in once before it starts (save_storage.cpp)
+// a WiiU save packed into the game by the builder, taken in once before it starts (save_storage.cpp)
 void save_from_content(const std::string &packed, const std::string &save, const std::string &done);
 extern volatile bool settings_due;  // the options menu changed settings.ini's values: the card thread writes the file
 // (input thread) the right stick is held in: the microphone hears blowing
@@ -72,7 +72,7 @@ void profile_this_core();  // console_profile.cpp
 void profile_stop();
 void profile_write();
 void profile_send();  // (net thread) "prof"
-// GamePad touch position -> 3DS bottom-screen pixel, if the touch is on it
+// GamePad touch position -> WiiU bottom-screen pixel, if the touch is on it
 void touch_to_bottom(u16 x, u16 y, bool &touch, u16 &tx, u16 &ty);
 // (input thread) the menu overlay takes input while it is open
 void input_override(u32 &buttons, bool &touch, u16 &tx, u16 &ty);

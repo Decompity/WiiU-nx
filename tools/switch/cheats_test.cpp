@@ -1,6 +1,6 @@
-// A test for the PC of the runtime's cheat codes and memory search (third_party/3dsrecomp/runtime/cheats.cpp), on a memory of its own:
+// A test for the PC of the runtime's cheat codes and memory search (third_party/WiiUrecomp/runtime/cheats.cpp), on a memory of its own:
 //
-//   R=third_party/3dsrecomp/runtime; g++ -std=gnu++20 -O1 -I$R tools/switch/cheats_test.cpp $R/cheats.cpp -o cheats_test && ./cheats_test
+//   R=third_party/WiiUrecomp/runtime; g++ -std=gnu++20 -O1 -I$R tools/switch/cheats_test.cpp $R/cheats.cpp -o cheats_test && ./cheats_test
 #include <cstdarg>
 #include <cstdio>
 #include <cstdlib>

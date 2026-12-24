@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""One image of a PC trial's numbered screen dumps (build3ds.py trial), so a whole run can be seen at a glance: each cell is the top screen
+"""One image of a PC trial's numbered screen dumps (buildWiiU.py trial), so a whole run can be seen at a glance: each cell is the top screen
 over the bottom. trial_sheet.py <shots dir> <out.png> [columns] [first] [last]
 (tools/contact_sheet.py lays out check_ports.py's kept pictures instead: this was its first job, before that one took its name.)"""
 import os

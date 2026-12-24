@@ -17,10 +17,10 @@ struct Settings {
     bool split = false;        // separate windows: the top screen in the main one, the bottom screen in a second
     bool fullscreen2 = false;  // the bottom screen's window
     int geom[4] = {}, geom2[4] = {};  // window positions and sizes (x, y, w, h; w 0: not saved yet)
-    int speed = 100;        // game speed in percent of the 3DS's (VBlank and audio clocks)
+    int speed = 100;        // game speed in percent of the WiiU's (VBlank and audio clocks)
     int volume = 100;       // percent
     bool show_fps = false;  // frame rate counter in the corner
-    s64 clock_offset = 0;   // seconds added to the Mac's clock for the 3DS clock
+    s64 clock_offset = 0;   // seconds added to the Mac's clock for the WiiU clock
     bool auto_backup = true;  // copy the save into backups/ at each launch (the last 5 are kept)
     bool forgive_unsaved = true;  // clear the profile's "unsaved" marks at launch (no scolding after a crash)
     // single-screen layouts

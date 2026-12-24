@@ -2,7 +2,7 @@
 // telling wut's own count of it, a seek to wut's count does nothing, and a full journal cuts a write short until a flush. Cemu shows none of this.
 // Runs inside the contained environment, from /root:
 //   mkdir -p fake/coreinit; touch fake/coreinit/dynload.h fake/coreinit/filesystem.h fake/coreinit/time.h
-//   RT=/project/third_party/3dsrecomp/runtime; clang++-18 -std=c++20 -O1 -g -w -Ifake -I/project/port/wiiu -I/project/port/pc -I$RT -include /project/port/pc/shim.h /project/tools/save_storage_check.cpp -o save_storage_check && ./save_storage_check
+//   RT=/project/third_party/WiiUrecomp/runtime; clang++-18 -std=c++20 -O1 -g -w -Ifake -I/project/port/wiiu -I/project/port/pc -I$RT -include /project/port/pc/shim.h /project/tools/save_storage_check.cpp -o save_storage_check && ./save_storage_check
 #undef NDEBUG
 #include <sys/stat.h>
 #include <unistd.h>

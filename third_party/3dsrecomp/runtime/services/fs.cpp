@@ -159,7 +159,7 @@ static LowPath read_path(u32 type, u32 size, u32 ptr) {
 }
 
 static std::string sanitize(const std::string &s) {
-    // resolve . and .. (homebrew passes paths like /3ds/../rom.nes), never leaving the archive folder
+    // resolve . and .. (homebrew passes paths like /WiiU/../rom.nes), never leaving the archive folder
     std::vector<std::string> parts;
     for (const auto &part : fsys::path(s)) {
         std::string q = part.string();
@@ -252,8 +252,8 @@ struct RomfsPatch { u64 at; u8 bytes[16]; };
 static std::vector<RomfsPatch> romfs_patches;
 // RECOMP_ROMFS_REPLACE="<path>=<host file>,...": serve a host file in place of a RomFS file (for mods and tests).
 // Its data is placed past the end of the image, where reads are redirected to the host file.
-// RECOMP_MODS_DIR (the port sets it, e.g. sdmc:/3ds-nx/mods): <dir>/<title id>/romfs/<path> replaces that file of the RomFS the same
-// way, as Luma3DS's LayeredFS does (names matched without regard to case); one the update's RomFS has, in that one (update_layer).
+// RECOMP_MODS_DIR (the port sets it, e.g. sdmc:/WiiU-nx/mods): <dir>/<title id>/romfs/<path> replaces that file of the RomFS the same
+// way, as LumaWiiU's LayeredFS does (names matched without regard to case); one the update's RomFS has, in that one (update_layer).
 // A host file is opened when the game reads it, and only a few are kept open (romfs_extra_read).
 struct RomfsExtra {
     u64 off, size;
@@ -660,14 +660,14 @@ static void log_romfs_read(u64 off) {
     }
 }
 
-// A RomFS read takes as long as on a 3DS (the game card's latency and speed, as measured for Citra on an old 3DS
+// A RomFS read takes as long as on a WiiU (the game card's latency and speed, as measured for Citra on an old WiiU
 // and a 2DS: 94 ns per byte + 0.58 ms, at least 0.66 ms): the reading thread sleeps that long after the reply.
 // Games load in the background and expect the rest of the frame to go on meanwhile; an instant read can finish a
 // load before the code that started it has set up for its end (game A: game A's map process cleared
 // its own "ready" flag after a synchronous load, leaving the village's bottom screen blank and untouchable).
 // What the read itself took here (spent_ns) counts towards it: a console's storage is no faster than a game card.
 // RECOMP_FS_DELAY=0 turns it off.
-// Fast loads (fs_set_fast_loads, the game's option): 0 as on a 3DS; 1 and 2 the time per byte a half and a quarter of it; 3 only
+// Fast loads (fs_set_fast_loads, the game's option): 0 as on a WiiU; 1 and 2 the time per byte a half and a quarter of it; 3 only
 // the least a read takes (0.66 ms), whatever its size. A read still takes some time in each, so a game that sets up for a load's
 // end after starting it is still in time.
 static std::atomic<int> fast_loads{0};
@@ -678,12 +678,12 @@ static void romfs_read_delay(IPC &ipc, u32 len, u64 spent_ns) {
     static const bool on = !getenv("RECOMP_FS_DELAY") || atoi(getenv("RECOMP_FS_DELAY")) != 0;
     const int level = fast_loads;
     const u64 per_byte = level >= 3 ? 0 : (u64)len * 94 >> level;
-    const u64 on_a_3ds = std::max<u64>(per_byte + 582778, 663124);
+    const u64 on_a_WiiU = std::max<u64>(per_byte + 582778, 663124);
     romfs_bytes += len;
-    if (on && spent_ns < on_a_3ds) romfs_waited_ns += on_a_3ds - spent_ns, sleep_current(on_a_3ds - spent_ns, *ipc.lk);
+    if (on && spent_ns < on_a_WiiU) romfs_waited_ns += on_a_WiiU - spent_ns, sleep_current(on_a_WiiU - spent_ns, *ipc.lk);
 }
 
-// Making or deleting a whole save takes a 3DS a moment, and the thread that asked waits meanwhile. Answered at once, a game that does it in
+// Making or deleting a whole save takes a WiiU a moment, and the thread that asked waits meanwhile. Answered at once, a game that does it in
 // a thread of its own saw that thread end before the one that started it had gone on: it noted "under way" over the "done" and waited for
 // the end for ever, on its "creating the game data" screen (2026-12-20). The thread sleeps after the reply, as after a read.
 static void save_made_delay(IPC &ipc) {
@@ -757,7 +757,7 @@ struct FileSession : Service {
             u32 len = ipc[3];
             u32 dst = ipc[5];
             s64 n;
-            // Storage can take a long time to answer: the game's other threads run meanwhile, as they do on a 3DS (run_blocked)
+            // Storage can take a long time to answer: the game's other threads run meanwhile, as they do on a WiiU (run_blocked)
             const auto began = std::chrono::steady_clock::now();
             run_blocked(*ipc.lk, [&] {
             if (romfs) {
@@ -954,7 +954,7 @@ static void create_gamecoin(const std::string &dir) {
 // (game T's import, game M3's drivers). Laid out as the games' own Mii library writes it when it's missing, which this
 // matches byte for byte: "CFOG", 100 Mii slots of 0x5C at 0x8, "CFHE" with 3000 empty hidden-Mii entries, a CRC-16 of all of it at 0xC81E
 // (big-endian), then "CFRA" with its own CRC at 0xE4BE. A Mii already there with the same id and console stays where it is, a new one
-// takes the first free place, and each is written naming the place it lies at (page and slot, in its third byte). A 3DS keeps a Mii at
+// takes the first free place, and each is written naming the place it lies at (page and slot, in its third byte). A WiiU keeps a Mii at
 // the place it names, and games find it again by that: game M1 shows no face on a save file whose Mii names a place where the
 // database holds another Mii. So a Mii keeps its place from one start to the next, whatever else the console gains or loses. The
 // player's own is placed first and always gets a place: with all hundred taken by others, the last.
@@ -989,12 +989,12 @@ static void sync_mii_db(const std::string &dir) {
         put_crc(0xC820, 0xE4BE);
     }
     const std::vector<u8> before(db.begin(), db.begin() + 0xC820);
-    // A Mii this port made from the console's own (frontend_switch.cpp names their maker "3dsnxMii") that the console no longer has
+    // A Mii this port made from the console's own (frontend_switch.cpp names their maker "WiiUnxMii") that the console no longer has
     // leaves the database: deleted in the console's Mii editor, or a stock Mii once the player has made one (and the stock Miis of
     // the first build with them, which came with new ids at every start: 12 in the database after two starts, 2026-12-10)
     for (int i = 0; i < 100; i++) {
         u8 *s = &db[8 + i * 0x5C];
-        if (memcmp(s + 0x04, "3dsnxMii", 8)) continue;
+        if (memcmp(s + 0x04, "WiiUnxMii", 8)) continue;
         bool still = false;
         for (const auto &m : miis) still |= !memcmp(s + 0x0C, &m[0x0C], 10);
         if (!still) memset(s, 0, 0x5C);

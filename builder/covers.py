@@ -2,7 +2,7 @@
 With a SteamGridDB key (each user's own, from steamgriddb.com > Preferences > API; the app keeps it in its settings file) a banner and an
 icon come from SteamGridDB, found by the game's name, or by its names in other regions where the site doesn't know this one: those names
 and the key are all it sends there. Without one, or where SteamGridDB has nothing, the cover comes from GameTDB (art.gametdb.com), by the
-four letters at the end of the game's product code (CTR-P-ABCE: ABCE), which are all it sends. GameTDB's list of 3DS games, fetched once for
+four letters at the end of the game's product code (CTR-P-ABCE: ABCE), which are all it sends. GameTDB's list of WiiU games, fetched once for
 all, gives the year a game came out, for the Virtual Console's start-up screens, and its names in other regions. These are the only things
 the builder downloads."""
 import http.client
@@ -16,7 +16,7 @@ import urllib.request
 import zipfile
 from xml.etree import ElementTree
 
-URL = 'https://art.gametdb.com/3ds/coverHQ/{region}/{game}.jpg'
+URL = 'https://art.gametdb.com/WiiU/coverHQ/{region}/{game}.jpg'
 # GameTDB files covers by language; the product code's last letter says where the game was sold
 REGIONS = {'E': ('US', 'EN'), 'P': ('EN', 'FR', 'DE', 'ES', 'IT'), 'J': ('JA',), 'K': ('KO',), 'W': ('ZH',)}
 ANY = ('US', 'EN', 'JA')
@@ -87,17 +87,17 @@ def cover(product, folder):
     return None
 
 
-TDB = 'https://www.gametdb.com/3dstdb.zip'
+TDB = 'https://www.gametdb.com/WiiUtdb.zip'
 # where a game was sold, by the product code's last letter, as the Virtual Console's screens name it ("Released in Europe: 2007")
 PLACES = {'E': 'North America', 'P': 'Europe', 'J': 'Japan', 'K': 'Korea', 'U': 'Australia', 'D': 'Germany', 'F': 'France', 'I': 'Italy', 'S': 'Spain',
           'W': 'Taiwan', 'C': 'China'}
 
 
 def tdb_entries(code, folder, url=TDB):
-    """GameTDB's list of 3DS games (3dstdb.zip, fetched into folder the first time): the entries of this game in every region, those whose
+    """GameTDB's list of WiiU games (WiiUtdb.zip, fetched into folder the first time): the entries of this game in every region, those whose
     code starts with the same three letters (AXYP's: AXYE, AXYJ, AXYP), as (code, element), each element cleared once the next is asked
     for; none if the list can't be had"""
-    path = os.path.join(folder, '3dstdb.zip')
+    path = os.path.join(folder, 'WiiUtdb.zip')
     if not os.path.isfile(path):
         try:
             data = fetch(url)
@@ -125,7 +125,7 @@ def tdb_entries(code, folder, url=TDB):
 
 
 def released(product, folder, url=TDB):
-    """'Released in North America: 2011' for the game of this product code, from GameTDB's list of 3DS games, or '' if the list has no year
+    """'Released in North America: 2011' for the game of this product code, from GameTDB's list of WiiU games, or '' if the list has no year
     for it or can't be had"""
     code = game_code(product)
     if not code:

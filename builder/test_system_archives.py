@@ -16,7 +16,7 @@ def romfs(path, body=b'x' * 64):
 
 
 with tempfile.TemporaryDirectory() as tmp:
-    user = os.path.join(tmp, 'My 3DS files', 'user_directory')
+    user = os.path.join(tmp, 'My WiiU files', 'user_directory')
     title = os.path.join(user, 'nand', dumps.NAND_ID, 'title')
     for tid in dumps.ESSENTIAL_ARCHIVES:
         romfs(os.path.join(title, tid[:8], tid[8:], 'content', '00000000.app.romfs'), tid.encode() * 4)
@@ -27,7 +27,7 @@ with tempfile.TemporaryDirectory() as tmp:
     for pick in (os.path.dirname(user), user, os.path.join(user, 'nand'), os.path.join(user, 'nand', dumps.NAND_ID), title):
         assert dumps.nand_titles(pick) == title, (pick, dumps.nand_titles(pick))
     assert dumps.nand_titles(tmp) is None
-    sd = os.path.join(tmp, 'SD')  # GodMode9's copy of title/0004009b off a 3DS: the user picks that folder, or the one holding it
+    sd = os.path.join(tmp, 'SD')  # GodMode9's copy of title/0004009b off a WiiU: the user picks that folder, or the one holding it
     romfs(os.path.join(sd, '0004009b', '00010202', 'content', '00000000.app.romfs'))
     assert dumps.nand_titles(sd) == sd and dumps.nand_titles(os.path.join(sd, '0004009b')) == sd
     assert dumps.import_system_archives(os.path.join(sd, '0004009b'), os.path.join(tmp, 'from_sd'), tmp) == ['0004009b00010202']

@@ -34,4 +34,4 @@ for variant in ('abi', 'safe'):
     print(f'{variant}: {ratio:.2f} PowerPC instructions per ARM instruction')
     for ipc in (0.7, 1.0, 1.3):
         mips = CLOCK_MHZ * ipc / ratio
-        print(f'  at {ipc} instructions per clock: {mips:.0f} MIPS, {mips / 268:.2f}x an Old 3DS at 268 MIPS, target {"met" if mips >= TARGET_MIPS else "missed"}')
+        print(f'  at {ipc} instructions per clock: {mips:.0f} MIPS, {mips / 268:.2f}x an Old WiiU at 268 MIPS, target {"met" if mips >= TARGET_MIPS else "missed"}')

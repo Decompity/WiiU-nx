@@ -4,10 +4,10 @@
 #include <cstdlib>
 #include <limits>
 #include <vector>
-#include "../third_party/3dsrecomp/runtime/services/misc.cpp"
+#include "../third_party/WiiUrecomp/runtime/services/misc.cpp"
 // Exercise the console live-feed branch with the same synthetic host memory primitives as the IPC test.
 #define __WIIU__
-#include "../third_party/3dsrecomp/runtime/services/hid.cpp"
+#include "../third_party/WiiUrecomp/runtime/services/hid.cpp"
 #undef __WIIU__
 
 static std::vector<u8> memory(0x10000, 0xcc);

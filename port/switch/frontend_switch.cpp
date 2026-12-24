@@ -1,16 +1,16 @@
-// The Switch frontend: start-up, VBlank pacing, the two 3DS screens drawn into a 1280x720 framebuffer, Joy-Con / Pro Controller input,
+// The Switch frontend: start-up, VBlank pacing, the two WiiU screens drawn into a 1280x720 framebuffer, Joy-Con / Pro Controller input,
 // the touch screen as the bottom screen, the console's keyboard applet for the game's keyboard, and the HOME menu.
 //
-// Graphics are the runtime's software rasterizer (gpu/raster.cpp, which has NEON paths for AArch64). The game's 3DS screens come out of
+// Graphics are the runtime's software rasterizer (gpu/raster.cpp, which has NEON paths for AArch64). The game's WiiU screens come out of
 // guest memory, are converted to RGBA here and scaled to the chosen layout.
 //
 // Files on the SD card (RECOMP_GAME_NAME is set by tools/switch/build_switch.py):
-//   sdmc:/switch/3ds-nx/<game>.nro         this program, with the game's recompiled code linked in
-//   sdmc:/3ds-nx/games/<game>/             exheader.bin, code.bin, romfs.bin, exefs/ (the game's files, from your own dump), and
-//                                          system_archives/ (the shared font, Mii data, bad-word list, from your own 3DS)
-//   sdmc:/3ds-nx/saves/<title id>/         saves and log.txt
+//   sdmc:/switch/WiiU-nx/<game>.nro         this program, with the game's recompiled code linked in
+//   sdmc:/WiiU-nx/games/<game>/             exheader.bin, code.bin, romfs.bin, exefs/ (the game's files, from your own dump), and
+//                                          system_archives/ (the shared font, Mii data, bad-word list, from your own WiiU)
+//   sdmc:/WiiU-nx/saves/<title id>/         saves and log.txt
 //
-// Controls: as on a 3DS (Plus = Start, Minus = Select); ZL/ZR as L/R, or as the Circle Pad Pro's when a game reads it; right stick =
+// Controls: as on a WiiU (Plus = Start, Minus = Select); ZL/ZR as L/R, or as the Circle Pad Pro's when a game reads it; right stick =
 // C-stick. Touch the screen where the bottom screen is drawn. L-stick press: a pointer on the bottom screen (docked play), moved by the
 // left stick, ZR touches; L-stick press again gives the stick back to the game (as Toronja has it). R-stick press: the next screen
 // layout (of the ones the menu chose). + and - pressed together: the options menu; held together 6 s, the game closes cleanly.
@@ -71,7 +71,7 @@ using namespace std::chrono;
 // libnx: an application's exit goes through the applet manager (_appletSelfExit), even from an NRO, instead of back to the Homebrew loader
 extern "C" u32 __nx_applet_exit_mode = 1;
 
-std::string g_save_base = "sdmc:/3ds-nx/saves";
+std::string g_save_base = "sdmc:/WiiU-nx/saves";
 char **g_argv;
 std::string g_start_game;
 
@@ -86,10 +86,10 @@ void switch_guest_thread_started() {
     prof::register_current("guest");  // (always: the menu can start the profiler later)
 }
 
-// sdmc:/3ds-nx/switch.txt, "name = value" lines, read at start: settings no menu shows, and where a game's options start before it has
-// its own (launch_switch.cpp keeps those per game, in sdmc:/3ds-nx/launch/<game>.txt; no menu writes switch.txt)
+// sdmc:/WiiU-nx/switch.txt, "name = value" lines, read at start: settings no menu shows, and where a game's options start before it has
+// its own (launch_switch.cpp keeps those per game, in sdmc:/WiiU-nx/launch/<game>.txt; no menu writes switch.txt)
 static struct {
-    // internal resolution, times the 3DS's (1-5): gl_backend.cpp's gl_set_scale. What a console holds without a drop in most games
+    // internal resolution, times the WiiU's (1-5): gl_backend.cpp's gl_set_scale. What a console holds without a drop in most games
 #ifdef __SWITCH2__
     int res_handheld = 3, res_docked = 4;
 #else
@@ -108,9 +108,9 @@ static struct {
     int transfer = 0;            // transfer = 1: a file server on the network while the game runs (transfer_switch.cpp)
     int gpu_threads = 3;         // the rasterizer's threads, the GPU thread included (gpu.cpp's GPU_THREADS)
     std::vector<int> worker_cores{0, 1};  // the core of each worker after the GPU thread (core 2)
-    bool textures = true;  // textures = 0|1: texture packs from sdmc:/3ds-nx/textures/<title id>/ (runtime/gpu/texpack.cpp; gl renderer only)
+    bool textures = true;  // textures = 0|1: texture packs from sdmc:/WiiU-nx/textures/<title id>/ (runtime/gpu/texpack.cpp; gl renderer only)
     int texture_mb = 256;  // texture_mb: the texture pack's decoded pictures kept in memory
-    bool mods = true;      // mods = 0|1: sdmc:/3ds-nx/mods/<title id>/romfs/ files over the game's (runtime/services/fs.cpp)
+    bool mods = true;      // mods = 0|1: sdmc:/WiiU-nx/mods/<title id>/romfs/ files over the game's (runtime/services/fs.cpp)
     bool shader_bar = true;  // shader_bar = 0|1: a bar at the bottom while shaders are made during the game (what a stutter then is)
     int auto_res = 0;    // auto_res = 0|1|2: the resolution a step down where the GPU can't keep the game's pace: never, handheld, docked too
     // Nothing here changes the console's clocks (the user, 2026-12-09: left to the tools that exist, sys-clk and the like; the menu had
@@ -118,14 +118,14 @@ static struct {
     bool show_res = false;    // General > Show resolution: what the game is drawn at, under the frame rate
     bool show_stats = false;  // General > Show clocks and load: the CPU, GPU and memory clocks and how busy each is
     int log_level = LOG_NORMAL;  // the log (rt.h): the game's own option, Advanced > Log
-    int fast_loads = 0;   // Advanced > Loads: fs.cpp's fast loads, 0 as on a 3DS to 3 the fastest
+    int fast_loads = 0;   // Advanced > Loads: fs.cpp's fast loads, 0 as on a WiiU to 3 the fastest
     bool one_eye = true;  // Advanced > One eye: the top screen's second pass left undrawn (gsp.cpp)
     // Controls: what a click of each stick does (0 nothing, 1 the pointer, 2 the next layout, 3 the menu) and the stick that moves the
     // pointer (0 the right one, 1 the left one)
     int l3_action = 1, r3_action = 2, pointer_stick = 0;
     int second_core = -1;  // Advanced > Second core (kernel.cpp's beside): -1 the game's own choice (its render.txt), 0 off, 1 on
     int start_view = 0;   // Advanced > Start screen: 0 the game's 3D banner, 1 its icon (launch_switch.cpp)
-    bool new_3ds = false;  // Advanced > New 3DS: the game is told the console is one (its C-stick and ZL/ZR); from the next start
+    bool new_WiiU = false;  // Advanced > New WiiU: the game is told the console is one (its C-stick and ZL/ZR); from the next start
     // in-between frames (gl_backend.cpp's fps60): 0 off, 1 a game at a steady 30 shown at 60, 2 a 60 fps game's drops filled too, 3 up to
     // 120 a second where the display has them (Switch 2), 4 a 30 fps game's drops filled, up to 30, 5 always 30 (launch_switch.h's names)
     int fps60 = 0;
@@ -143,7 +143,7 @@ static struct {
 } cfg;
 static int shader_wait_file;  // switch.txt's shader_wait: what "Restore default options" goes back to
 static void read_config() {
-    FILE *f = fopen("sdmc:/3ds-nx/switch.txt", "r");
+    FILE *f = fopen("sdmc:/WiiU-nx/switch.txt", "r");
     if (!f) return;
     char line[256];
     while (fgets(line, sizeof line, f)) {
@@ -430,7 +430,7 @@ static std::atomic<bool> hid_stop{false}, hid_stopped{false};
 // ---------------------------------------------------------------- the overlay: an options menu (+ and -) and the frame rate
 // Drawn into a 1280x720 picture of its own, a pixel r | g << 8 | b << 16 | a << 24 (alpha 0: the game shows through), in libnx's console
 // font (16x16, a bit a pixel), and laid over the screens: by gl_backend.cpp's gl_present, or blended into the framebuffer by present_thread.
-// The 3DS has no stick buttons, so L3 (the pointer) and R3 (the next layout) are free in every game.
+// The WiiU has no stick buttons, so L3 (the pointer) and R3 (the next layout) are free in every game.
 extern "C" const u8 default_font_bin[];
 static u32 overlay_px[1280 * 720];
 static int ov_x0 = 1280, ov_y0 = 720, ov_x1 = 0, ov_y1 = 0;  // what of it isn't clear
@@ -466,18 +466,18 @@ static const char *k_language_names[] = {"Japanese", "English", "French", "Germa
                                          "Korean", "Dutch", "Portuguese", "Russian", "Chinese (traditional)"};
 // The menu is laid out as the options of the screen before the game are (ui_switch.h draws both): sections down the left, the chosen
 // one's rows on the right, a few lines about the row. Every option is the game's own (launch_switch.cpp keeps them in
-// sdmc:/3ds-nx/launch/<game>.txt).
+// sdmc:/WiiU-nx/launch/<game>.txt).
 enum MenuItem {
     M_RES_HANDHELD, M_RES_DOCKED, M_FSR, M_LAYOUT, M_FPS, M_SHADER_BAR, M_LANGUAGE, M_SHARE, M_RESTORE,
     M_EFFECTS, M_VSHADERS, M_PRECISE, M_LOGFRAME, M_SHADER_WAIT,
     M_LOG_LEVEL,  // the log: normal, detailed, crashes only (rt.h's rt_log_set_level)
     M_SHOW_RES, M_SHOW_STATS,  // readings under the frame rate while the game plays: the resolution; the clocks and their load
-    M_LOCAL_PLAY,  // the 3DS's local wireless play: off, the console's local wireless, consoles on the same network (next start)
-    M_LOADS,  // how long RomFS reads take: as on a 3DS, 2x, 4x, the fastest (fs.cpp)
+    M_LOCAL_PLAY,  // the WiiU's local wireless play: off, the console's local wireless, consoles on the same network (next start)
+    M_LOADS,  // how long RomFS reads take: as on a WiiU, 2x, 4x, the fastest (fs.cpp)
     M_ONE_EYE,  // a game that draws the top screen for each eye draws it once
-    M_SECOND_CORE,  // the 3DS's second core's threads run beside the first's, as on a 3DS (kernel.cpp)
+    M_SECOND_CORE,  // the WiiU's second core's threads run beside the first's, as on a WiiU (kernel.cpp)
     M_START_VIEW,  // what the screen before the game shows: the 3D banner, or the icon
-    M_NEW_3DS,  // the game is told it runs on a New 3DS (next start)
+    M_NEW_WiiU,  // the game is told it runs on a New WiiU (next start)
     M_FPS60,  // in-between frames (gl_backend.cpp's fps60): a game at a steady 30 shown at 60; a 60 fps game's drops filled; 120
     M_CHEATS,  // every cheat, on or off
     M_SEARCH,  // the search of the game's memory, a view of its own in the Cheats section: the rows that follow
@@ -524,18 +524,18 @@ static std::vector<int> menu_items(int section) {
     case S_MULTIPLAYER: return {M_SHARE, M_LOCAL_PLAY};
     case S_ADVANCED:
         return {M_SECOND_CORE, M_ONE_EYE, M_EFFECTS, M_VSHADERS, M_PRECISE, M_SHADER_WAIT, M_LOG_LEVEL, M_LOGFRAME,
-                M_START_VIEW, M_NEW_3DS};
+                M_START_VIEW, M_NEW_WiiU};
     }
     return {};
 }
 static int share_mode;    // share::OFF, NETWORK or WIRELESS (the menu's; off at every start)
-static bool new_3ds_started;  // what the game was told at its start (the menu's choice is the next start's)
+static bool new_WiiU_started;  // what the game was told at its start (the menu's choice is the next start's)
 static int local_play_started = 1;  // the local play the game started with (the menu's choice is the next start's)
 namespace localplay { void set_mode(int mode); }  // localplay_switch.cpp
 static bool frame_asked;  // Advanced's "Log one frame": asked for, until the menu closes
 static bool restore_asked, restored;  // "Restore default options": A pressed once (A again restores); restored since the menu opened
 static unsigned r3_layouts = 15;      // the layouts R3 goes through, a bit each (the game's own)
-static bool second_core_game = true;  // the 3DS's second core beside the first: the game's own choice (its render.txt), on if it has none
+static bool second_core_game = true;  // the WiiU's second core beside the first: the game's own choice (its render.txt), on if it has none
 static bool second_core_on() { return cfg.second_core < 0 ? second_core_game : cfg.second_core != 0; }
 static int precise_choice = -1;       // exact vertex depth: -1 the game's own choice, 0 off, 1 on (from the next start)
 static int precise_game = 1, precise_now = 1;  // the game's own choice (its render.txt), and the one this session runs with
@@ -545,14 +545,14 @@ static std::atomic<int> quit_left{0};  // + and - held: seconds left before the 
 // The clocks recommended for this game (the user, 2026-12-08: the recommended ones said, per game; 2026-12-09: said in a line at the
 // top while the menu is open, for the player to set with a clock tool, as nothing here sets one). From what was
 // measured while it played, in this session and the ones before (gl_backend.cpp's 3 s windows, kept in
-// sdmc:/3ds-nx/launch/<game>.measured.txt): a CPU at 1785 MHz where the game's own code or our GPU thread held it under its pace, a GPU
+// sdmc:/WiiU-nx/launch/<game>.measured.txt): a CPU at 1785 MHz where the game's own code or our GPU thread held it under its pace, a GPU
 // at 460 MHz and memory at 1600 handheld where the GPU did, in 1% of the windows or more and 3 at least; the system's otherwise. Never
 // past the official maximums: those are the player's to choose. A game's render.txt can say its own (clock_cpu = 1785, ...; 0 the
 // system's), which come first. Docked, the GPU's official maximum is the system's own clock (768 MHz), so nothing past it is said.
 namespace gpu { void gl_limit_windows(u32 out[6]); }
 static u32 measured_base[6];          // the sessions before this one: windows handheld, docked; GPU slow handheld, docked; game code, GPU thread
 static int rec_game[clocks::COUNT] = {-1, -1, -1, -1};  // render.txt's, -1 none
-static std::string measured_path() { return std::string("sdmc:/3ds-nx/launch/") + RECOMP_GAME_NAME + ".measured.txt"; }
+static std::string measured_path() { return std::string("sdmc:/WiiU-nx/launch/") + RECOMP_GAME_NAME + ".measured.txt"; }
 static void measured_load() {
     if (FILE *f = fopen(measured_path().c_str(), "r")) {
         unsigned v[6];
@@ -631,11 +631,11 @@ static std::string menu_value(int item) {
     case M_POINTER_STICK: return cfg.pointer_stick ? "Left stick" : "Right stick";
     case M_SECOND_CORE: return second_core_on() ? "On" : "Off";
     case M_LOADS: {
-        static const char *k[] = {"As on a 3DS", "2x", "4x", "Fastest"};
+        static const char *k[] = {"As on a WiiU", "2x", "4x", "Fastest"};
         return k[cfg.fast_loads & 3];
     }
     case M_START_VIEW: return cfg.start_view ? "Game icon" : "3D banner";
-    case M_NEW_3DS: return cfg.new_3ds == new_3ds_started ? (cfg.new_3ds ? "On" : "Off") : (cfg.new_3ds ? "On (next start)" : "Off (next start)");
+    case M_NEW_WiiU: return cfg.new_WiiU == new_WiiU_started ? (cfg.new_WiiU ? "On" : "Off") : (cfg.new_WiiU ? "On (next start)" : "Off (next start)");
     case M_FPS: return cfg.show_fps ? "On" : "Off";
     case M_FPS60: return launch::fps60_name(cfg.fps60);
     case M_LAYOUT: return layouts::at(layout_index).name.c_str();
@@ -683,7 +683,7 @@ static std::string menu_label(int item) {
         "Resolution (handheld)", "Resolution (docked)", "FSR 1 upscaling", "Screen layout", "Show FPS", "Shader compile bar", "Game language",
         "Share screens", "Restore default options", "GPU effects", "Vertex shaders", "Exact vertex depth", "Log one frame (bug report)",
         "Shader compile", "Log", "Show resolution", "Show clocks and load", "Local play", "Loads", "One eye (3D games)", "Second core",
-        "Start screen shows", "New 3DS (C-stick)", "Frames in between", "Cheats", "Search the memory", "Kind of number", "Value",
+        "Start screen shows", "New WiiU (C-stick)", "Frames in between", "Cheats", "Search the memory", "Kind of number", "Value",
         "Search: equal to the value", "Search: value not known", "Keep: equal to the value", "Keep: it changed", "Keep: it didn't change",
         "Keep: it went up", "Keep: it went down", "New search", "Left stick click", "Right stick click", "Pointer moved with"};
     static_assert(sizeof k / sizeof *k == M_COUNT, "a name for each row");
@@ -706,17 +706,17 @@ static std::string menu_about(int item) {
     }
     if (item >= M_R3_BASE) return "Pressing the right stick goes through the layouts that are on here, one at each press.";
     switch (item) {
-    case M_RES_HANDHELD: return "How many times the 3DS's 400x240 the game is drawn at with the console in your hands.";
-    case M_RES_DOCKED: return "How many times the 3DS's 400x240 the game is drawn at with the console in its dock.";
+    case M_RES_HANDHELD: return "How many times the WiiU's 400x240 the game is drawn at with the console in your hands.";
+    case M_RES_DOCKED: return "How many times the WiiU's 400x240 the game is drawn at with the console in its dock.";
     case M_FSR: return launch::fsr_about(cfg.fsr);
     case M_FPS60: return launch::fps60_about(cfg.fps60);
-    case M_LAYOUT: return "Where the 3DS's two screens go on this one. The rows below choose the ones the right stick (R3) goes through.";
+    case M_LAYOUT: return "Where the WiiU's two screens go on this one. The rows below choose the ones the right stick (R3) goes through.";
     case M_FPS: return "The frame rate, in a corner while the game plays.";
     case M_SHADER_BAR: return "A bar at the bottom while shaders are made during the game, which is what a stutter then is.";
     case M_LANGUAGE: return "The language the game is told the console is set to, from its next start.";
     case M_SHARE: return "Shows the game on another console that runs Toronja Link, which can play on it too.";
     case M_LOCAL_PLAY:
-        return "The 3DS's local play with other consoles that run the same port: over the console's own local wireless, or between consoles "
+        return "The WiiU's local play with other consoles that run the same port: over the console's own local wireless, or between consoles "
                "on the same network. From the game's next start.";
     case M_RESTORE: return "Puts every option of this game back as it was. Saves and cheats are not touched.";
     case M_EFFECTS: return "Copies of the picture into textures are made on the GPU. Off: through memory, exact and slower.";
@@ -728,7 +728,7 @@ static std::string menu_about(int item) {
     case M_SHOW_RES: return "The resolution the game is drawn at, under the frame rate.";
     case M_SHOW_STATS: return "The CPU's, the GPU's and the memory's clocks, and how busy each is, under the frame rate.";
     case M_LOADS:
-        return "How long the game's loads take. As on a 3DS is how the game was made for. A game that loads in the background while it plays "
+        return "How long the game's loads take. As on a WiiU is how the game was made for. A game that loads in the background while it plays "
                "may misbehave with the faster ones: go back then.";
     case M_ONE_EYE:
         return "A game that draws the top screen once for each eye draws it once: the same picture, faster. Turn it off if the top screen "
@@ -740,13 +740,13 @@ static std::string menu_about(int item) {
         return "The stick that moves the pointer while it is on; ZR touches where it points. That stick doesn't reach the game meanwhile: "
                "the right one leaves the Circle Pad free.";
     case M_SECOND_CORE:
-        return "The game's work for the 3DS's second core is done alongside the rest, as on a 3DS, instead of waiting its turn: without it, "
+        return "The game's work for the WiiU's second core is done alongside the rest, as on a WiiU, instead of waiting its turn: without it, "
                "objects can vanish for a moment when the area changes. If a game runs worse or stops with it, turn it off.";
     case M_START_VIEW: return "What the screen before the game shows: the game's 3D banner, moving, or its icon.";
-    case M_NEW_3DS: return "The game is told the console is a New 3DS: for a game that reads the second stick only there. From its next start.";
+    case M_NEW_WiiU: return "The game is told the console is a New WiiU: for a game that reads the second stick only there. From its next start.";
     case M_CHEATS:
         return cheats::count() ? "All of them at once; each keeps its own choice below."
-                               : "No cheats for this game. They go in sdmc:/3ds-nx/cheats/<title id>.txt, as for Citra: [name], then its lines.";
+                               : "No cheats for this game. They go in sdmc:/WiiU-nx/cheats/<title id>.txt, as for Citra: [name], then its lines.";
     case M_SEARCH:
         return "Finds where the game keeps a number (lives, coins): search for the one you see, play until it changes, and keep the places "
                "that changed with it.";
@@ -919,8 +919,8 @@ static ui::Screen menu_screen() {
     ui::Screen s;
     s.title = ui::plain_name(g_game.name, 35);
     char corner[48];
-    if (fps_shown != fps_game) snprintf(corner, sizeof corner, "%u FPS (game %u)   3ds-nx", fps_shown.load(), fps_game.load());
-    else snprintf(corner, sizeof corner, "%u FPS   3ds-nx", fps_shown.load());
+    if (fps_shown != fps_game) snprintf(corner, sizeof corner, "%u FPS (game %u)   WiiU-nx", fps_shown.load(), fps_game.load());
+    else snprintf(corner, sizeof corner, "%u FPS   WiiU-nx", fps_shown.load());
     s.corner = corner;
     for (const char *n : k_section_names) s.sections.push_back(n);
     s.buttons = {"Back to the game", close_asked ? "A again: close" : "Close the game"};
@@ -1174,7 +1174,7 @@ static void save_game_options() {
     o.l3_action = cfg.l3_action, o.r3_action = cfg.r3_action, o.pointer_stick = cfg.pointer_stick;
     o.second_core = cfg.second_core;
     o.fast_loads = cfg.fast_loads;
-    o.new_3ds = cfg.new_3ds;
+    o.new_WiiU = cfg.new_WiiU;
     o.start_view = cfg.start_view;
     o.fps60 = cfg.fps60;
     o.fsr = cfg.fsr;
@@ -1202,7 +1202,7 @@ static void restore_defaults() {
     cfg.second_core = d.second_core, kernel::set_second_core(second_core_on());
     cfg.fast_loads = d.fast_loads, kernel::fs_set_fast_loads(cfg.fast_loads);
     cfg.start_view = d.start_view;
-    cfg.new_3ds = d.new_3ds != 0;
+    cfg.new_WiiU = d.new_WiiU != 0;
     cfg.fps60 = d.fps60, gpu::gl_fps60_set(cfg.fps60);
     cfg.fsr = d.fsr, gpu::gl_set_fsr(cfg.fsr);
     r3_layouts = d.r3_layouts;
@@ -1354,7 +1354,7 @@ static bool menu_input(u64 down, bool toggle, int tx, int ty) {
         case M_SECOND_CORE: cfg.second_core = !second_core_on(), kernel::set_second_core(second_core_on()); break;
         case M_LOADS: cfg.fast_loads = (cfg.fast_loads + 4 + step) % 4, kernel::fs_set_fast_loads(cfg.fast_loads); break;
         case M_START_VIEW: cfg.start_view = !cfg.start_view; break;
-        case M_NEW_3DS: cfg.new_3ds = !cfg.new_3ds; break;
+        case M_NEW_WiiU: cfg.new_WiiU = !cfg.new_WiiU; break;
         case M_SHOW_STATS: cfg.show_stats = !cfg.show_stats; break;
         case M_FPS: cfg.show_fps = !cfg.show_fps; break;
         case M_FPS60: cfg.fps60 = launch::fps60_step(cfg.fps60, step), gpu::gl_fps60_set(cfg.fps60); break;
@@ -1729,7 +1729,7 @@ static void hid_thread() {
             }
         }
 
-        // motion: the 3DS's accelerometer counts about 512 a g, its gyroscope about 14.375 a degree per second
+        // motion: the WiiU's accelerometer counts about 512 a g, its gyroscope about 14.375 a degree per second
         // (the sensor picked as Toronja's PollMotion does; SevenSixAxis's unnamed values are acceleration then angular velocity, in
         // the same units as SixAxis's: g and turns a second)
         HidSixAxisSensorState ss{};
@@ -1777,7 +1777,7 @@ static void hid_thread() {
         }
         if (have && (ss.acceleration.x || ss.acceleration.y || ss.acceleration.z)) {
             auto to_s16 = [](float v) { return (s16)std::clamp((int)lroundf(v), -32768, 32767); };
-            // The Switch's axes into the 3DS's: one rotation R, the same for both sensors (a = R a', w = R w'), so the gyroscope and the
+            // The Switch's axes into the WiiU's: one rotation R, the same for both sensors (a = R a', w = R w'), so the gyroscope and the
             // accelerometer's gravity agree (they didn't with pitch alone turned round, and game Z3, which corrects the gyroscope's drift with
             // gravity, pulled the view back to where it started). R = (-x, z, y), a proper rotation, as Toronja (Citra on the Switch,
             // github.com/Olmectron/toronja, src/citra_switch/input.cpp's ToConsoleFrame) has it, where motion works well. The one before,
@@ -1818,7 +1818,7 @@ static void audio_thread() {
 }
 
 // ---------------------------------------------------------------- presenting
-// One 3DS screen out of guest memory into RGBA (libnx's RGBA8 order), width x 240. The LCD's framebuffer is stored a column at a time,
+// One WiiU screen out of guest memory into RGBA (libnx's RGBA8 order), width x 240. The LCD's framebuffer is stored a column at a time,
 // bottom to top.
 static void screen_pixels(const kernel::FramebufferInfo &f, int width, u32 *out) {
     const int height = 240;
@@ -2300,7 +2300,7 @@ static void wide_follow_layout() {
     consoleInit(nullptr);
     PadState pad;
     padInitializeAny(&pad);
-    printf("\n  3ds-nx\n\n  %s\n\n  Press + to leave.\n", msg);
+    printf("\n  WiiU-nx\n\n  %s\n\n  Press + to leave.\n", msg);
     while (appletMainLoop()) {
         padUpdate(&pad);
         if (padGetButtonsDown(&pad) & HidNpadButton_Plus) break;
@@ -2323,7 +2323,7 @@ static const char *const k_watch_stages[] = {"sleeping", "freeing ended threads"
                                              "the clocks line", "the threads list (takes the kernel lock)"};
 
 // A watchdog that stops is a hang the log can't show (game P game P's log ended mid-game, 2026-11-22: the watchdog's next line never
-// came). This thread takes no lock: after 8 s without a round of the watchdog's it writes sdmc:/3ds-nx/hang.txt itself, with where the
+// came). This thread takes no lock: after 8 s without a round of the watchdog's it writes sdmc:/WiiU-nx/hang.txt itself, with where the
 // watchdog stopped, who holds the kernel's and the log's locks, and each guest thread's state; once a hang, again if another comes.
 static void hang_thread() {
     u64 last = 0, same = 0;
@@ -2339,12 +2339,12 @@ static void hang_thread() {
         reported = true;
         static char text[16384];
         const int st = watch_stage.load();
-        int at = snprintf(text, sizeof text, "3ds-nx hang report: the watchdog has made no round for %llu s, stopped at: %s\n"
+        int at = snprintf(text, sizeof text, "WiiU-nx hang report: the watchdog has made no round for %llu s, stopped at: %s\n"
                           "game VBlanks %llu, frames presented %llu; the log's lock: %s\n", (unsigned long long)same,
                           st >= 0 && st < 6 ? k_watch_stages[st] : "?", (unsigned long long)g_frame,
                           (unsigned long long)presented.load(), rt_log_busy() ? "held" : "free");
         if (at > 0 && at < (int)sizeof text) kernel::describe_hang(text + at, sizeof text - at);
-        if (FILE *f = fopen("sdmc:/3ds-nx/hang.txt", "w")) {
+        if (FILE *f = fopen("sdmc:/WiiU-nx/hang.txt", "w")) {
             fputs(text, f);
             fflush(f);
             fsync(fileno(f));
@@ -2392,12 +2392,12 @@ static void watchdog_thread() {
                 (unsigned long long)kernel::gx_stats.transfers, (unsigned long long)p, (unsigned long long)(p - last_presented),
                 kernel::gsp_swaps(0), kernel::gsp_swaps(1));
         }
-        {  // what the game read from its RomFS, and how long the reads waited to take a 3DS's time (Advanced > Loads), when it read
+        {  // what the game read from its RomFS, and how long the reads waited to take a WiiU's time (Advanced > Loads), when it read
             static u64 bytes_seen, waited_seen;
             u64 bytes, waited;
             kernel::fs_romfs_stats(bytes, waited);
             if (bytes != bytes_seen && (rt_log_level() >= LOG_DETAILED || tick % 5 == 0))
-                LOG("[watch] %us: RomFS read %.1f MB (+%.1f), reads held to a 3DS's pace %.1f s (+%.2f), loads level %d\n", tick * 2,
+                LOG("[watch] %us: RomFS read %.1f MB (+%.1f), reads held to a WiiU's pace %.1f s (+%.2f), loads level %d\n", tick * 2,
                     bytes / 1048576.0, (bytes - bytes_seen) / 1048576.0, waited / 1e9, (waited - waited_seen) / 1e9, cfg.fast_loads),
                     bytes_seen = bytes, waited_seen = waited;
         }
@@ -2439,10 +2439,10 @@ static void watchdog_thread() {
                 LOG("[watch] no GPU list for 6 s: sampling where the game's threads are for 20 s\n");
                 if (rt_log_level() == LOG_CRASHES) rt_log_crash("a freeze (no GPU list for 6 s)");
                 prof::start();
-                // (asked for with a file on the card, sdmc:/3ds-nx/freeze-dump.txt: the game's memory as it is now, beside its log, to
+                // (asked for with a file on the card, sdmc:/WiiU-nx/freeze-dump.txt: the game's memory as it is now, beside its log, to
                 // read on the PC what the loop is walking)
                 struct stat fst;
-                if (stat("sdmc:/3ds-nx/freeze-dump.txt", &fst) == 0) {
+                if (stat("sdmc:/WiiU-nx/freeze-dump.txt", &fst) == 0) {
                     kernel::dump_memory((kernel::save_root() + "/freeze").c_str());
                     LOG("[watch] the game's memory written to %s/freeze_<address>.bin\n", kernel::save_root().c_str());
                 }
@@ -2457,7 +2457,7 @@ static void watchdog_thread() {
     }
 }
 
-// ---------------------------------------------------------------- the main loop: VBlank at the 3DS's 59.83 Hz
+// ---------------------------------------------------------------- the main loop: VBlank at the WiiU's 59.83 Hz
 static void start_marker_done();  // (below: the log at a start the last one didn't get through)
 void frontend_run() {
     spawn(watchdog_thread, 256 << 10, 0);
@@ -2546,11 +2546,11 @@ static void start_marker_done() {
     g_log_each_line = false;
 }
 
-// sdmc:/3ds-nx/boot.txt: how far start-up got, opened and closed at each step so it reaches the card whatever happens next (it is there
+// sdmc:/WiiU-nx/boot.txt: how far start-up got, opened and closed at each step so it reaches the card whatever happens next (it is there
 // before log.txt is, and names the build, so it also shows which NRO ran)
 static void boot_stage(const char *what, bool first = false) {
-    mkdir("sdmc:/3ds-nx", 0777);
-    if (FILE *f = fopen("sdmc:/3ds-nx/boot.txt", first ? "w" : "a")) {
+    mkdir("sdmc:/WiiU-nx", 0777);
+    if (FILE *f = fopen("sdmc:/WiiU-nx/boot.txt", first ? "w" : "a")) {
         fprintf(f, "%s\n", what);
         fclose(f);
     }
@@ -2563,7 +2563,7 @@ static bool is_dir(const std::string &p) {
 
 // The Miis made in the console's Mii editor, for the games that ask for Miis: Mii Maker's database, the player's Mii, the Mii Selector
 // (services/misc.cpp, fs.cpp, apt.cpp take them from kernel::g_host_miis; without one, the racing game says "You have no Mii").
-// The console keeps them in its own format with more colours and glasses than a 3DS has; each is written here as 3DS store data
+// The console keeps them in its own format with more colours and glasses than a WiiU has; each is written here as WiiU store data
 // (3dbrew's "Mii format"), the colours and glasses through the tables the console's own software uses when it writes a Mii to an
 // amiibo (as open-source Switch emulators list them, core/hle/service/mii/types/raw_data.cpp). The first Mii is the player's.
 // A Mii keeps the same id from one start to the next (made from the console's id for it), so a game finds again the one it saved.
@@ -2586,7 +2586,7 @@ static const u8 k_mii_glass_color[100] = {
     5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 1, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 5};
 static const u8 k_mii_glass_type[20] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 1, 2, 1, 3, 7, 7, 6, 7, 8, 7, 7};
 
-static std::array<u8, 0x60> mii_as_3ds(const MiiCharInfo &c, int stock) {
+static std::array<u8, 0x60> mii_as_WiiU(const MiiCharInfo &c, int stock) {
     std::array<u8, 0x60> m{};
     const auto at = [](const u8 *t, size_t n, u8 i) -> u32 { return t[i < n ? i : 0]; };
     const auto put16 = [&](size_t o, u32 v) { m[o] = (u8)v, m[o + 1] = (u8)(v >> 8); };
@@ -2596,8 +2596,8 @@ static std::array<u8, 0x60> mii_as_3ds(const MiiCharInfo &c, int stock) {
     if (stock >= 0) h = 0x0570C000u + (u32)stock;  // (a stock Mii is given a new id each time it is read: its number instead)
     m[0x00] = 3;
     m[0x01] = (u8)(1 | (c.unk_x26 & 3) << 4);  // may be copied; the name's character set
-    m[0x03] = 0x30;                            // made on a 3DS, as far as a game can tell (see mii_3ds)
-    memcpy(&m[0x04], "3dsnxMii", 8);           // the console that made it: one made-up id for all of them
+    m[0x03] = 0x30;                            // made on a WiiU, as far as a game can tell (see mii_WiiU)
+    memcpy(&m[0x04], "WiiUnxMii", 8);           // the console that made it: one made-up id for all of them
     const u32 id = 0x90000000u | (h & 0x0FFFFFFFu);  // an ordinary Mii (not a special one), then what tells it from the others
     m[0x0C] = (u8)(id >> 24), m[0x0D] = (u8)(id >> 16), m[0x0E] = (u8)(id >> 8), m[0x0F] = (u8)id;
     static const u8 mac[6] = {0x40, 0xF4, 0x07, 0x3D, 0x5E, 0x01};
@@ -2646,7 +2646,7 @@ static void read_console_miis() {
         // none made on this console: its stock Miis (the six every console has) rather than no Mii at all
         if (R_SUCCEEDED(rc) && total <= 0) stock = true, rc = miiDatabaseGet1(&db, MiiSourceFlag_Default, infos, 100, &total);
         if (R_SUCCEEDED(rc)) {
-            for (s32 i = 0; i < total && i < 100; i++) kernel::g_host_miis.push_back(mii_as_3ds(infos[i], stock ? i : -1));
+            for (s32 i = 0; i < total && i < 100; i++) kernel::g_host_miis.push_back(mii_as_WiiU(infos[i], stock ? i : -1));
             if (total > 0) kernel::g_host_my_mii = 0;
         }
         miiDatabaseClose(&db);
@@ -2678,7 +2678,7 @@ int launch::default_fast_loads = RECOMP_FAST_LOADS;
 
 int main(int argc, char **argv) {
     g_argv = argv;
-    boot_stage("3ds-nx " RECOMP_GAME_NAME ", built " __DATE__ " " __TIME__, true);
+    boot_stage("WiiU-nx " RECOMP_GAME_NAME ", built " __DATE__ " " __TIME__, true);
     // any of eight controllers (padInitializeAny reads them all as one): with one player only, a second controller beside the
     // console's own Joy-Con is put aside by the system, its HOME too
     padConfigureInput(8, HidNpadStyleSet_NpadStandard);
@@ -2688,7 +2688,7 @@ int main(int argc, char **argv) {
     if (at != AppletType_Application && at != AppletType_SystemApplication)
         early_error("This needs the console's full memory. Start it from a game's icon\n  while holding R (title takeover), not from the album.");
 
-    std::string dir = "sdmc:/3ds-nx/games/" RECOMP_GAME_NAME;
+    std::string dir = "sdmc:/WiiU-nx/games/" RECOMP_GAME_NAME;
     for (int i = 1; i < argc; i++) {
         std::string a = argv[i];
         if (a == "-v") g_verbose = 1;
@@ -2710,7 +2710,7 @@ int main(int argc, char **argv) {
         int v;
         while (fgets(line, sizeof line, f)) {
             if (sscanf(line, " precise_position = %d", &v) == 1) precise_position = v < 0 ? 0 : v > 2 ? 1 : v;
-            // 0: the 3DS's second core's threads don't run beside the first's (kernel.cpp's beside); the menus can choose otherwise
+            // 0: the WiiU's second core's threads don't run beside the first's (kernel.cpp's beside); the menus can choose otherwise
             if (sscanf(line, " second_core = %d", &v) == 1) second_core_game = v != 0;
             // the clocks this game recommends (the overclocking view's *), MHz, 0 the system's
             static const char *const k_rec[clocks::COUNT] = {" clock_cpu = %d", " clock_gpu_handheld = %d", " clock_gpu_docked = %d",
@@ -2725,19 +2725,19 @@ int main(int argc, char **argv) {
         u64 code = 0;
         SetLanguage lang;
         if (R_SUCCEEDED(setGetSystemLanguage(&code)) && R_SUCCEEDED(setMakeLanguage(code, &lang))) {
-            static const s8 k_3ds[SetLanguage_Total] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 1, 2, 5, 6, 11, 9};
-            kernel::g_system_language = lang < SetLanguage_Total ? k_3ds[lang] : -1;
+            static const s8 k_WiiU[SetLanguage_Total] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 1, 2, 5, 6, 11, 9};
+            kernel::g_system_language = lang < SetLanguage_Total ? k_WiiU[lang] : -1;
         }
         setExit();
     }
     std::string layout_problems;
-    std::string mod_dir;  // sdmc:/3ds-nx/mods/<title id>, by the game's own header: it isn't loaded yet
+    std::string mod_dir;  // sdmc:/WiiU-nx/mods/<title id>, by the game's own header: it isn't loaded yet
     if (FILE *h = cfg.mods ? fopen((dir + "/exheader.bin").c_str(), "rb") : nullptr) {
         u8 id[8];
         char tid[17];
         if (!fseek(h, 0x200, SEEK_SET) && fread(id, 1, 8, h) == 8) {
             for (int i = 0; i < 8; i++) snprintf(tid + i * 2, 3, "%02X", id[7 - i]);
-            mod_dir = std::string("sdmc:/3ds-nx/mods/") + tid;
+            mod_dir = std::string("sdmc:/WiiU-nx/mods/") + tid;
         }
         fclose(h);
     }
@@ -2775,8 +2775,8 @@ int main(int argc, char **argv) {
         cfg.fps60 = o.fps60;
         cfg.fsr = o.fsr;
         cfg.cheats = o.cheats;
-        cfg.new_3ds = new_3ds_started = o.new_3ds != 0;
-        kernel::set_new_3ds(cfg.new_3ds);  // (before the game asks)
+        cfg.new_WiiU = new_WiiU_started = o.new_WiiU != 0;
+        kernel::set_new_WiiU(cfg.new_WiiU);  // (before the game asks)
         localplay::set_mode(cfg.local_play);  // (before the services start: nwm::UDS is the one with a link, or the one without)
         read_console_miis();
         if (o.gpu_vs != (cfg.gpu_vs != 0)) cfg.gpu_vs = o.gpu_vs;  // (switch.txt's 2, checked once, stays while the game says GPU)
@@ -2790,10 +2790,10 @@ int main(int argc, char **argv) {
     setenv("GPU_THREADS", std::to_string(cfg.gpu_threads).c_str(), 0);
     // texture packs (Citra/Azahar/Toronja layout, also under load/) and RomFS mods: the runtime looks for the game's folder once
     if (cfg.textures && cfg.gl) {
-        setenv("RECOMP_TEXTURE_DIRS", "sdmc:/3ds-nx/textures;sdmc:/3ds-nx/load/textures", 0);
+        setenv("RECOMP_TEXTURE_DIRS", "sdmc:/WiiU-nx/textures;sdmc:/WiiU-nx/load/textures", 0);
         setenv("RECOMP_TEXTURE_MB", std::to_string(cfg.texture_mb).c_str(), 0);
     }
-    if (cfg.mods) setenv("RECOMP_MODS_DIR", "sdmc:/3ds-nx/mods", 0);
+    if (cfg.mods) setenv("RECOMP_MODS_DIR", "sdmc:/WiiU-nx/mods", 0);
     // vertex programs on the CPU: vertex.cpp would try Metal's compute kernels (metal_vs_kernel) with a GPU backend active
     setenv("GPU_CPU_VS", "1", 0);
     pin_to(0);
@@ -2820,9 +2820,9 @@ int main(int argc, char **argv) {
     {  // the game's cheats: one file by its title id, as Citra's and Luma's
         char tid[17];
         snprintf(tid, sizeof tid, "%016llX", (unsigned long long)g_game.program_id);
-        const std::string base = std::string("sdmc:/3ds-nx/cheats/") + tid;
-        mkdir("sdmc:/3ds-nx/cheats", 0777);
-        cheats::open({base + ".txt", base + "/cheats.txt"}, "sdmc:/3ds-nx/launch/" RECOMP_GAME_NAME ".cheats.txt");
+        const std::string base = std::string("sdmc:/WiiU-nx/cheats/") + tid;
+        mkdir("sdmc:/WiiU-nx/cheats", 0777);
+        cheats::open({base + ".txt", base + "/cheats.txt"}, "sdmc:/WiiU-nx/launch/" RECOMP_GAME_NAME ".cheats.txt");
     }
     if (cfg.fps60) LOG("[switch] frames in between: %s (mode %d)\n", launch::fps60_name(cfg.fps60), cfg.fps60);
     if (cfg.fsr) LOG("[switch] FSR 1: on, mode %d\n", cfg.fsr);
@@ -2831,7 +2831,7 @@ int main(int argc, char **argv) {
     wide_follow_layout();  // (before the game runs anything: some read the proportions once)
     std::set_terminate(on_terminate);
     atexit(on_exit);
-    LOG("[switch] 3ds-nx: %s, from %s, applet type %d\n", g_game.name.c_str(), dir.c_str(), (int)at);
+    LOG("[switch] WiiU-nx: %s, from %s, applet type %d\n", g_game.name.c_str(), dir.c_str(), (int)at);
     if (own_layouts || layouts::game_wide() || !layout_problems.empty())
         LOG("[switch] layouts: %d of the game's own or a mod's (layouts.txt) after the %d built in%s%s%s\n", own_layouts, layouts::BUILT_IN,
             layouts::game_wide() ? "; the top screen at 16:9" : "",
@@ -2839,7 +2839,7 @@ int main(int argc, char **argv) {
     {
         std::string cores;
         for (int c : cfg.worker_cores) cores += (cores.empty() ? "" : ",") + std::to_string(c);
-        LOG("[switch] config: renderer %s, gpu_vs %d, gpu_threads %d, worker_cores %s (sdmc:/3ds-nx/switch.txt)\n", cfg.gl ? "gl" : "soft",
+        LOG("[switch] config: renderer %s, gpu_vs %d, gpu_threads %d, worker_cores %s (sdmc:/WiiU-nx/switch.txt)\n", cfg.gl ? "gl" : "soft",
             cfg.gpu_vs, cfg.gpu_threads, cores.c_str());
     }
     gpu::gl_precise_position(precise_position);

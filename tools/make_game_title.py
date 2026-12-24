@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Assembles a game's Wii U title folder (code, content, meta), for Cemu and the WUP packer. Game files are hard links, so they take no extra disk.
-tools/win/build3ds.py and builder/pipeline.py call make_title() for every game. By hand:
+tools/win/buildWiiU.py and builder/pipeline.py call make_title() for every game. By hand:
     make_game_title.py <title folder> <game folder> <rpx> <shaders folder> <title id> <name> <product code> [system archives folder]"""
 import os
 import re
@@ -152,7 +152,7 @@ def console_screens(art, smdh_path, released='', case_scan=False):
     bg.setColorAt(0, QColor(247, 247, 247))
     bg.setColorAt(1, QColor(212, 212, 212))
     p.fillRect(0, 0, 1280, 720, bg)
-    # an open 3DS in faint lines, behind everything on the right and running off the edge: lid, screens, hinge, base, controls, stylus
+    # an open WiiU in faint lines, behind everything on the right and running off the edge: lid, screens, hinge, base, controls, stylus
     p.save()
     p.translate(812, 8)
     p.scale(1.3, 1.3)
@@ -194,7 +194,7 @@ def console_screens(art, smdh_path, released='', case_scan=False):
     p.drawPath(clip)
     # the console's name, the game's, and when it came out or who made it
     shift = text(552, 262, 300, 70, 30, (88, 88, 88), 'NINTENDO', QFont.Light, spacing=3.0)
-    text(552 + shift + 16, 250, 300, 80, 56, (58, 58, 58), '3DS', QFont.Bold)
+    text(552 + shift + 16, 250, 300, 80, 56, (58, 58, 58), 'WiiU', QFont.Bold)
     text(552, 344, 690, 104, 40, (52, 52, 52), name)
     text(552, 456, 690, 48, 26, (84, 84, 84), released or publisher)
     text(52, 48, 600, 70, 46, (156, 156, 156), 'Virtual Console', italic=True)
@@ -301,7 +301,7 @@ def make_title(title, game, rpx, shaders, title_id, name, product, archives=ARCH
     shutil.copyfile(os.path.join(TEMPLATE, 'meta', 'bootMovie.h264'), os.path.join(meta_dir, 'bootMovie.h264'))
     meta = open(os.path.join(TEMPLATE, 'meta', 'meta.xml'), encoding='utf-8', newline='').read()
     xml_name = name.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;').replace('"', '&quot;')
-    meta = meta.replace('0005000010334455', title_id).replace('3DS Recomp Code Test', xml_name).replace('3DS-WiiU Recomp', 'Nintendo (recompiled)')
+    meta = meta.replace('0005000010334455', title_id).replace('WiiU Recomp Code Test', xml_name).replace('WiiU-WiiU Recomp', 'Nintendo (recompiled)')
     meta = re.sub(r'WUP-N-[A-Z0-9]+', lambda m: product, meta)
     # the room for saves: the game's in the player's own storage, /vol/save/<persistent id>, which the system lists as save data and keeps when the software is deleted, and
     # the logs' and test runs' in /vol/save/common. With none, the console has nowhere to put them, which Cemu doesn't care about.

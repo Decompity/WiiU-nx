@@ -74,7 +74,7 @@ namespace
 		return action;
 	}
 
-	uint32_t get3dSignalAction(DkVarOp op, DkPipelinePos pos)
+	uint32_t getWiiUignalAction(DkVarOp op, DkPipelinePos pos)
 	{
 		uint32_t action = R::Operation::Release | R::FenceEnable{} | R::Format::Unsigned32 | R::StructureSize::OneWord;
 		if (op != DkVarOp_Set)
@@ -201,7 +201,7 @@ void dkCmdBufSignalVariable(DkCmdBuf obj, DkVariable const* var, DkVarOp op, uin
 	{
 		w.reserve(7);
 		w << CmdInline(3D, UnknownFlush{}, 0);
-		w << Cmd(3D, SetReportSemaphoreOffset{}, Iova(var->m_gpuAddr), value, get3dSignalAction(op, pos));
+		w << Cmd(3D, SetReportSemaphoreOffset{}, Iova(var->m_gpuAddr), value, getWiiUignalAction(op, pos));
 		w << CmdInline(3D, TiledCacheFlush{}, Engine3D::TiledCacheFlush::Flush);
 	}
 }

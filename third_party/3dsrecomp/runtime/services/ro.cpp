@@ -142,7 +142,7 @@ struct Cro {
 
     u32 unresolved() const { return tag_addr(f(H_ON_UNRESOLVED)); }
 
-    // A named export is found with the tree the module carries for it (ro_tree.h), as the 3DS's loader does: comparing the name with
+    // A named export is found with the tree the module carries for it (ro_tree.h), as the WiiU's loader does: comparing the name with
     // every export's takes imports times exports string compares, with the kernel lock held.
     u32 find_export(const std::string &sym) const {
         u32 n = f(H_EXPORT_NAMED_NUM), tab = f(H_EXPORT_NAMED), tree = f(H_EXPORT_TREE), nodes = f(H_EXPORT_TREE_NUM);

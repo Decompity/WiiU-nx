@@ -1,6 +1,6 @@
 # Screen layouts
 
-A 3DS has two screens; the console has one. A layout says where each of the two goes in the console's picture.
+A WiiU has two screens; the console has one. A layout says where each of the two goes in the console's picture.
 
 ## The eight every game has
 
@@ -11,7 +11,7 @@ A 3DS has two screens; the console has one. A layout says where each of the two 
 | **Large bottom** | Bottom screen large, top small beside it |
 | **Top only** | The top screen alone, as large as fits |
 | **Bottom only** | The bottom screen alone, as large as fits |
-| **Stacked** | The top screen above the bottom, as on the 3DS |
+| **Stacked** | The top screen above the bottom, as on the WiiU |
 | **Upright (right up)** | The console held upright like a book, its right side up: both screens turned, side by side |
 | **Upright (left up)** | The same with its left side up |
 
@@ -57,11 +57,11 @@ wider: the picture then fills 16:9 and shows more at the sides. In **Game → 16
 | Choice | What it does |
 |---|---|
 | **Off** | The game as it is |
-| **Included patch** | The one 3ds-nx has for this game, if it has one; the card says so |
+| **Included patch** | The one WiiU-nx has for this game, if it has one; the card says so |
 | **Your own patch** | A code `.ips` or `.bps`, or the mod (folder or archive) that has one |
 | **The game already does it** | No patch: for a game, or a mod of it, with 16:9 in its own options |
 
-A game 3ds-nx has a patch for starts with **Included patch** on, and a switch at the top of the card turns it off: the
+A game WiiU-nx has a patch for starts with **Included patch** on, and a switch at the top of the card turns it off: the
 patch only adds the two 16:9 layouts and leaves the others as they were. That holds for the *Fast* build method and a patch
 that can follow the layout; otherwise it starts off. It is built in, so build the game again after changing it. On the command line it is `--wide off|included|layouts|<patch>`.
 
@@ -90,7 +90,7 @@ space, so one layout serves all your games.
 
 ## The file
 
-The layouts travel as `3ds-nx/games/<name>/layouts.txt` on the card, which you can also write by hand:
+The layouts travel as `WiiU-nx/games/<name>/layouts.txt` on the card, which you can also write by hand:
 
 ```
 layout = Stacked
@@ -108,6 +108,6 @@ After the turn, the word `wide` marks a top screen drawn at 16:9, as in `top = 0
 `wide = 1`, on its own, says the game's picture is 16:9 all the time; `wide = 2`, that it is only in the layouts with such
 a top screen (the included patch). The window writes the line, with the two layouts that go with it, between two `# 16:9`
 lines, and takes it out when you turn the patch off.
-A mod may bring its own in `3ds-nx/mods/<TITLE ID>/layouts.txt`: they come after yours.
+A mod may bring its own in `WiiU-nx/mods/<TITLE ID>/layouts.txt`: they come after yours.
 Delete the file to go back to the eight. Ports built before these options read the line and ignore the extra numbers (an
 older port shows a turned screen unturned, squeezed into its box).

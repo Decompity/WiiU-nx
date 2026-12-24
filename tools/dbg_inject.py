@@ -19,6 +19,6 @@ os.makedirs('/root/dbg', exist_ok=True)
 out = os.path.join('/root/dbg', name)
 open(out, 'w', encoding='utf-8').write('\n'.join(src))
 subprocess.check_call(['clang-18', '-O1', '-w', '-ffp-contract=off', '-fno-strict-aliasing', '-std=gnu11',
-                       '-I/project/third_party/3dsrecomp/runtime', '-I' + gen, '-c', out,
+                       '-I/project/third_party/WiiUrecomp/runtime', '-I' + gen, '-c', out,
                        '-o', '/root/pc_game/' + name.replace('.c', '.o')])
 os.remove(out)

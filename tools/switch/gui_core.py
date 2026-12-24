@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""What the 3ds-nx windows share, with no window in it: the settings (~/.3ds-nx/gui.json), the requirement checks, the downloads that fix
+"""What the WiiU-nx windows share, with no window in it: the settings (~/.WiiU-nx/gui.json), the requirement checks, the downloads that fix
 them, reading a game (a dump or an extracted folder: its name, icon, update and DLC beside it), the build's command line and what its
 output says, and the console's card reached as a drive, by FTP or by Toronja Transfer (console_link.py).
 
@@ -7,15 +7,15 @@ tools/switch/gui.py (the classic Tkinter window) and tools/switch/gui_material.p
 
 It also runs one step of a build on its own, so a window can run it as a process it can stop:
 
-    python tools/switch/gui_core.py extract <dump> <games/name> [--update U] [--dlc D] [--mod M ...] [--keys <3DS key folder>]
+    python tools/switch/gui_core.py extract <dump> <games/name> [--update U] [--dlc D] [--mod M ...] [--keys <WiiU key folder>]
     python tools/switch/gui_core.py cardmods <games/name> --mod M ...
 
-extracts a dump (decrypting it first with your own 3DS's keys if it's encrypted, builder/decrypt.py), adds its update and DLC
+extracts a dump (decrypting it first with your own WiiU's keys if it's encrypted, builder/decrypt.py), adds its update and DLC
 (builder/dumps.py) and puts mods in (builder/mods.py), as the PC builder does: a mod's code, exheader and RomFS go into the build; a
-texture pack goes to games/<name>/card/, which build_switch.py copies onto the card (3ds-nx/textures/<title id>/). cardmods does only that
+texture pack goes to games/<name>/card/, which build_switch.py copies onto the card (WiiU-nx/textures/<title id>/). cardmods does only that
 second part, for a game already extracted.
 
-Your console's prod.keys go to ~/.3ds-nx/prod.keys and are only ever read by hacBrewPack: nothing here prints or copies them elsewhere."""
+Your console's prod.keys go to ~/.WiiU-nx/prod.keys and are only ever read by hacBrewPack: nothing here prints or copies them elsewhere."""
 import base64
 import ftplib
 import io
@@ -35,14 +35,14 @@ import zlib
 VERSION = '0.9.1'  # the tool's release (0.x.y: y for small updates, x for larger ones)
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
-HOME = os.path.join(os.path.expanduser('~'), '.3ds-nx')
+HOME = os.path.join(os.path.expanduser('~'), '.WiiU-nx')
 SETTINGS = os.path.join(HOME, 'gui.json')
 NXTOOLS = os.path.join(ROOT, 'third_party', 'nxtools')  # hacBrewPack and nx-hbloader when the window downloads them (not in git)
 WIN = os.name == 'nt'
 
 
 def quiet_children():
-    """Windows, a window with no console (3ds-nx.bat starts it with pythonw): every program it starts would open a console window
+    """Windows, a window with no console (WiiU-nx.bat starts it with pythonw): every program it starts would open a console window
     of its own, and a build's Python then one for each gcc it runs (dozens of windows popping up, a user's report of 0.7.1). So
     every process started from here gets no window (CREATE_NO_WINDOW), unless it asks for a console of its own, and a Python step
     runs with python.exe instead of pythonw.exe: python.exe then has a hidden console, which gcc and the rest share."""
@@ -66,10 +66,10 @@ def quiet_children():
 
 
 quiet_children()
-ARCHIVES = os.path.join(ROOT, 'games', 'system_archives')  # the 3DS's shared font, Mii data...: build_switch.py puts them on the card
+ARCHIVES = os.path.join(ROOT, 'games', 'system_archives')  # the WiiU's shared font, Mii data...: build_switch.py puts them on the card
 BUILD_SWITCH = os.path.join(HERE, 'build_switch.py')
-DUMP_EXTS = ('.3ds', '.cci', '.cia', '.cxi', '.app')
-SHARE_EXT = '.3dsnx-shaders'
+DUMP_EXTS = ('.WiiU', '.cci', '.cia', '.cxi', '.app')
+SHARE_EXT = '.WiiUnx-shaders'
 TTX_PORT = 28302
 
 # the language of the messages below: 'en' or 'es'. gui_material sets it from its m_lang setting; the steps it runs as processes
@@ -106,8 +106,8 @@ LINKS = {
     'hbloader': 'https://github.com/switchbrew/nx-hbloader',
     'lockpick': 'https://github.com/saneki/Lockpick_RCM',
     'ftpd': 'https://github.com/mtheall/ftpd/releases/latest',
-    'decrypt': 'https://github.com/xxmichibxx/Batch-CIA-3DS-Decryptor-Redux',
-    'sysfiles': 'https://3ds.hacks.guide/godmode9-usage',
+    'decrypt': 'https://github.com/xxmichibxx/Batch-CIA-WiiU-Decryptor-Redux',
+    'sysfiles': 'https://WiiU.hacks.guide/godmode9-usage',
     'ounce': 'https://github.com/ouncebrew/ounce-devkit',
     'uam2': 'https://github.com/ouncebrew/uam2',
     'ounce_install': 'https://raw.githubusercontent.com/ouncebrew/ounce-devkit/main/install.sh',
@@ -150,7 +150,7 @@ def find_devkitpro(given=None):
 def default_settings():
     return {
         'devkitpro': find_devkitpro(),
-        'work': os.path.join(os.path.expanduser('~'), '3ds-nx-build'),  # the classic window's (short: Windows keeps paths under 260 characters)
+        'work': os.path.join(os.path.expanduser('~'), 'WiiU-nx-build'),  # the classic window's (short: Windows keeps paths under 260 characters)
         'dump': '', 'name': '',
         'keys': os.path.join(HOME, 'prod.keys'),
         'hacbrewpack': os.path.join(NXTOOLS, 'hacbrewpack' + ('.exe' if WIN else '')),
@@ -165,7 +165,7 @@ def default_settings():
         'm_work': '', 'm_no_gen': False, 'm_entries': False, 'm_reextract': False,
         'm_link': 'sd', 'm_sd': '', 'm_ttx_host': '192.168.1.2', 'm_ttx_port': str(TTX_PORT),
         'm_ready': '', 'm_nsp': True,
-        'm_games': os.path.join(ROOT, 'games'), 'm_3ds_keys': os.path.join(os.path.expanduser('~'), '.3ds'),
+        'm_games': os.path.join(ROOT, 'games'), 'm_WiiU_keys': os.path.join(os.path.expanduser('~'), '.WiiU'),
         'm_theme': 'system', 'm_lang': 'en', 'm_log_open': False,
     }
 
@@ -238,15 +238,15 @@ def check_items(s):
     miss = [l for l in libs if not os.path.isfile(dkp_path(s, 'portlibs', 'switch', 'lib', l))]
     miss += [h for h in ('EGL/egl.h', 'GLES3/gl3.h') if not os.path.isfile(dkp_path(s, 'portlibs', 'switch', 'include', *h.split('/')))]
     items.append(('switch-mesa, libdrm_nouveau, glad (OpenGL)', build, not miss, missing + ', '.join(miss) if miss else 'ok', pkg_fix))
-    # deko3d (the Switch's own renderer): its library and its shader compiler come with 3ds-nx as sources, and the shaders are made on
+    # deko3d (the Switch's own renderer): its library and its shader compiler come with WiiU-nx as sources, and the shaders are made on
     # this PC by small programs the build compiles here
     need = [os.path.join(ROOT, 'third_party', 'deko3d', 'source'), os.path.join(ROOT, 'third_party', 'deko3d', 'include', 'deko3d.h'),
             os.path.join(ROOT, 'third_party', 'uam', 'sources.txt'), os.path.join(ROOT, 'third_party', 'uam', 'source')]
     miss = [p for p in need if not os.path.exists(p)]
-    items.append((tr('deko3d and uam (come with 3ds-nx)', 'deko3d y uam (vienen con 3ds-nx)') + ('' if dk else optional),
+    items.append((tr('deko3d and uam (come with WiiU-nx)', 'deko3d y uam (vienen con WiiU-nx)') + ('' if dk else optional),
                   tr("the Switch's deko3d renderer", 'el renderer deko3d de Switch'), not miss,
                   missing + ', '.join(os.path.relpath(m, ROOT).replace(os.sep, '/') for m in miss) +
-                  tr(': download 3ds-nx again, whole', ': descarga 3ds-nx otra vez, completo') if miss else 'ok', []))
+                  tr(': download WiiU-nx again, whole', ': descarga WiiU-nx otra vez, completo') if miss else 'ok', []))
     cxx = host_compiler_path(s)
     if WIN:
         cxx_fix, cxx_none = pkg_fix, tr("none on the path nor in devkitPro's shell", 'ninguno en el path ni en la consola de devkitPro')
@@ -275,10 +275,10 @@ def check_items(s):
     except (Exception, SystemExit):
         u2 = None
     items.append(('uam2' + opt, tr("a Switch 2 game's shaders compiled on this PC", 'compilar en esta PC los shaders de un juego de Switch 2'), bool(u2),
-                  u2 or (tr('not found: the console compiles them while you play (on Windows it runs in WSL: third_party/drako3d/README-3ds-nx.md)',
-                            'no se encontró: la consola los compila mientras juegas (en Windows corre en WSL: third_party/drako3d/README-3ds-nx.md)') if WIN else
-                         tr('not found on the path (or set THREEDS_NX_UAM2): the console compiles them while you play. third_party/drako3d/README-3ds-nx.md',
-                            'no se encontró en el path (o define THREEDS_NX_UAM2): la consola los compila mientras juegas. third_party/drako3d/README-3ds-nx.md')),
+                  u2 or (tr('not found: the console compiles them while you play (on Windows it runs in WSL: third_party/drako3d/README-WiiU-nx.md)',
+                            'no se encontró: la consola los compila mientras juegas (en Windows corre en WSL: third_party/drako3d/README-WiiU-nx.md)') if WIN else
+                         tr('not found on the path (or set THREEDS_NX_UAM2): the console compiles them while you play. third_party/drako3d/README-WiiU-nx.md',
+                            'no se encontró en el path (o define THREEDS_NX_UAM2): la consola los compila mientras juegas. third_party/drako3d/README-WiiU-nx.md')),
                   [(page, ('url', LINKS['uam2']))]))
     # FFmpeg's AAC decoder (build_switch.aac_decoder): sounds a game plays as AAC, such as some games' voices, are silent without it
     av = [l for l in ('libavcodec.a', 'libavutil.a') if not os.path.isfile(dkp_path(s, 'portlibs', 'switch', 'lib', l))]
@@ -306,14 +306,14 @@ def check_items(s):
                   [(tr('Get from the console by FTP', 'Traer de la consola por FTP'), ('keys_ftp',)), (pick_file, ('pick_file', 'keys')),
                    ('Lockpick_RCM', ('url', LINKS['lockpick']))]))
     have = sorted(f[:-6] for f in os.listdir(ARCHIVES) if f.endswith('.romfs')) if os.path.isdir(ARCHIVES) else []
-    items.append((tr('3DS system files', 'Archivos de sistema del 3DS') + recommended,
-                  tr("games that use the 3DS's shared font or Miis: they don't build or stop at their start without them",
-                     'los juegos que usan la fuente compartida o los Mii del 3DS: sin ellos no compilan o se detienen al arrancar'), bool(have),
+    items.append((tr('WiiU system files', 'Archivos de sistema del WiiU') + recommended,
+                  tr("games that use the WiiU's shared font or Miis: they don't build or stop at their start without them",
+                     'los juegos que usan la fuente compartida o los Mii del WiiU: sin ellos no compilan o se detienen al arrancar'), bool(have),
                   tr(f'{len(have)} imported', f'{len(have)} importados') if have else
-                  tr('the shared font and Mii data: from your 3DS (GodMode9: CTRNAND/title/0004009b)',
-                     'la fuente compartida y los Mii: de tu 3DS (GodMode9: CTRNAND/title/0004009b)'),
+                  tr('the shared font and Mii data: from your WiiU (GodMode9: CTRNAND/title/0004009b)',
+                     'la fuente compartida y los Mii: de tu WiiU (GodMode9: CTRNAND/title/0004009b)'),
                   [(tr('Import from folder…', 'Importar desde carpeta…'), ('sysarc',)),
-                   (tr('GodMode9 script to a 3DS SD card…', 'Script de GodMode9 a la SD del 3DS…'), ('gm9script',)),
+                   (tr('GodMode9 script to a WiiU SD card…', 'Script de GodMode9 a la SD del WiiU…'), ('gm9script',)),
                    (tr('How to get them (GodMode9)', 'Cómo sacarlos (GodMode9)'), ('url', LINKS['sysfiles']))]))
     return items
 
@@ -377,7 +377,7 @@ def open_terminal(cmd):
     """Linux and macOS: cmd (sh) in a terminal window of its own, which waits for Enter at the end. Returns the process that
     opened it (on macOS osascript, which ends at once: Terminal runs the command), or None when no terminal program is found."""
     done = tr('Done. Press Enter to close', 'Listo. Enter para cerrar')
-    fd, script = tempfile.mkstemp(prefix='3ds-nx-', suffix='.sh')
+    fd, script = tempfile.mkstemp(prefix='WiiU-nx-', suffix='.sh')
     with os.fdopen(fd, 'w', encoding='utf-8', newline='\n') as f:
         f.write(f'#!/bin/sh\n{cmd}\necho\nprintf "%s" "{done}"\nread _\nrm -f "$0"\n')
     os.chmod(script, 0o755)
@@ -426,7 +426,7 @@ def host_compiler_command():
 
 
 def pip_user():
-    """pip's --user, except in a virtual environment (3ds-nx.sh's), where pip refuses it"""
+    """pip's --user, except in a virtual environment (WiiU-nx.sh's), where pip refuses it"""
     return [] if sys.prefix != getattr(sys, 'base_prefix', sys.prefix) else ['--user']
 
 
@@ -439,7 +439,7 @@ def ounce_command():
 
 # ---------------------------------------------------------------- downloads (each takes log(text) and status(text) callbacks)
 def fetch(url, dest, status=None):
-    req = urllib.request.Request(url, headers={'User-Agent': '3ds-nx-gui'})
+    req = urllib.request.Request(url, headers={'User-Agent': 'WiiU-nx-gui'})
     with urllib.request.urlopen(req, timeout=60) as r, open(dest, 'wb') as f:
         total = int(r.headers.get('Content-Length') or 0)
         got = 0
@@ -457,7 +457,7 @@ def fetch(url, dest, status=None):
 
 
 def latest_asset(repo, pick):
-    req = urllib.request.Request(f'https://api.github.com/repos/{repo}/releases/latest', headers={'User-Agent': '3ds-nx-gui'})
+    req = urllib.request.Request(f'https://api.github.com/repos/{repo}/releases/latest', headers={'User-Agent': 'WiiU-nx-gui'})
     with urllib.request.urlopen(req, timeout=30) as r:
         rel = json.load(r)
     for a in rel.get('assets', []):
@@ -520,7 +520,7 @@ def ftp_connect(host, port):
 
 
 def get_keys(s, log):
-    """the console's prod.keys (Lockpick_RCM leaves them on its card) by FTP into s['keys'] (~/.3ds-nx/prod.keys): never printed"""
+    """the console's prod.keys (Lockpick_RCM leaves them on its card) by FTP into s['keys'] (~/.WiiU-nx/prod.keys): never printed"""
     ftp = ftp_connect(s['ftp_host'], s['ftp_port'])
     for p in ('/switch/prod.keys', '/switch/Lockpick_RCM/prod.keys', '/prod.keys'):
         buf = io.BytesIO()
@@ -542,18 +542,18 @@ def get_keys(s, log):
 
 
 def save_gm9_script(dest, log):
-    """The GodMode9 script that copies the system files (and boot9.bin) off a 3DS, into its SD card's gm9/scripts: dest is that card (or
+    """The GodMode9 script that copies the system files (and boot9.bin) off a WiiU, into its SD card's gm9/scripts: dest is that card (or
     its gm9 or scripts folder). In the window's language."""
-    name = tr('3ds-nx system files.gm9', '3ds-nx archivos de sistema.gm9')
+    name = tr('WiiU-nx system files.gm9', 'WiiU-nx archivos de sistema.gm9')
     d = os.path.normpath(dest)
     if os.path.basename(d).lower() != 'scripts':
         d = os.path.join(d if os.path.basename(d).lower() == 'gm9' else os.path.join(d, 'gm9'), 'scripts')
     os.makedirs(d, exist_ok=True)
     shutil.copyfile(os.path.join(HERE, name), os.path.join(d, name))
-    log(tr(f'GodMode9 script saved in {d}.\nOn the 3DS: hold START while it turns on (GodMode9), press HOME, choose Scripts... and "{name[:-4]}". '
-           'It leaves the files in gm9/out/3ds-nx on its SD card: import that folder here.\n',
-           f'Script de GodMode9 guardado en {d}.\nEn el 3DS: mantén START al encenderlo (GodMode9), presiona HOME, elige Scripts... y "{name[:-4]}". '
-           'Deja los archivos en gm9/out/3ds-nx de su SD: importa esa carpeta aquí.\n'))
+    log(tr(f'GodMode9 script saved in {d}.\nOn the WiiU: hold START while it turns on (GodMode9), press HOME, choose Scripts... and "{name[:-4]}". '
+           'It leaves the files in gm9/out/WiiU-nx on its SD card: import that folder here.\n',
+           f'Script de GodMode9 guardado en {d}.\nEn el WiiU: mantén START al encenderlo (GodMode9), presiona HOME, elige Scripts... y "{name[:-4]}". '
+           'Deja los archivos en gm9/out/WiiU-nx de su SD: importa esa carpeta aquí.\n'))
     return True
 
 
@@ -565,7 +565,7 @@ def import_archives(src, log):
         if os.path.isfile(os.path.join(k, 'boot9.bin')):
             decrypt.use_keys(k)
             break
-    got =dumps.import_system_archives(src, ARCHIVES, tempfile.mkdtemp(prefix='3ds-nx-sysarc-'))
+    got =dumps.import_system_archives(src, ARCHIVES, tempfile.mkdtemp(prefix='WiiU-nx-sysarc-'))
     log(tr(f'System files imported: {len(got)} ({", ".join(got) or "none: check the folder"}) in {ARCHIVES}\n'
            'Build the games again and send them: the files go with each game.\n',
            f'Archivos de sistema importados: {len(got)} ({", ".join(got) or "ninguno: revisa la carpeta"}) en {ARCHIVES}\n'
@@ -734,7 +734,7 @@ def build_argv(game_dir, target='switch', backend='both', shaders=True, jobs=Non
         argv.append('--no-gen')
     if start_view == 'icon':  # (what the screen before the game shows: the 3D banner unless told)
         argv += ['--start-view', 'icon']
-    if int(fast_loads or 0):  # (how long the game's loads take until the player chooses: as on a 3DS unless told)
+    if int(fast_loads or 0):  # (how long the game's loads take until the player chooses: as on a WiiU unless told)
         argv += ['--fast-loads', str(int(fast_loads))]
     if int(fps60 or 0):  # (the game starts with its 60 fps option on: off unless told; 3, up to 120, is the Switch 2's)
         argv += ['--fps60', str(2 if int(fps60) == 3 and target != 'switch2' else int(fps60))]
@@ -824,7 +824,7 @@ class BuildProgress:
         if m:
             self.shaders_done = (int(m.group(1)), int(m.group(2)))
             return self._set('shaders', 1.0)
-        m = re.match(r'^ready for the card: paste the switch and 3ds-nx folders in (.+) onto its root', t)
+        m = re.match(r'^ready for the card: paste the switch and WiiU-nx folders in (.+) onto its root', t)
         if m:
             self.ready = m.group(1).strip()
             out = self._set('ready', 1.0)
@@ -926,7 +926,7 @@ def open_link(kind, s):
 
 def console_missing(kind, s, game_dir):
     """The code the console met and had no translation for, taken into the game's functions.txt: the game writes each such address to
-    3ds-nx/saves/<title id>/missing_functions.txt on the card just before it stops, and the next build translates it. Read through
+    WiiU-nx/saves/<title id>/missing_functions.txt on the card just before it stops, and the next build translates it. Read through
     the connection chosen in Console (card, folder, FTP or Toronja Transfer). (the game's list was on the console, addresses new)."""
     import json
     import tempfile
@@ -934,9 +934,9 @@ def console_missing(kind, s, game_dir):
         tid = json.load(open(os.path.join(game_dir, 'info.json')))['program_id'].lower()
     except (OSError, KeyError, ValueError):
         raise RuntimeError(tr('this game has not been extracted yet: build it once first', 'este juego aún no se ha extraído: compílalo una vez primero'))
-    remote = f'/3ds-nx/saves/{tid}/missing_functions.txt'
+    remote = f'/WiiU-nx/saves/{tid}/missing_functions.txt'
     link = open_link(kind, s)
-    tmp = os.path.join(tempfile.gettempdir(), '3ds-nx-tools', f'missing-{tid}.txt')
+    tmp = os.path.join(tempfile.gettempdir(), 'WiiU-nx-tools', f'missing-{tid}.txt')
     os.makedirs(os.path.dirname(tmp), exist_ok=True)
     try:
         # (fetched straight away, not asked about first: an FTP server's listing can miss a file it hands out, which made the
@@ -1012,7 +1012,7 @@ def test_link(link):
             raise RuntimeError(tr(f'{link.root} does not exist', f'{link.root} no existe'))
         names = os.listdir(link.root)
         free = shutil.disk_usage(link.root).free
-        tail = tr(' (it has the 3ds-nx folder already)', ' (ya tiene la carpeta 3ds-nx)') if '3ds-nx' in names else ''
+        tail = tr(' (it has the WiiU-nx folder already)', ' (ya tiene la carpeta WiiU-nx)') if 'WiiU-nx' in names else ''
         return tr(f'{link.root}: {size_text(free)} free{tail}', f'{link.root}: {size_text(free)} libres{tail}')
     if isinstance(link, console_link.TtxLink):
         free, total, name = ttx_ping(link)
@@ -1022,8 +1022,8 @@ def test_link(link):
 
 
 def cache_titles(link):
-    """the title ids with a folder in the card's /3ds-nx/cache (games played or prepared there with deko3d)"""
-    return [n.lower() for n, is_dir in list_dir(link, '/3ds-nx/cache') if is_dir and re.fullmatch(r'[0-9a-fA-F]{16}', n)]
+    """the title ids with a folder in the card's /WiiU-nx/cache (games played or prepared there with deko3d)"""
+    return [n.lower() for n, is_dir in list_dir(link, '/WiiU-nx/cache') if is_dir and re.fullmatch(r'[0-9a-fA-F]{16}', n)]
 
 
 def folder_files(folder):
@@ -1046,7 +1046,7 @@ def send_folder(link, folder, progress=None, cancelled=lambda: False, extra=()):
     import console_link
     files = folder_files(folder)
     for local, rel, _size in files:
-        if rel.lower().startswith('3ds-nx/cheats/'):
+        if rel.lower().startswith('WiiU-nx/cheats/'):
             import card_mods
             with open(local, 'rb') as f:
                 card_mods.keep_cheats(link, '/' + rel, f.read())
@@ -1085,7 +1085,7 @@ def nsp_for(work, name):
 def read_game_log(link, tid, lines=200):
     tmp = tempfile.mktemp(suffix='.txt')
     try:
-        link.get(f'/3ds-nx/saves/{tid}/log.txt', tmp)
+        link.get(f'/WiiU-nx/saves/{tid}/log.txt', tmp)
         with open(tmp, encoding='utf-8', errors='replace') as f:
             return f.read().splitlines()[-lines:]
     finally:
@@ -1142,7 +1142,7 @@ def cheats_to_card(paths, game_dir, tid):
     import card_mods
     texts = [card_mods.read_text(p).replace('\r\n', '\n').strip('\n') for p in paths if is_cheats(p)]
     if texts:
-        out = os.path.join(game_dir, 'card', '3ds-nx', 'cheats', f'{tid:016X}.txt')
+        out = os.path.join(game_dir, 'card', 'WiiU-nx', 'cheats', f'{tid:016X}.txt')
         os.makedirs(os.path.dirname(out), exist_ok=True)
         with open(out, 'w', encoding='utf-8', newline='\n') as f:
             f.write('\n\n'.join(texts) + '\n')
@@ -1158,7 +1158,7 @@ def mod_summary(path, title_id):
         import card_mods
         try:
             n = len(card_mods.probe(path)['names'])
-            out.update(ok=True, card=[tr(f'{n} cheats → 3ds-nx/cheats/{title_id.upper()}.txt', f'{n} trucos → 3ds-nx/cheats/{title_id.upper()}.txt')])
+            out.update(ok=True, card=[tr(f'{n} cheats → WiiU-nx/cheats/{title_id.upper()}.txt', f'{n} trucos → WiiU-nx/cheats/{title_id.upper()}.txt')])
         except (mods.ModError, OSError) as e:
             out['error'] = str(e)
         return out
@@ -1178,8 +1178,8 @@ def mod_summary(path, title_id):
             out['built'].append(tr(f'{len(m.variants)} versions: the one made for your game is used',
                                    f'{len(m.variants)} versiones: se usa la hecha para tu juego'))
         if m.textures:
-            out['card'].append(tr(f'texture pack: {len(m.textures)} files → 3ds-nx/textures/{m.title_id:016X}',
-                                  f'texture pack: {len(m.textures)} archivos → 3ds-nx/textures/{m.title_id:016X}'))
+            out['card'].append(tr(f'texture pack: {len(m.textures)} files → WiiU-nx/textures/{m.title_id:016X}',
+                                  f'texture pack: {len(m.textures)} archivos → WiiU-nx/textures/{m.title_id:016X}'))
         out['ok'] = True
     finally:
         m.close()
@@ -1264,9 +1264,9 @@ def extract(a, decrypt, dumps, mods):
             extras.append(d)
     encrypted = [d for d in [game] + extras if d.encrypted()]
     if encrypted and not decrypt.have_keys(a.keys):
-        sys.exit(tr(f'{os.path.basename(encrypted[0].path)} is encrypted: put boot9.bin and seeddb.bin from your 3DS in '
+        sys.exit(tr(f'{os.path.basename(encrypted[0].path)} is encrypted: put boot9.bin and seeddb.bin from your WiiU in '
                     f'{a.keys or decrypt.KEYS_DEFAULT} (or decrypt it first with GodMode9).',
-                    f'{os.path.basename(encrypted[0].path)} está cifrado: pon boot9.bin y seeddb.bin de tu 3DS en {a.keys or decrypt.KEYS_DEFAULT} '
+                    f'{os.path.basename(encrypted[0].path)} está cifrado: pon boot9.bin y seeddb.bin de tu WiiU en {a.keys or decrypt.KEYS_DEFAULT} '
                     '(o descífralo antes con GodMode9).'))
     mod_list = [mods.Mod(p, game.title_id) for p in a.mod if not is_cheats(p)]
     update = next((d for d in extras if d.kind == 'update'), None)
@@ -1330,7 +1330,7 @@ def main():
     e.add_argument('--update')
     e.add_argument('--dlc')
     e.add_argument('--mod', action='append', default=[])
-    e.add_argument('--keys', help='boot9.bin and seeddb.bin from your own 3DS (default ~/.3ds), for encrypted dumps')
+    e.add_argument('--keys', help='boot9.bin and seeddb.bin from your own WiiU (default ~/.WiiU), for encrypted dumps')
     c = sub.add_parser('cardmods', help="the card's part of mods (texture packs) for an already extracted game")
     c.add_argument('game', help='games/<name>')
     c.add_argument('--mod', action='append', default=[])

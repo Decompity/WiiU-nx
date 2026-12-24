@@ -10,14 +10,14 @@ CONTRIBUTORS = 'sennecaelen and Clone-34242342'  # code from their pull requests
 
 # (what, by whom, licence, where): the projects whose code is in the app or in the games it makes
 UPSTREAM = [
-    ('3dsrecomp, the recompiler and runtime 3Dii U is built on', 'Nathan Soufflet (nathsou)', 'EUPL-1.2',
-     'https://github.com/nathsou/3dsrecomp'),
+    ('WiiUrecomp, the recompiler and runtime 3Dii U is built on', 'Nathan Soufflet (nathsou)', 'EUPL-1.2',
+     'https://github.com/nathsou/WiiUrecomp'),
     ('devkitPPC (GCC, Binutils, newlib) and wut', 'devkitPro and the wut authors', 'GPL-3.0, BSD-style, Zlib',
      'https://devkitpro.org'),
     ('wut-tools (elf2rpl)', 'devkitPro', 'GPL-2.0-or-later', 'https://github.com/devkitPro/wut-tools'),
     ('CafeGLSL, the Wii U shader compiler', 'Exzap, on Mesa', 'MIT', 'https://github.com/Exzap/CafeGLSL'),
     ('FFmpeg\'s AAC decoder', 'the FFmpeg developers', 'LGPL-2.1-or-later', 'https://ffmpeg.org'),
-    ('makerom (Project_CTR)', '3DSGuy, applestash, Jakcron', 'MIT', 'https://github.com/3DSGuy/Project_CTR'),
+    ('makerom (Project_CTR)', 'WiiUGuy, applestash, Jakcron', 'MIT', 'https://github.com/WiiUGuy/Project_CTR'),
     ('pyctr', 'Ian Burgwin (ihaveamac)', 'MIT', 'https://github.com/ihaveamac/pyctr'),
     ('PyCryptodome, cryptography', 'Helder Eijs; the PyCA contributors', 'BSD-2-Clause; Apache-2.0 or BSD-3-Clause',
      'https://www.pycryptodome.org'),
@@ -45,7 +45,7 @@ def about(tag=''):
     """the credits for the About dialog, short enough to fit it: the projects by name; --credits and the file have the rest"""
     return (f'Version {VERSION}' + (f' ({tag})' if tag else '') + f'. Free and open-source under the {LICENCE}: {SOURCE}\n\n'
             f'UI and art design by {DESIGN}. Code contributions by {CONTRIBUTORS}.\n\n'
-            'Built on 3dsrecomp by Nathan Soufflet (nathsou), devkitPro\'s devkitPPC and wut, CafeGLSL by Exzap, FFmpeg, '
-            'makerom by 3DSGuy, applestash and Jakcron, pyctr by Ian Burgwin, PyCryptodome, cryptography, Qt and PySide6, '
+            'Built on WiiUrecomp by Nathan Soufflet (nathsou), devkitPro\'s devkitPPC and wut, CafeGLSL by Exzap, FFmpeg, '
+            'makerom by WiiUGuy, applestash and Jakcron, pyctr by Ian Burgwin, PyCryptodome, cryptography, Qt and PySide6, '
             'Python, PyInstaller, and woomïnstaller by shinyquagsire23.\n\n'
             'Their notices and full licence texts are in THIRD_PARTY_LICENSES.md, beside the app.\n\n' + NOT_AFFILIATED)

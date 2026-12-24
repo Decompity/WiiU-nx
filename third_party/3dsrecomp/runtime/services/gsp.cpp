@@ -68,7 +68,7 @@ static void signal_irq_now(Irq id) {
 }
 
 // GSP shows a framebuffer by writing the LCD's registers for one of its two buffers and selecting it (SetBufferSwap, and the shared-memory
-// block at a VBlank). A change of what a screen shows is the game's swap, which a 3DS's screens take at the next VBlank (gsp_swaps); games
+// block at a VBlank). A change of what a screen shows is the game's swap, which a WiiU's screens take at the next VBlank (gsp_swaps); games
 // that write those registers themselves swap in write_hw_regs, counted the same way. (fb_mutex held)
 static u32 swap_count[2];
 static unsigned swapped;  // the screens swapped since the last VBlank
@@ -133,7 +133,7 @@ FramebufferInfo gsp_framebuffer(int screen) {
 }
 
 // game T gives up on the GPU after half a second (nngxSetTimeout, called once at start-up) and goes on to its next command list while
-// the last one is still running, which leaves both stuck for good, frozen on whatever was on screen. A 3DS never takes that long; a busy moment
+// the last one is still running, which leaves both stuck for good, frozen on whatever was on screen. A WiiU never takes that long; a busy moment
 // here can. With the timeout at zero the game just waits. game L does the same after 5 seconds, as does game M5; game M4 has the code too.
 // The timeout's place is found in whatever code is loaded (an update's too), so every game with nngxSetTimeout gets this: on the nine it finds
 // exactly the four addresses that were listed here by hand.
@@ -318,9 +318,9 @@ static void eye_wrong(bool drawn) {
     LOG("[gsp] one eye: %s\n", stop ? "off for 2 s" : "goes on once 8 frames fit again");
 }
 void gsp_set_one_eye(bool on) { eye.on = on; }
-static bool g_new_3ds;
-void set_new_3ds(bool on) { g_new_3ds = on; }
-bool new_3ds() { return g_new_3ds; }
+static bool g_new_WiiU;
+void set_new_WiiU(bool on) { g_new_WiiU = on; }
+bool new_WiiU() { return g_new_WiiU; }
 
 // What a transfer's output is to the top screen: 1 the buffer it shows (the left eye's), 2 one it never shows: the right eye's, or one
 // that no LCD address seen so far is in (the game above gives the LCD its left buffer for both eyes while the slider is at 0, and

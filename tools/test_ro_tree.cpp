@@ -1,4 +1,4 @@
-// third_party/3dsrecomp/runtime/services/ro_tree.h against an export tree made up here for three names: each name reaches its own
+// third_party/WiiUrecomp/runtime/services/ro_tree.h against an export tree made up here for three names: each name reaches its own
 // export, a name that isn't exported still ends at some leaf (the loader then compares the names), a name is read no further than its
 // length, no entry past the tree is read, and a child out of range, a loop and a module's own count that is far too large all give -1
 // in a bounded walk. Built and run by tools/selftest.py.

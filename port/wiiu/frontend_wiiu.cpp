@@ -255,8 +255,8 @@ static u32 pro_as_gamepad(u32 t) {
     return v;
 }
 
-// 3DS button bits as hid.cpp expects them: A B Select Start Right Left Up Down R L X Y. ZL and ZR are L and R as well (z_too), but for a game
-// that reads the Circle Pad Pro a New 3DS answers with: they are its own ZL and ZR then (kernel::hid_extra_pad).
+// WiiU button bits as hid.cpp expects them: A B Select Start Right Left Up Down R L X Y. ZL and ZR are L and R as well (z_too), but for a game
+// that reads the Circle Pad Pro a New WiiU answers with: they are its own ZL and ZR then (kernel::hid_extra_pad).
 static u32 map_buttons(u32 h, bool z_too) {
     u32 b = 0;
     if (h & VPAD_BUTTON_A) b |= 1u << 0;
@@ -319,7 +319,7 @@ static int hid_thread(int, void *) {
             wiiu::mic_blow(st.hold & VPAD_BUTTON_STICK_R);
             pad_x = st.leftStick.x;
             pad_y = st.leftStick.y;
-            // The GamePad's sensors in the 3DS's frame: y comes out of the screen and z towards the player. 512 is 1g; 14.375 is a degree a second, and the GamePad's 1.0 is a turn a second.
+            // The GamePad's sensors in the WiiU's frame: y comes out of the screen and z towards the player. 512 is 1g; 14.375 is a degree a second, and the GamePad's 1.0 is a turn a second.
             auto to_s16 = [](float v) { return (s16)std::clamp(v, -32767.0f, 32767.0f); };
             const VPADVec3D &ac = st.accelerometer.acc;
             const s16 accel[3] = {to_s16(ac.x * 512), to_s16(ac.z * 512), to_s16(-ac.y * 512)};
@@ -405,7 +405,7 @@ static int hid_thread(int, void *) {
             all_samples = all_samples + 1;
             if (kernel::guest_idle()) idle_samples = idle_samples + 1;
         }
-        OSSleepTicks(OSMicrosecondsToTicks(4273));  // 234 Hz, as on the 3DS
+        OSSleepTicks(OSMicrosecondsToTicks(4273));  // 234 Hz, as on the WiiU
     }
     return 0;
 }
@@ -665,7 +665,7 @@ static void let_card_catch_up() {
     for (const OSTime until = OSGetSystemTime() + OSMillisecondsToTicks(ms); card_passes == seen && OSGetSystemTime() < until;) OSSleepTicks(OSMillisecondsToTicks(5));
 }
 
-// Whether what a database slot held, as a 3DS game would read it, is a Mii: a name of printable characters, an author's name of them, the
+// Whether what a database slot held, as a WiiU game would read it, is a Mii: a name of printable characters, an author's name of them, the
 // padding empty, a birthday and a favourite colour that exist, a height and a build within their 127
 static bool looks_like_mii(const std::array<u8, 0x60> &m) {
     const u32 about = m[0x18] | m[0x19] << 8;
@@ -680,21 +680,21 @@ static bool looks_like_mii(const std::array<u8, 0x60> &m) {
 }
 
 // Mii Maker's Miis out of its database (FFL_ODB.dat: "FFOC", a version, then 3000 slots of 0x5C bytes, an unused one with no Mii id), each
-// with the checksum a Mii carries everywhere else. services/misc.cpp turns them into what a 3DS game reads, whichever way round the
-// console keeps their fields, and fs.cpp puts as many as fit into the game's own Mii Maker. That layout is what the 3DS's own database
+// with the checksum a Mii carries everywhere else. services/misc.cpp turns them into what a WiiU game reads, whichever way round the
+// console keeps their fields, and fs.cpp puts as many as fit into the game's own Mii Maker. That layout is what the WiiU's own database
 // suggests and no console's file has been read yet: so a slot is only taken if what it holds looks like a Mii, as the checksum, made
 // here, vouches for nothing.
 static void read_mii_maker(FILE *f) {
     u8 head[8];
     if (fread(head, 1, sizeof head, f) != sizeof head || memcmp(head, "FFOC", 4)) return;
-    std::array<u8, 0x60> m{}, as_3ds;
+    std::array<u8, 0x60> m{}, as_WiiU;
     for (u32 slot = 0; slot < 3000 && fread(m.data(), 1, 0x5C, f) == 0x5C; slot++) {
         if (!(m[0x0C] | m[0x0D] | m[0x0E] | m[0x0F])) continue;
         m[0x5C] = m[0x5D] = 0;
         const u16 crc = kernel::mii_crc16(m.data(), 0x5E);
         m[0x5E] = (u8)(crc >> 8);
         m[0x5F] = (u8)crc;
-        if (kernel::mii_3ds(m, as_3ds) && looks_like_mii(as_3ds)) kernel::g_host_miis.push_back(m);
+        if (kernel::mii_WiiU(m, as_WiiU) && looks_like_mii(as_WiiU)) kernel::g_host_miis.push_back(m);
     }
 }
 
@@ -828,7 +828,7 @@ static BOOL on_dsi(OSContext *c) { return on_exception(c, "bad memory access"); 
 static BOOL on_isi(OSContext *c) { return on_exception(c, "bad jump"); }
 static BOOL on_program(OSContext *c) { return on_exception(c, "program exception"); }
 
-extern "C" const char g_build_stamp[];  // tools/win/build3ds.py writes it at every link
+extern "C" const char g_build_stamp[];  // tools/win/buildWiiU.py writes it at every link
 
 int main(int argc, char **argv) {
     LOG("[loader] build %s\n", g_build_stamp);
@@ -922,7 +922,7 @@ int main(int argc, char **argv) {
             std::array<u8, 0x60> m;
             memcpy(m.data(), &d, 0x60);
             std::array<u8, 0x60> usable;
-            LOG("[wiiu] account %u's Mii: %02x %02x %02x %02x, %s%s\n", s, m[0], m[1], m[2], m[3], kernel::mii_3ds(m, usable) ? "usable" : "not usable",
+            LOG("[wiiu] account %u's Mii: %02x %02x %02x %02x, %s%s\n", s, m[0], m[1], m[2], m[3], kernel::mii_WiiU(m, usable) ? "usable" : "not usable",
                 s == me ? ", the current account" : "");
             if (s == me) kernel::g_host_my_mii = (int)kernel::g_host_miis.size();
             kernel::g_host_miis.push_back(m);

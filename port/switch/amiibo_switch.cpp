@@ -1,7 +1,7 @@
 // The amiibo reader for nfc:u (amiibo.h): the console's own, in the right Joy-Con or a Pro Controller, through nfp. Turned on only while
 // the game scans; a thread of its own talks to it, so neither the frontend nor the kernel lock ever waits on the hardware. nfp hands the
 // figure over decrypted, so no amiibo keys are needed: nfp:dbg's GetAll gives all of it at once, app data and owner Mii included (in the
-// 3DS's own Mii format), and nfp:user, if dbg is refused, the parts a game sees, the app data then opened when the game opens it.
+// WiiU's own Mii format), and nfp:user, if dbg is refused, the parts a game sees, the app data then opened when the game opens it.
 //
 // Any failure (NFC off, no controller with a reader, the service refused, a tag that isn't an amiibo, a figure taken off mid-read) is no
 // figure, or an error result for the call that met it: nothing here waits for long, and the reader is tried again while the game scans.
@@ -20,7 +20,7 @@
 
 namespace {
 
-static_assert(offsetof(NfpData, mii_v3_crc16) - offsetof(NfpData, mii_v3) == 0x5E, "a 3DS Mii is 0x5E bytes and its CRC");
+static_assert(offsetof(NfpData, mii_v3_crc16) - offsetof(NfpData, mii_v3) == 0x5E, "a WiiU Mii is 0x5E bytes and its CRC");
 
 constexpr s32 MAX_DEVICES = 4;
 constexpr auto POLL = std::chrono::milliseconds(50);
@@ -60,7 +60,7 @@ bool want = false, quit = false;
 
 void log_rc(const char *what, Result rc) { LOG("[nfc] %s failed (%04u-%04u)\n", what, 2000 + R_MODULE(rc), R_DESCRIPTION(rc)); }
 
-// nfp's results in the 3DS's terms (module 115, as Atmosphere's and yuzu's tables number them)
+// nfp's results in the WiiU's terms (module 115, as Atmosphere's and yuzu's tables number them)
 amiibo::Result map_rc(Result rc) {
     if (R_MODULE(rc) == 115) switch (R_DESCRIPTION(rc)) {
         case 128: return amiibo::NEED_CREATE;          // application area not initialized

@@ -3,7 +3,7 @@ hacBrewPack and your own console's keys. Started this way the game has the appli
 
     python tools/switch/make_forwarder.py games/<name> --keys <prod.keys> --hbloader <nx-hbloader source> --hacbrewpack <hacbrewpack.exe> [--out dir]
 
-The NRO must be at sdmc:/switch/3ds-nx/<name>.nro (build_switch.py --sd lays it out so). The title ID is 01FF3D followed by the 3DS
+The NRO must be at sdmc:/switch/WiiU-nx/<name>.nro (build_switch.py --sd lays it out so). The title ID is 01FF3D followed by the WiiU
 title's own digits, so each game's forwarder has its own. Its name and icon are the built NRO's (a title or a picture chosen for the port
 included), or --title and --icon; with no NRO built, the game's own. A second folder of the same title (a copy built with a mod) gets the next ID. Installing it needs a CFW with signature patches (Atmosphere and its
 sigpatches); the keys are only read, by hacBrewPack, and never copied anywhere.
@@ -98,7 +98,7 @@ def main():
     name = os.path.basename(game_dir.rstrip('/'))
     with open(game_dir + '/info.json', encoding='utf-8') as f:
         program = int(json.load(f)['program_id'], 16)
-    # Two folders of one 3DS title (a game and a copy of it built with a mod) would get the same ID, and installing one forwarder would
+    # Two folders of one WiiU title (a game and a copy of it built with a mod) would get the same ID, and installing one forwarder would
     # replace the other's: the others, in name order after the shortest, go 0x2000 apart (application IDs are multiples of that)
     same = []
     for other in os.listdir(os.path.dirname(game_dir)):
@@ -118,7 +118,7 @@ def main():
     nro = built_nro(base, name)
     look = nro_look(nro) if nro else None
     title = args.title or (look and look[0]) or long_name or name
-    publisher = (look and look[1]) or publisher or '3ds-nx'
+    publisher = (look and look[1]) or publisher or 'WiiU-nx'
     work = base + f'/forwarder_{name}'
     shutil.rmtree(work, ignore_errors=True)
     os.makedirs(work)
@@ -128,7 +128,7 @@ def main():
     shutil.copytree(args.hbloader, src, ignore=shutil.ignore_patterns('.git', 'build', '*.nso', '*.npdm'))
     main_c = open(src + '/source/main.c', encoding='utf-8').read()
     assert '#define DEFAULT_NRO "sdmc:/hbmenu.nro"' in main_c, 'nx-hbloader has changed: DEFAULT_NRO is not where this expects it'
-    main_c = main_c.replace('#define DEFAULT_NRO "sdmc:/hbmenu.nro"', f'#define DEFAULT_NRO "sdmc:/switch/3ds-nx/{name}.nro"')
+    main_c = main_c.replace('#define DEFAULT_NRO "sdmc:/hbmenu.nro"', f'#define DEFAULT_NRO "sdmc:/switch/WiiU-nx/{name}.nro"')
     open(src + '/source/main.c', 'w', encoding='utf-8', newline='\n').write(main_c)
     # the title ID in place, in the text as it is (npdmtool's parser takes the file's own layout, not a rewritten one)
     text = open(src + '/hbl.json', encoding='utf-8').read()
@@ -151,7 +151,7 @@ def main():
     shutil.copy(f'{src}/{nso}', exefs + '/main')
     shutil.copy(f'{src}/{npdm_out}', exefs + '/main.npdm')
     # the HOME menu's name and icon (hacBrewPack puts the title ID; the names go in here, in UTF-8 and every language)
-    r = subprocess.run([build_switch.TOOLS + 'nacptool' + build_switch.EXE, '--create', name, '3ds-nx', '1.0.0', control + '/control.nacp'],
+    r = subprocess.run([build_switch.TOOLS + 'nacptool' + build_switch.EXE, '--create', name, 'WiiU-nx', '1.0.0', control + '/control.nacp'],
                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     if r.returncode:
         sys.exit(r.stdout)

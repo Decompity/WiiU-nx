@@ -1,5 +1,5 @@
-// The host's link to other consoles nearby, for nwm::UDS, the 3DS's local wireless play (services/uds.cpp). A port with one defines
-// these; uds.cpp has weak defaults with none at all, which a game sees as a 3DS with nobody around. No kernel types here, so any port
+// The host's link to other consoles nearby, for nwm::UDS, the WiiU's local wireless play (services/uds.cpp). A port with one defines
+// these; uds.cpp has weak defaults with none at all, which a game sees as a WiiU with nobody around. No kernel types here, so any port
 // file can include it.
 //
 // What a port gives is small: a way to be found (host), to find (scan), to get on a found host's network (join), and datagrams between

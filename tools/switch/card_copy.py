@@ -16,7 +16,7 @@ import os
 import shutil
 import tempfile
 
-NOTES = os.path.join(os.environ.get('THREEDS_NX_TOOLS') or os.path.join(tempfile.gettempdir(), '3ds-nx-tools'), 'card_files.json')
+NOTES = os.path.join(os.environ.get('THREEDS_NX_TOOLS') or os.path.join(tempfile.gettempdir(), 'WiiU-nx-tools'), 'card_files.json')
 _notes = None
 
 

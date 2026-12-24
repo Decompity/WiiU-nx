@@ -1,6 +1,6 @@
 // A file server on the network while a game runs: Toronja Transfer's protocol (TCP port 28302), so a PC can fetch the log, send a new
 // build or a setting, list the card, without closing the game and opening another program (tools: transferir.py, the bench's scripts).
-// On when sdmc:/3ds-nx/switch.txt has "transfer = 1". One client at a time, one request after another, on a thread of its own at a low
+// On when sdmc:/WiiU-nx/switch.txt has "transfer = 1". One client at a time, one request after another, on a thread of its own at a low
 // priority: idle, it costs nothing; sending or receiving, it takes what the card and the network give it.
 //
 // Requests (little-endian): "TTX1", u8 op, u16 path length, path (starts with '/', relative to the card, no ".."). Reply: u8 status, 0 for
@@ -109,7 +109,7 @@ bool do_ping(int fd) {
     u64 free_b = 0, total_b = 0;
     struct statvfs v {};
     if (statvfs("sdmc:/", &v) == 0) free_b = (u64)v.f_bavail * v.f_frsize, total_b = (u64)v.f_blocks * v.f_frsize;
-    const std::string name = "3ds-nx (in a game) switch1";
+    const std::string name = "WiiU-nx (in a game) switch1";
     const u16 n = (u16)name.size();
     return reply_ok(fd) && send_all(fd, &free_b, 8) && send_all(fd, &total_b, 8) && send_all(fd, &n, 2) && send_all(fd, name.data(), n);
 }

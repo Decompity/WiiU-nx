@@ -1,4 +1,4 @@
-/* Lays the program out like a 3DS title's code sets: text, rodata and data, each on its own page from 0x00100000. */
+/* Lays the program out like a WiiU title's code sets: text, rodata and data, each on its own page from 0x00100000. */
 ENTRY(guest_main)
 SECTIONS {
     . = 0x00100000;

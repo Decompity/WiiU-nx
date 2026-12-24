@@ -25,7 +25,7 @@ void gamepad(bool in_use);               // a gamepad plays: hide the controls (
 void set_swap_shown(bool on);            // the swap button (single-screen layouts)
 bool take_menu();                        // the menu button was tapped (once)
 bool take_swap();                        // the swap button was tapped (once)
-// adds what the fingers hold: 3DS button bits (frontend.cpp's), the circle pad, the bottom screen's touch
+// adds what the fingers hold: WiiU button bits (frontend.cpp's), the circle pad, the bottom screen's touch
 void poll(uint32_t &buttons, int16_t &cx, int16_t &cy, bool &touched, uint16_t &tx, uint16_t &ty);
 void draw();  // after the screens, before the menu
 }  // namespace touch

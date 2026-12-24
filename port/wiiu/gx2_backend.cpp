@@ -733,9 +733,9 @@ bool share_depth_block(GX2Surface &f) {
     return true;
 }
 
-// The top screen is drawn at 1200x720, three times the 3DS's, and the blit scales it up to the TV, as most Wii U games' pictures are (the user's choice, 2026-11-06). Under half the
-// pixels of 1800x1080, targets small enough for nearly all to fit in fast memory, and a whole-number scale, so 3DS pixel edges never land on TV pixel centres.
-// The options menu's RESOLUTION line can make it 800x480, twice the 3DS's, for a GPU with less to do (settings.ini, from the next start).
+// The top screen is drawn at 1200x720, three times the WiiU's, and the blit scales it up to the TV, as most Wii U games' pictures are (the user's choice, 2026-11-06). Under half the
+// pixels of 1800x1080, targets small enough for nearly all to fit in fast memory, and a whole-number scale, so WiiU pixel edges never land on TV pixel centres.
+// The options menu's RESOLUTION line can make it 800x480, twice the WiiU's, for a GPU with less to do (settings.ini, from the next start).
 // "top1080" (a file in the data folder, or a test run's flag) draws at 1800x1080 again, to compare.
 u32 top_rows = 720;
 int start_resolution = 720;  // settings.ini's resolution as this start took it: the menu says when a change waits for the next
@@ -1031,7 +1031,7 @@ const void *vtx_cached(u32 addr, const u8 *src, u32 src_stride, u32 count, u32 k
 // each half of its top screen 256 wide for 128 columns of the LCD, twice a frame. At the screens' scale that is 768x1248 for a strip the TV
 // shows as 369x1200, 2.2 times the pixels, and those draws took 54 of the GPU's 64 ms a frame on the title screen and in the rain on a
 // console (Senne's measure). Such a target is drawn from its next frame at the scale its transfer's destination has, so the transfer copies
-// one to one; the game's antialiasing that way goes, the picture is still three times a 3DS's. Its depth buffers (its size, its old scale)
+// one to one; the game's antialiasing that way goes, the picture is still three times a WiiU's. Its depth buffers (its size, its old scale)
 // shrink with it, in their own memory: bind_targets would otherwise make one of the new scale beside the old, and the fast memory the old
 // one kept sent game G's next target to slow memory. Kept by address and size for a target made again (get_surface). "set halfss
 // 0" stops it.
@@ -1159,7 +1159,7 @@ std::unordered_map<u64, Tex *> tex_index;
 inline u64 tex_key(u32 addr, u32 w, u32 h, u32 fmt, u32 levels) { return (u64)addr << 32 | w << 20 | h << 8 | fmt << 4 | levels; }
 u64 tex_memory;
 constexpr u64 TEX_MEMORY_LIMIT = 128ull << 20;
-// A game may write a texture with the CPU and never flush it, as a 3DS's small cache puts the bytes in memory within a frame anyway: Animal
+// A game may write a texture with the CPU and never flush it, as a WiiU's small cache puts the bytes in memory within a frame anyway: Animal
 // Crossing's design canvas, Brain Age's handwriting. So small textures are hashed in turn, up to TURN_BYTES a flip (one up to TURN_LARGEST
 // when it's the flip's first), each at most every TURN_FLIPS; one found changed with no notice is hashed at its first use every flip, until
 // it stays the same for TURN_QUIET flips.
@@ -1913,7 +1913,7 @@ void take_depth_block(const RTConfig &rt) {
 
 void send_state(const DrawState &ds, Surface &c, bool has_depth, bool stencil) {
     const float Sx = c.sx, Sy = c.sy;
-    // At 4.5 times the 3DS's size every other 3DS pixel edge lands on the centre of a TV pixel, where two quads meeting at that edge can both leave the pixel to the other: the
+    // At 4.5 times the WiiU's size every other WiiU pixel edge lands on the centre of a TV pixel, where two quads meeting at that edge can both leave the pixel to the other: the
     // console drew game M5's text boxes with a thin line where their pieces meet, and Cemu's GPU never did. A quarter of a pixel moves every edge off the centres.
     const float nudge = Sx != floorf(Sx) || Sy != floorf(Sy) ? 0.25f : 0.0f;
     GX2SetViewport(ds.vp_x * Sx + nudge, ds.vp_y * Sy + c.row0 + nudge, 2 * ds.vp_hw * Sx, 2 * ds.vp_hh * Sy, 0.0f, 1.0f);
@@ -3470,11 +3470,11 @@ bool screen_fresh;
 bool top_shown;  // a display transfer brought the top screen since the last VBlank
 PresentRule present_rule;  // when a finished frame is shown (present_rule.h, gfx_pump)
 
-// A game's frames a second, held to what a 3DS gives it. game G waits for one VBlank a frame and no more: a 3DS's GPU takes
+// A game's frames a second, held to what a WiiU gives it. game G waits for one VBlank a frame and no more: a WiiU's GPU takes
 // longer than that over each frame, so it runs at thirty there, and its cutscenes are timed for that. Here it ran as fast as the console
 // managed, 60 in light scenes and 22 in heavy ones (in Cemu 60 to 100): the picture ran ahead of the sound through the intro, by turns fast
 // and slow (Senne's console, 2026-11-14). The bottom screen's picture ends a frame, and the GPU thread waits there until the frame's time
-// is up, with what it has queued sent to the GPU first; the game waits for the GPU thread as it does for a 3DS's GPU.
+// is up, with what it has queued sent to the GPU first; the game waits for the GPU thread as it does for a WiiU's GPU.
 // Which games: by program ID, until there's a way to know a game's own rate. "set capfps N" (0: none) from the PC.
 u32 cap_fps, cap_game;  // what it's held to now, and what this game is held to when it is (the options menu turns it off and on)
 void frame_cap_wait() {
@@ -3838,7 +3838,7 @@ static bool linear_copy_on_gpu(u32 in_paddr, u32 out_paddr, u32 size, u32 in_wid
 // game S copies its two 240x400 views into 256x512 textures six times a frame with the copy engine, and makes mipmaps of two of them with transfers. Through guest
 // memory each was a read back, which waits for the GPU, then a 512 KB upload. A copy of a whole screen target, a row of tiles at a time into a wider power-of-two
 // texture, is drawn on the GPU into a surface at that address instead, at the target's scale, which the game then samples (get_texture) or makes mipmaps of
-// (gpu_copy_transfer). game S draws its final picture from these copies, so at 1:1 the whole screen came out at the 3DS's resolution.
+// (gpu_copy_transfer). game S draws its final picture from these copies, so at 1:1 the whole screen came out at the WiiU's resolution.
 // So is a copy of the whole target as it lies, with no gaps, into VRAM, when the target has a texture's height: a texture of the target's
 // own size, which game P makes of its screen every frame of a battle's opening. What the game later says it wrote there counts
 // as newer (Surface::copy).
@@ -3954,7 +3954,7 @@ bool gx2_texture_copy(u32 in_paddr, u32 out_paddr, u32 size, u32 in_width_gap, u
     return true;
 }
 
-// The first draw into a target starts from what the game left in its memory, as on a 3DS: game T composes each Mii's face over a transparent texture it never
+// The first draw into a target starts from what the game left in its memory, as on a WiiU: game T composes each Mii's face over a transparent texture it never
 // clears with the GPU. Cemu's memory starts zeroed, so it looked right there; a console's holds whatever was freed last, and faces came out speckled with it.
 // A screen-sized target is drawn larger than its memory and every game paints it over anyway, so only 1:1 targets are started this way.
 static void upload_target(Surface &s) {
@@ -4192,7 +4192,7 @@ void gx2_cpu_will_read(u32 paddr, u32 size) {
 
 // A list's floats and indices are read in place in guest memory, and a real GPU only gets to them some time after they're queued. The game takes the list's
 // interrupt to mean the GPU has finished with them, and may rewrite them at once, so a draw came out with the next frame's data: a Mii's textures on the wrong
-// part, objects drawn over what's in front of them. Cemu takes commands as they're issued, so it never shows there. A 3DS's GPU has finished by then too.
+// part, objects drawn over what's in front of them. Cemu takes commands as they're issued, so it never shows there. A WiiU's GPU has finished by then too.
 // Waiting for the GPU at each list would mean the CPU and GPU never work at the same time, which on a console costs a quarter or more of each frame. So gx2_draw copies
 // what the GPU reads, in every game, and the only wait is ring_next_segment's, which stops the CPU getting more than a couple of frames ahead.
 //
@@ -4722,7 +4722,7 @@ static std::atomic<float> report_draws_per_flip;
 static void write_report();
 
 // The top screen as its LCD buffer holds it, for a game that brings it by no display transfer: game G draws its top screen in parts and
-// puts them together in the LCD buffer with texture copies. A 3DS's LCD just shows the buffer, so this does too: 240x400, read as a render target's
+// puts them together in the LCD buffer with texture copies. A WiiU's LCD just shows the buffer, so this does too: 240x400, read as a render target's
 // texture is (its last memory row the texture's first), so show_screen takes it as one. A game writes the buffer the LCD doesn't show and swaps to
 // it later, often after the next VBlank: what's shown is whichever buffer the LCD shows now, as last written, each time that changes.
 static void show_lcd_from_memory() {

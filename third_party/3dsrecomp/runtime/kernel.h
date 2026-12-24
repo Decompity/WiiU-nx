@@ -1,4 +1,4 @@
-// A small Horizon (3DS) kernel: handles, threads on host pthreads with a single-runner scheduler,
+// A small Horizon (WiiU) kernel: handles, threads on host pthreads with a single-runner scheduler,
 // synchronisation objects, shared memory and sessions to HLE services.
 #pragma once
 #include <condition_variable>
@@ -188,7 +188,7 @@ bool close_handle(Handle h);
 
 Thread *current_thread();
 std::shared_ptr<Thread> create_thread(u32 entry, u32 arg, u32 stack_top, s32 prio, bool start, s32 core = 0);
-void set_second_core(bool on);  // a thread of the 3DS's second core gets the CPU from one of the first's at the same priority (kernel.cpp); on until told
+void set_second_core(bool on);  // a thread of the WiiU's second core gets the CPU from one of the first's at the same priority (kernel.cpp); on until told
 void resume_thread(Thread *t);         // (lock held) make a waiting thread ready
 void schedule_async();                 // (lock held) from a host thread: run someone if idle
 void run_when_quiescent(std::function<void()> fn);  // (lock held) run fn when no guest code is executing
@@ -196,7 +196,7 @@ void reschedule(Lock &lk);             // (lock held, from a guest thread) yield
 void block_current(Lock &lk);          // (lock held) the current thread waits until resumed
 void sleep_current(u64 ns, Lock &lk);  // (lock held) the current thread sleeps for ns of guest time
 // (lock held, from a guest thread) Runs work with the lock released and the CPU given to the other guest threads, as a thread waiting on a
-// service leaves it to them on a 3DS; back once work is done and this thread has the CPU again.
+// service leaves it to them on a WiiU; back once work is done and this thread has the CPU again.
 void run_blocked(Lock &lk, const std::function<void()> &work);
 // The frontend, about to end the process: the game's threads kept out of host calls (run_blocked) and of the kernel, whose lock this
 // takes and keeps. True once no such call is in flight; false after wait_ms without that (the frontend ends the process anyway).

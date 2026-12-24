@@ -92,7 +92,7 @@ int main(int argc, char **argv) {
         const auto exe_dir = std::filesystem::path(exe).parent_path();
         const auto res = TARGET_OS_IOS ? exe_dir : exe_dir.parent_path() / "Resources";
         const char *home = getenv("HOME");
-        const std::string app_support = std::string(home ? home : ".") + "/Library/Application Support/3dsrecomp";
+        const std::string app_support = std::string(home ? home : ".") + "/Library/Application Support/WiiUrecomp";
 #ifdef RECOMP_MODULES
         if (std::filesystem::exists(res / "games")) {
             bundle = true;

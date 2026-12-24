@@ -16,9 +16,9 @@
 !/third_party/
 !/toolchain/
 !/docs/
-!/3ds-nx.bat
-!/3ds-nx.sh
-!/3ds-nx.command
+!/WiiU-nx.bat
+!/WiiU-nx.sh
+!/WiiU-nx.command
 
 __pycache__/
 *.pyc
@@ -34,7 +34,7 @@ seeddb.bin
 aes_keys.txt
 keys.txt
 movable.sed
-*.3ds
+*.WiiU
 *.cci
 *.cia
 *.cxi
@@ -64,14 +64,14 @@ movable.sed
 
 # Only the recompiler is tracked. The CafeGLSL compilers are downloads, or built by tools/win/build_cafeglsl.ps1.
 /third_party/*
-!/third_party/3dsrecomp/
-# uam, the deko3d shader compiler the console build compiles in (third_party/uam/README-3ds-nx.md)
+!/third_party/WiiUrecomp/
+# uam, the deko3d shader compiler the console build compiles in (third_party/uam/README-WiiU-nx.md)
 !/third_party/uam/
-# deko3d, built from source with two fixes (third_party/deko3d/README-3ds-nx.md)
+# deko3d, built from source with two fixes (third_party/deko3d/README-WiiU-nx.md)
 !/third_party/deko3d/
-# drako3d, deko3d's API for the Switch 2's GPU (third_party/drako3d/README-3ds-nx.md)
+# drako3d, deko3d's API for the Switch 2's GPU (third_party/drako3d/README-WiiU-nx.md)
 !/third_party/drako3d/
-# uam2's runtime library with GLSL, the Switch 2's shader compiler on the console (third_party/uam2rt/README-3ds-nx.md)
+# uam2's runtime library with GLSL, the Switch 2's shader compiler on the console (third_party/uam2rt/README-WiiU-nx.md)
 !/third_party/uam2rt/
 
 # Only devkitPro's public signing keys. aac_ppc is built by tools/aac_build.sh.
@@ -82,5 +82,5 @@ build_switch/
 # console keys: never in the repository
 *.keys
 third_party/nxtools/
-!/3ds-nx.bat
+!/WiiU-nx.bat
 launcher.log

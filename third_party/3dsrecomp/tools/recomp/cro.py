@@ -228,7 +228,7 @@ def load(gamedir):
         files = romfs_files(romfs, lambda name: name.endswith(('.cro', '.crs', '.cro.p', 'cro.sarc')))
         modules = {}
         for name, data in list(files.items()):
-            # game B Bros. for 3DS keeps its modules in one "cro.sarc": not Nintendo's SARC but "SARC", a count, "CRC", then for each
+            # game B Bros. for WiiU keeps its modules in one "cro.sarc": not Nintendo's SARC but "SARC", a count, "CRC", then for each
             # module (crc32 of its name, offset, size, zlib size), each payload a zlib stream of a whole CRO (2026-12-03)
             if name.endswith('cro.sarc') and data[:4] == b'SARC' and data[8:11] == b'CRC':
                 del files[name]

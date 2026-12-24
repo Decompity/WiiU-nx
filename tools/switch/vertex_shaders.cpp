@@ -5,7 +5,7 @@
 //
 //   vertex_shaders <out folder> [--texts <folder>] [--card <folder>] <log>...
 //       logs of "VS  " records (tools/dvlb_to_log.py's dvlb.bin: every program in the game's files). --texts: each one's text as the
-//       card keeps it. --card: a card's folder for the game (3ds-nx/cache/<title id>): the vertex programs its runs drew with, kept
+//       card keeps it. --card: a card's folder for the game (WiiU-nx/cache/<title id>): the vertex programs its runs drew with, kept
 //       there as vs_<key>.glsl, shaped as the console shapes them at its start (gl_backend.cpp's gl_start), so the ones the game's
 //       files didn't show are compiled here too. Without it the console compiled each again after every change of the texts' form:
 //       65 of one game's at a start of 188 s, and where its compiler check failed they were left to the CPU (console, 2026-12-05).

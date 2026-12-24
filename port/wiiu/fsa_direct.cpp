@@ -1,7 +1,7 @@
 // Every file call in the game goes straight to the file system, past Aroma. ContentRedirection hooks coreinit's FSA functions in every title, with nothing to redirect or not, and
 // takes memory from the one heap all of Aroma shares under one spin lock for each call. Every freeze caught on a console so far was on that lock with a file call under it, whichever
 // thread held it (ftpiiu, a game thread, the shader compiler), FTP on or off. The hook is on the functions, not on IOS, so these make the request a function would have made and send
-// it to IOS themselves. The linker points all callers here, the C library's file functions too (--wrap, tools/win/build3ds.py), so nothing can forget to.
+// it to IOS themselves. The linker points all callers here, the C library's file functions too (--wrap, tools/win/buildWiiU.py), so nothing can forget to.
 // Once, at the first call: the same file through both routes has to agree, or everything stays on the system's functions. Once more when the save storage is up, for writing.
 #include <coreinit/cache.h>
 #include <coreinit/filesystem_fsa.h>

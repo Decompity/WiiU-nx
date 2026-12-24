@@ -1,4 +1,4 @@
-"""Mods in Luma3DS's layout, applied to a game's unpacked folder before it's recompiled, so a mod's code is recompiled with the game's.
+"""Mods in LumaWiiU's layout, applied to a game's unpacked folder before it's recompiled, so a mod's code is recompiled with the game's.
 
 A mod is a folder, a .zip, a .7z or a .rar holding luma/titles/<title id>/ (or just that folder's contents) with any of:
   romfs/        files that replace or add to the game's RomFS, as Luma's LayeredFS does (names match without regard to case, as on the SD card)
@@ -83,7 +83,7 @@ class Mod:
     Built in (recompiled with the game): romfs, code, exheader. A mod with several versions of its code patch side by side (one folder
     for each version of the game, as some ship) is narrowed to the one made for the game's code by pick(), which apply() calls.
     Put on the card instead (they work there without a rebuild): a texture pack in Citra's layout (load/textures/<title id>/, tex1_*.png
-    and pack.json), in `textures` (path in the pack -> member) for card_files() to place under 3ds-nx/textures/<title id>/."""
+    and pack.json), in `textures` (path in the pack -> member) for card_files() to place under WiiU-nx/textures/<title id>/."""
     def __init__(self, path, title_id):
         self.path, self.tmp = path, None
         names, self.zip, self.arc = names_in(path)
@@ -179,7 +179,7 @@ class Mod:
 
     def card_files(self):
         """[(member, path on the card)]: what goes to the card, not into the build"""
-        return [(m, f'3ds-nx/textures/{self.title_id:016X}/{rel}') for rel, m in sorted(self.textures.items())]
+        return [(m, f'WiiU-nx/textures/{self.title_id:016X}/{rel}') for rel, m in sorted(self.textures.items())]
 
     def kinds(self):
         """what the mod holds, in words: ([built in], [to the card])"""
@@ -188,7 +188,7 @@ class Mod:
                 (['exheader'] if self.exheader else [])
         if len(self.variants) > 1:
             built.append(f'{len(self.variants)} versions, the one for the game\'s code is chosen')
-        card = [f'texture pack: {len(self.textures)} files -> 3ds-nx/textures/{self.title_id:016X}'] if self.textures else []
+        card = [f'texture pack: {len(self.textures)} files -> WiiU-nx/textures/{self.title_id:016X}'] if self.textures else []
         return built, card
 
     @staticmethod
@@ -205,7 +205,7 @@ class Mod:
 
     def _local(self, name):
         if self.arc and not self.tmp:  # a .7z or .rar: unpacked once, the first time a file is read
-            self.tmp = tempfile.mkdtemp(prefix='3ds-nx-mod-')
+            self.tmp = tempfile.mkdtemp(prefix='WiiU-nx-mod-')
             r = subprocess.run([self.arc, '-xf', self.path, '-C', self.tmp], capture_output=True, text=True, errors='replace')
             if r.returncode:
                 raise ModError(f'{os.path.basename(self.path)} could not be unpacked: {(r.stderr or "").strip()[:200]}')
@@ -523,7 +523,7 @@ def apply(mods, game_dir, log=print):
             with mod.open(member) as src, open(out, 'wb') as dst:
                 shutil.copyfileobj(src, dst, 1 << 20)
         if mod.textures:
-            log(f'mod {os.path.basename(mod.path)}: texture pack, {len(mod.textures)} files for the card (3ds-nx/textures/{mod.title_id:016X})')
+            log(f'mod {os.path.basename(mod.path)}: texture pack, {len(mod.textures)} files for the card (WiiU-nx/textures/{mod.title_id:016X})')
     old_data = None
     if os.path.exists(os.path.join(game_dir, 'info.json')):
         old_data = json.load(open(os.path.join(game_dir, 'info.json')))['data']
@@ -584,7 +584,7 @@ def apply(mods, game_dir, log=print):
             open(code_path, 'wb').write(code)
         if len(code) < need:
             raise ModError('The modded code is shorter than its header says: the mod may need its own exheader.bin, or it\'s for another version.')
-        # code a patch put where the data grew (it runs from there): recompiled too (3dsrecomp's image.py, "extra_texts")
+        # code a patch put where the data grew (it runs from there): recompiled too (WiiUrecomp's image.py, "extra_texts")
         if old_data and info['data']['size'] > old_data['size']:
             d0 = info['data']['addr']
             found = code_ranges(code, info['text']['addr'], d0 + old_data['size'], d0 + info['data']['size'])

@@ -94,9 +94,9 @@ void APIENTRY gl_debug(GLenum source, GLenum type, GLuint id, GLenum severity, G
 void ring_init();  // below
 
 bool make_context() {
-    mkdir("sdmc:/3ds-nx/mesa_cache", 0777);  // Mesa's own shader cache, if this build of it has one
-    setenv("MESA_SHADER_CACHE_DIR", "sdmc:/3ds-nx/mesa_cache", 0);
-    setenv("MESA_GLSL_CACHE_DIR", "sdmc:/3ds-nx/mesa_cache", 0);
+    mkdir("sdmc:/WiiU-nx/mesa_cache", 0777);  // Mesa's own shader cache, if this build of it has one
+    setenv("MESA_SHADER_CACHE_DIR", "sdmc:/WiiU-nx/mesa_cache", 0);
+    setenv("MESA_GLSL_CACHE_DIR", "sdmc:/WiiU-nx/mesa_cache", 0);
     // (--backend zink: OpenGL over NXVK's Vulkan driver, which refuses its device without this; nothing to switch-mesa's nouveau)
     setenv("NVK_I_WANT_A_BROKEN_VULKAN_DRIVER", "1", 0);
     egl_display = eglGetDisplay(EGL_DEFAULT_DISPLAY);
@@ -140,7 +140,7 @@ bool make_context() {
         LOG("[gl] can't make the context current (%x)\n", eglGetError());
         return false;
     }
-    // No waiting for the display in eglSwapBuffers (unless vsync = 1 in switch.txt): the frontend presents once a VBlank of the 3DS's at
+    // No waiting for the display in eglSwapBuffers (unless vsync = 1 in switch.txt): the frontend presents once a VBlank of the WiiU's at
     // most, by its own timer, and while this thread waited here it drew nothing. game K game K, a 60 fps game: 1.1 s of every 10
     // in that wait, at 15-20 fps (log, 2026-11-22). Horizon's compositor shows whole buffers, so there's no tearing to trade for it.
     eglSwapInterval(egl_display, switch_vsync() ? 1 : 0);
@@ -194,7 +194,7 @@ bool ensure_gl() {
     if (gl_failed) return false;
     if (!eglMakeCurrent(egl_display, egl_surface, egl_surface, egl_context)) {
         gl_failed = true;
-        LOG("[gl] the GPU thread can't take the context (%x): nothing will be drawn. Put  renderer = soft  in sdmc:/3ds-nx/switch.txt\n", eglGetError());
+        LOG("[gl] the GPU thread can't take the context (%x): nothing will be drawn. Put  renderer = soft  in sdmc:/WiiU-nx/switch.txt\n", eglGetError());
         return false;
     }
     gl_ready = true;
@@ -363,7 +363,7 @@ std::string passthrough_vs() {
 // sprites), and there's no shader cache either (no program binary formats). So:
 // - each stage is a separable program of its own (glCreateShaderProgramv), compiled once whatever it's paired with, and a pipeline object
 //   joins a vertex and a fragment stage at no cost: about half the compiling of linking every pair;
-// - each stage a session compiles is written down (sdmc:/3ds-nx/cache/<title>/stages.txt and the GLSL beside it), and the next start
+// - each stage a session compiles is written down (sdmc:/WiiU-nx/cache/<title>/stages.txt and the GLSL beside it), and the next start
 //   compiles all of them before the first frame, on the GPU thread: a longer black screen at the start, then no stutter where the game
 //   has been before.
 // Keys: a fragment state's (fs_key_words), a vertex program's (vs_variant_key; 0 the pass-through shader), and the pair's from the two.
@@ -386,7 +386,7 @@ std::unordered_map<u64, GLuint> vs_progs, fs_progs;  // separable stage programs
 std::unordered_map<u64, GLuint> pipes;               // pipelines by pair
 std::unordered_map<u64, std::string> fs_sources;     // the GLSL of each fragment state met
 std::unordered_set<u64> on_card_vs, on_card_fs;      // stages in the card's list
-std::string cache_dir;                               // sdmc:/3ds-nx/cache/<title id>
+std::string cache_dir;                               // sdmc:/WiiU-nx/cache/<title id>
 u32 skipped_draws, start_listed, start_done;         // for the log
 u64 start_ms;
 
@@ -1494,8 +1494,8 @@ GLuint program_for(const DrawState &ds) {
 // at start (metal_init): where the card's list is
 void prepare_cache() {
     char dir[64];
-    snprintf(dir, sizeof dir, "sdmc:/3ds-nx/cache/%016llx", (unsigned long long)g_game.program_id);
-    mkdir("sdmc:/3ds-nx/cache", 0777);
+    snprintf(dir, sizeof dir, "sdmc:/WiiU-nx/cache/%016llx", (unsigned long long)g_game.program_id);
+    mkdir("sdmc:/WiiU-nx/cache", 0777);
     mkdir(dir, 0777);
     cache_dir = dir;
 #ifdef DKGL
@@ -1652,8 +1652,8 @@ void precompile_from_card() {
 u32 color_bpp(u32 cf) { return cf == 0 ? 4 : cf == 1 ? 3 : 2; }
 u32 depth_bpp(u32 df) { return df == 0 ? 2 : df == 2 ? 3 : 4; }
 
-// Internal resolution: every render target is drawn at `res_scale` times the 3DS's size (1 to 5), set by the frontend for handheld and docked
-// play (gl_set_scale). Guest memory always holds the 3DS's own size: uploads are scaled up and write-backs down on the GPU (blits).
+// Internal resolution: every render target is drawn at `res_scale` times the WiiU's size (1 to 5), set by the frontend for handheld and docked
+// play (gl_set_scale). Guest memory always holds the WiiU's own size: uploads are scaled up and write-backs down on the GPU (blits).
 u32 res_scale = 1;
 // the GPU's own way for pictures the game makes into textures (transfer_to_target, padded_texture); off: memory and the CPU, as before
 // them (gl_set_effects: the menu's "GPU effects", to compare when something looks wrong)
@@ -1677,7 +1677,7 @@ u32 target_scale() {
 }
 
 struct Target {
-    u32 addr, fmt, w, h, bytes;  // (w, h: the 3DS's size; the texture is res_scale times that)
+    u32 addr, fmt, w, h, bytes;  // (w, h: the WiiU's size; the texture is res_scale times that)
     bool depth;
     GLuint tex;
     bool synced = false;     // the texture holds what guest memory holds, or newer
@@ -1717,7 +1717,7 @@ u64 hw_sent_bytes, hw_same_bytes;  // for the log: vertices copied for the GPU, 
 // What the draws of one command list have sent the GPU. A field of flowers is one model drawn a hundred times over, and a map's pieces are
 // a few triangles each of one big array: every draw used to copy all the vertices between its lowest and its highest, 700 for a handful of
 // triangles, twice (into a vector, then into the ring): most of the GPU thread's time, and a 30 fps game at 20 on a Switch (2026-12-20).
-// Within a list the memory can't change under the draws (a 3DS's own GPU reads it at any time meanwhile); the next list looks again. And
+// Within a list the memory can't change under the draws (a WiiU's own GPU reads it at any time meanwhile); the next list looks again. And
 // the bytes stay put while the ring is in the same segment (ring_epoch).
 struct SentArray {
     u32 serial = 0, epoch = 0, addr = 0, stride = 0, bytes = 0, off = 0;
@@ -1730,7 +1730,7 @@ u32 wb_reads, wb_prewrites, up_definite, up_maybe, gpu_copies;  // write-backs b
 size_t vp_count;                       // vertex shaders made
 inline u64 now_ns() { return armTicksToNs(armGetSystemTick()); }
 
-// a texture of the 3DS's size, for a scaled one's trips to and from guest memory: kept by kind and size
+// a texture of the WiiU's size, for a scaled one's trips to and from guest memory: kept by kind and size
 GLuint native_tex(bool depth, u32 w, u32 h) {
     static std::unordered_map<u64, GLuint> cache;
     const u64 key = (u64)depth << 63 | (u64)w << 32 | h;
@@ -1832,7 +1832,7 @@ void write_back(Target &t) {
     u8 *mem = pptr(t.addr);
     if (!mem || !gl_ready) return;
     pixels.resize((size_t)t.w * t.h);
-    // at the 3DS's size first, when the target is drawn larger: a sample a pixel, as the 3DS's own pixel centres
+    // at the WiiU's size first, when the target is drawn larger: a sample a pixel, as the WiiU's own pixel centres
     GLuint src = t.tex;
     if (res_scale > 1) {
         src = native_tex(t.depth, t.w, t.h);
@@ -1901,13 +1901,13 @@ u32 write_back_overlapping(u32 addr, u32 bytes) {
         for (auto &t : targets)
             if (t->gpu_newer && same_memory(*t, *group[i]) && std::find(group.begin(), group.end(), t.get()) == group.end()) group.push_back(t.get());
     // A target the game stopped using long ago, whose memory has other bytes now than when it was last in step with it: the game freed
-    // that memory and put something else there, and a write-back this late would go over it. A 3DS's GPU writes memory when it draws, so
+    // that memory and put something else there, and a write-back this late would go over it. A WiiU's GPU writes memory when it draws, so
     // what the CPU writes there afterwards stays; here the pixels wait in the texture until something over that memory is drawn or read.
     // game M1 draws each Mii's 64x64 icon straight into a buffer from its heap, and allocates the Mii's copy and its list node
     // right after that buffer (its code at 002651cc; three icons' buffers lay 0x2080 apart). After its third level the next icon's buffer
     // lay 0x1e00 under one drawn 1579 VBlanks before, so those 0x80 bytes after it were inside the old icon's memory, and the old icon
     // was written back as the new one was first drawn. The game's loop over that list (001c7424) then went round for ever with no frame
-    // after it, as it does once a node's next pointer reads 0 (address 0 reads as zeros here, where a 3DS stops the game). Console logs,
+    // after it, as it does once a node's next pointer reads 0 (address 0 reads as zeros here, where a WiiU stops the game). Console logs,
     // 2026-12-08: both freezes come right after "before 23315800 64x64 is drawn: colour target 23317600 64x64 format 2 written back";
     // the node's bytes themselves were not read back (no memory dump of a freeze yet). Such a target's pixels are dropped instead.
     // Asked before any of the group is written, as each write-back changes the memory under the others. Not asked of one drawn in the
@@ -2033,7 +2033,7 @@ bool peek_target(u32 addr, u32 bytes) {
     }
     const u32 pf = cbuf_to_pixfmt(t.fmt);
     for (u32 i = first; i <= last; i++) {
-        // tile i of memory: 8 columns from x0, the 8 rows that end ty0 rows from the top of the 3DS's picture (GL's rows go up)
+        // tile i of memory: 8 columns from x0, the 8 rows that end ty0 rows from the top of the WiiU's picture (GL's rows go up)
         const u32 x0 = i % (t.w / 8) * 8, ty0 = i / (t.w / 8) * 8, gy0 = t.h - 8 - ty0;
         u32 px[64];
         if (all) {
@@ -2851,7 +2851,7 @@ struct SampledTarget {
     Target *t = nullptr;  // null: a texture of the game's
     GLuint tex = 0;
     bool padded = false;
-    u32 h = 0, above = 0;  // the texture's height in the 3DS's pixels; padded: the rows over the target
+    u32 h = 0, above = 0;  // the texture's height in the WiiU's pixels; padded: the rows over the target
 } sampled_now, sampled_units[3];
 bool f60_unit_texture(u32 unit, GLuint *id);  // below: a kept draw's, when it is drawn again
 
@@ -3341,7 +3341,7 @@ const VpShader &vp_shader(const Gx2Draw &d, u64 key, int rounds = 0) {
     vp_count = vps.size();
     if (switch_gpu_vs_mode() == 2) {  // on the card before Mesa sees it: a crash in the compiler leaves the shader it was
         char path[96];
-        snprintf(path, sizeof path, "sdmc:/3ds-nx/vs_%016llx.glsl", (unsigned long long)key);
+        snprintf(path, sizeof path, "sdmc:/WiiU-nx/vs_%016llx.glsl", (unsigned long long)key);
         if (FILE *f = fopen(path, "w")) {
             fputs(glsl.c_str(), f);
             fclose(f);
@@ -3431,7 +3431,7 @@ void check_vertices(const Gx2Draw &d, const DrawState &ds, VpShader &vp, u64 key
             at.stride, at.is_default ? " (default)" : "", in.v[0], in.v[1], in.v[2], in.v[3]);
     }
     char path[96];
-    snprintf(path, sizeof path, "sdmc:/3ds-nx/vs_%016llx.glsl", (unsigned long long)key);
+    snprintf(path, sizeof path, "sdmc:/WiiU-nx/vs_%016llx.glsl", (unsigned long long)key);
     if (FILE *f = fopen(path, "w")) {
         fputs(vp.glsl.c_str(), f);
         fclose(f);
@@ -4447,7 +4447,7 @@ void gl_runtime_shaders(u32 *waiting, u32 *made) {
     *waiting = 0, *made = stages_made;
 #endif
 }
-// The in-game menu's "Depth like the 3DS" (kept per game; off unless chosen, a test): depth past the near and far planes clamped per
+// The in-game menu's "Depth like the WiiU" (kept per game; off unless chosen, a test): depth past the near and far planes clamped per
 // pixel instead of the triangle clipped there (GL_DEPTH_CLAMP; deko3d's rasterizer depth clamp, ViewVolumeClipControl 0x101A, Mesa's
 // own value for it). A game's depth offset (polygon offset) can push a ground past the near plane: the PICA draws it at the plane's
 // depth, GL cut it away and showed the backdrop under it (console, 2026-12-06: a blue sky through the grass). Tried on 2026-12-05 only
@@ -5042,7 +5042,7 @@ void drop_displays(u32 paddr, u32 size, bool definite) {
 }
 
 const char *present_vs = shader_text::present_vs;
-// a display image: screen (sx, sy) is the LCD buffer's line sx, pixel out_w - 1 - sy (the 3DS's LCDs are portrait panels)
+// a display image: screen (sx, sy) is the LCD buffer's line sx, pixel out_w - 1 - sy (the WiiU's LCDs are portrait panels)
 const char *present_fs_gpu = shader_text::present_fs_gpu;
 // a screen the CPU made (guest memory, converted): rows top to bottom
 const char *present_fs_cpu = shader_text::present_fs_cpu;
@@ -5969,7 +5969,7 @@ void auto_scale_step(u64 swap_dt) {
         if (raised) hold = std::min<u64>(hold * 2, 960);
         auto_drop++, changed = calm_since = now, raised = false, skip = true;
         LOG("[gl] automatic resolution: %ux -> %ux, the GPU is the limit here (the last 3 s: %u%% of the time waiting in the swap, %u frames "
-            "in %llu VBlanks); back up after %llu calm seconds (auto_res = 0 in sdmc:/3ds-nx/switch.txt: never)\n",
+            "in %llu VBlanks); back up after %llu calm seconds (auto_res = 0 in sdmc:/WiiU-nx/switch.txt: never)\n",
             cur, cur - 1, pct, n, (unsigned long long)vblanks, (unsigned long long)hold);
     } else if (auto_drop) {
         if (!calm) calm_since = now;
@@ -6093,7 +6093,7 @@ void gl_present(const kernel::FramebufferInfo *fb, const int (*rects)[7], int nr
             LOG("[gl] FSR 1: screens enlarged with it from now on (mode %d)\n", fsr);
         }
         glBindSampler(0, fsr_sampler);
-        if (p.scale) {  // the 3DS's image, on its side: the screen's width goes along its rows, the height down its pixels
+        if (p.scale) {  // the WiiU's image, on its side: the screen's width goes along its rows, the height down its pixels
             const float S = (float)p.scale, W = (float)p.width * S;
             v.at[0] = (float)(p.pixel0 + 240) * S, v.at[1] = (float)(p.flip ? p.line0 : p.out_h - p.line0) * S;
             v.at[2] = 1 / ((float)p.out_w * S), v.at[3] = 1 / ((float)p.out_h * S);
@@ -6124,7 +6124,7 @@ void gl_present(const kernel::FramebufferInfo *fb, const int (*rects)[7], int nr
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
         return true;
     };
-    // Screen sharing (share_switch.cpp): the screen the receiver asked for, at the 3DS's own size, read back for it to encode. Only when
+    // Screen sharing (share_switch.cpp): the screen the receiver asked for, at the WiiU's own size, read back for it to encode. Only when
     // one is connected and due a frame (30 a second at most): a pass of one or two triangles and a read of 77 to 192 thousand pixels.
     if (int shared; share::wants_frame(&shared)) {
         static GLuint cap_fbo, cap_tex;
@@ -6260,7 +6260,7 @@ void gl_present(const kernel::FramebufferInfo *fb, const int (*rects)[7], int nr
 #endif
         if (c) glEnable(GL_DEPTH_CLAMP);
         else glDisable(GL_DEPTH_CLAMP);
-        LOG("[gl] depth like the 3DS (clamped, not clipped): %s\n", c ? "on" : "off");
+        LOG("[gl] depth like the WiiU (clamped, not clipped): %s\n", c ? "on" : "off");
     }
     present_ns += now_ns() - present_t0;
     report_stats();

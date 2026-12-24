@@ -1,6 +1,6 @@
 """The games' save slots on the console's card, over any of console_link's connections (the card in this PC, FTP, Toronja Transfer).
 
-A game's saves are in /3ds-nx/saves/<title id>/ (runtime services/fs.cpp's save_root): slot 1 there itself (every save made before
+A game's saves are in /WiiU-nx/saves/<title id>/ (runtime services/fs.cpp's save_root): slot 1 there itself (every save made before
 slots), slots 2 to 9 in its slot<n>/ folders. A slot's save is its savedata/ (with savedata.format) and extdata/; the rest of the
 folder (settings.ini, log.txt, backups/, the other slots) is never touched here. A slot has a save when its savedata/ has something
 in it or it has an extdata/ (the same rule as the screen before the game: port/switch/frontend_switch.cpp's slots_used).
@@ -11,7 +11,7 @@ in it or it has an extdata/ (the same rule as the screen before the game: port/s
     python save_slots.py copy I: <tid> <from> <to>            (only into an empty slot, unless --replace)
     python save_slots.py delete I: <tid> <slot> --yes
 Where it says I:, also ftp://host:port or ttx://host:port. --replace and delete first back the slot's save up into
-<backups>/<game> - slot <n> - <date> (before replace)/ (default backups: %USERPROFILE%/3ds-nx saves)."""
+<backups>/<game> - slot <n> - <date> (before replace)/ (default backups: %USERPROFILE%/WiiU-nx saves)."""
 import ftplib
 import json
 import os
@@ -24,15 +24,15 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import console_link  # noqa: E402
 
-SAVES = '/3ds-nx/saves'
-GAMES = '/3ds-nx/games'
+SAVES = '/WiiU-nx/saves'
+GAMES = '/WiiU-nx/games'
 PARTS = ('savedata', 'savedata.format', 'extdata')
 SLOTS = range(1, 10)
 INFO = 'save-slot.json'  # a backup folder's note: the game, its title id, the slot, when
 
 
 def default_backups():
-    return os.path.join(os.path.expanduser('~'), '3ds-nx saves')
+    return os.path.join(os.path.expanduser('~'), 'WiiU-nx saves')
 
 
 def slot_dir(tid, n):
@@ -83,11 +83,11 @@ def remove(link, path):
 
 
 def game_names(link):
-    """{title id: the game's name}, from the games on the card (/3ds-nx/games/<name>/: exheader.bin's program id, exefs/icon.bin's
+    """{title id: the game's name}, from the games on the card (/WiiU-nx/games/<name>/: exheader.bin's program id, exefs/icon.bin's
     title); a folder that can't be read gives its own name"""
     import gui_core
     out = {}
-    tmp = tempfile.mkdtemp(prefix='3ds-nx-saves-')
+    tmp = tempfile.mkdtemp(prefix='WiiU-nx-saves-')
     try:
         for folder, is_dir in list_dir(link, GAMES):
             if not is_dir:
@@ -238,7 +238,7 @@ def restore(link, tid, n, folder, replace=False, backups=None, name=None, progre
 
 def copy(link, tid, a, b, replace=False, backups=None, name=None, progress=None):
     """slot a's save into slot b (through a folder on this PC); b's own, if any, backed up first. That backup's path, else None"""
-    tmp = tempfile.mkdtemp(prefix='3ds-nx-slot-')
+    tmp = tempfile.mkdtemp(prefix='WiiU-nx-slot-')
     try:
         src = backup(link, tid, a, tmp, name, progress=progress)
         if not src:

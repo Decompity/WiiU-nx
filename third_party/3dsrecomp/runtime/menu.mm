@@ -40,7 +40,7 @@ namespace {
 SDL_Window *win;
 SDL_Renderer *ren;
 bool open_ = false;
-constexpr const char *kDevice = TARGET_OS_IOS ? "device" : "Mac";  // whose clock the 3DS clock follows
+constexpr const char *kDevice = TARGET_OS_IOS ? "device" : "Mac";  // whose clock the WiiU clock follows
 float fps = 0;
 
 // ---- text
@@ -209,7 +209,7 @@ std::string clock_text(const char *fmt) {
     strftime(b, sizeof b, fmt, localtime(&t));
     return b;
 }
-// moves one field of the 3DS date (tm_year, tm_mon, ...) and keeps the rest
+// moves one field of the WiiU date (tm_year, tm_mon, ...) and keeps the rest
 void shift_clock(int tm::*field, int dir) {
     time_t now = time(nullptr), t = now + (time_t)g_settings.clock_offset;
     tm lt;
@@ -301,7 +301,7 @@ std::vector<Row> rows(Page p) {
         break;
     case CLOCK: {
         const s64 o = s.clock_offset;
-        r.push_back({"3DS clock", clock_text("%a %d %b %Y, %H:%M:%S"),
+        r.push_back({"WiiU clock", clock_text("%a %d %b %Y, %H:%M:%S"),
                      o == 0 ? std::string("Follows the ") + kDevice + "'s clock."
                             : std::string("Set apart from the ") + kDevice + "'s clock; it keeps running from there.",
                      nullptr, nullptr, true});
@@ -394,9 +394,9 @@ std::vector<Row> rows(Page p) {
     case SPEED: {
         char f[32];
         snprintf(f, sizeof f, "%.0f fps", fps);
-        r.push_back({"Game frame rate", f, "As the game draws it: most 3DS games run at 30 or 60 fps.", nullptr, nullptr, true});
+        r.push_back({"Game frame rate", f, "As the game draws it: most WiiU games run at 30 or 60 fps.", nullptr, nullptr, true});
         r.push_back({"Game speed", std::to_string(s.speed) + "%",
-                     s.speed == 100 ? "The 3DS's own pace (60 screen refreshes a second)."
+                     s.speed == 100 ? "The WiiU's own pace (60 screen refreshes a second)."
                                     : "Everything runs at this pace, music included.",
                      [&s](int d) { cycle(s.speed, {50, 75, 100, 150, 200, 300}, d); }});
         r.push_back({"Frame rate counter", onoff(s.show_fps), "", [&s](int) { s.show_fps = !s.show_fps; }});
@@ -662,7 +662,7 @@ bool kb_event(const SDL_Event &ev) {
         return true;
     }
     case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
-        if (ev.gbutton.button == SDL_GAMEPAD_BUTTON_EAST) kb_close(true);  // the 3DS's A position
+        if (ev.gbutton.button == SDL_GAMEPAD_BUTTON_EAST) kb_close(true);  // the WiiU's A position
         if (ev.gbutton.button == SDL_GAMEPAD_BUTTON_SOUTH) kb_close(false);
         return true;
     case SDL_EVENT_MOUSE_BUTTON_DOWN: {
@@ -731,7 +731,7 @@ void kb_draw() {
     const SDL_Rect area{(int)(field.x / d), (int)(field.y / d), (int)(field.w / d), (int)(field.h / d)};
     SDL_SetTextInputArea(win, &area, (int)((std::min(tx + tw, field.x + field.w) - field.x) / d));
     cy += field_h + 14 * k;
-    // buttons: cancel on the left, confirm on the right, as on the 3DS
+    // buttons: cancel on the left, confirm on the right, as on the WiiU
     auto button = [&](const std::string &key, const std::string &label, float bx, bool right, bool enabled, SDL_FRect &rc) {
         const Text &kt = text(key, 13 * k, grey), &lt = text(label, 17 * k, enabled ? (right ? accent : white) : grey, right);
         const float bw = kt.w + lt.w + 30 * k, bh = 34 * k;
@@ -880,7 +880,7 @@ bool handle_event(const SDL_Event &ev) {
         case SDL_GAMEPAD_BUTTON_DPAD_DOWN: move(1); break;
         case SDL_GAMEPAD_BUTTON_DPAD_LEFT: act(-1); break;
         case SDL_GAMEPAD_BUTTON_DPAD_RIGHT: act(1); break;
-        case SDL_GAMEPAD_BUTTON_EAST: act(0); break;  // the 3DS's A position
+        case SDL_GAMEPAD_BUTTON_EAST: act(0); break;  // the WiiU's A position
         case SDL_GAMEPAD_BUTTON_SOUTH:                // B
         case SDL_GAMEPAD_BUTTON_START: pop(); break;
         default: break;

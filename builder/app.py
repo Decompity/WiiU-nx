@@ -1,4 +1,4 @@
-"""3Dii U Builder: turns your own 3DS game dumps into games for your Wii U, installed with WUP Installer GX2.
+"""3Dii U Builder: turns your own WiiU game dumps into games for your Wii U, installed with WUP Installer GX2.
 
 Double-click "3Dii U Builder.pyw", or run the standalone app make_app.py builds. The window is gui.py and ui/Main.qml; the build is pipeline.py.
 The standalone app is one program for all of it: run with --pipeline it's the build, and given a .py file it runs that script, the way the build
@@ -13,14 +13,14 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 
 def find_root():
-    """the build engine: this source tree, the standalone app's own engine/ folder (make_app.py), or else the 3DS-WiiU-Recomp folder it sits in"""
+    """the build engine: this source tree, the standalone app's own engine/ folder (make_app.py), or else the WiiU-WiiU-Recomp folder it sits in"""
     if not FROZEN:
         return os.path.dirname(HERE)
     d = os.path.dirname(os.path.abspath(sys.executable))
-    if os.path.isfile(os.path.join(d, 'engine', 'tools', 'win', 'build3ds.py')):
+    if os.path.isfile(os.path.join(d, 'engine', 'tools', 'win', 'buildWiiU.py')):
         return os.path.join(d, 'engine')
     for _ in range(8):
-        if os.path.isfile(os.path.join(d, 'tools', 'win', 'build3ds.py')):
+        if os.path.isfile(os.path.join(d, 'tools', 'win', 'buildWiiU.py')):
             return d
         d = os.path.dirname(d)
     return ''
@@ -47,7 +47,7 @@ def short_path(engine, work):
 
 
 def fresh_cache(engine, work):
-    """The work folder keeps the compiled runtime for the next game, and build3ds recompiles a file only when its source is newer than its
+    """The work folder keeps the compiled runtime for the next game, and buildWiiU recompiles a file only when its source is newer than its
     object. A newer app's sources can be older than objects an earlier app compiled there, so with another engine the cache starts over."""
     mark = os.path.join(work, 'engine_stamp.txt')
     try:

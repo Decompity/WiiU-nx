@@ -42,7 +42,7 @@ void main() {
 }
 )";
 
-// a material as the 3DS evaluates one: up to three textures, then the six combiner stages with their constants and the combiner
+// a material as the WiiU evaluates one: up to three textures, then the six combiner stages with their constants and the combiner
 // buffer (a stage late), then the alpha test. The same sums as banner3d.h's Render.
 inline const char *const model_fs = R"(#version 450
 layout(location = 0) in vec4 vColor;

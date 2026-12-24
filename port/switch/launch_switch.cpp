@@ -7,7 +7,7 @@
 //           runtime's own software rasterizer on the CPU, a mode of this same NRO (Options::soft): chosen here.
 // "Show at start: No" skips this screen from then on; holding B while the game starts shows it again.
 //
-// Kept in sdmc:/3ds-nx/launch/<game>.txt ("renderer = deko3d|opengl" on a Switch, "zink|software" on a Switch 2; "show = 0|1") with
+// Kept in sdmc:/WiiU-nx/launch/<game>.txt ("renderer = deko3d|opengl" on a Switch, "zink|software" on a Switch 2; "show = 0|1") with
 // every other option of the game, the in-game menu's (+ and -) too: each game has its own. Drawn in software into the window's own
 // framebuffer, which is let go before the GPU renderer takes the window.
 #include <switch.h>
@@ -70,7 +70,7 @@ constexpr Renderer k_renderers[] = {
     {"gl", false, "zink", "OpenGL  (on Vulkan)",
      "OpenGL by Zink on the console's Vulkan: for a game with problems in drako3d.", C_PRIMARY},
     {"soft", true, "software", "CPU  (software)",
-     "The 3DS's own rules on the CPU, at 1x: slower, no GPU driver.", C_GREEN},
+     "The WiiU's own rules on the CPU, at 1x: slower, no GPU driver.", C_GREEN},
 };
 #ifdef RENDERER_BOTH
 constexpr const char *k_saved_note = "drako3d: the GPU directly, the best choice; zink: OpenGL through Vulkan; software: the CPU, slower";
@@ -117,7 +117,7 @@ struct Saved {
     int renderer = -1;  // k_renderers' index; -1: none saved
     bool show = true;
 };
-std::string saved_path(const char *game) { return std::string("sdmc:/3ds-nx/launch/") + game + ".txt"; }
+std::string saved_path(const char *game) { return std::string("sdmc:/WiiU-nx/launch/") + game + ".txt"; }
 // the game's file over o (switch.txt's, for the keys it lacks); a value out of range counts as none
 Saved read_saved(const char *game, Options &o) {
     Saved s;
@@ -158,7 +158,7 @@ Saved read_saved(const char *game, Options &o) {
                 else if (!strcmp(key, "pointer_stick")) { if (v == 0 || v == 1) o.pointer_stick = v; }
                 else if (!strcmp(key, "second_core")) o.second_core = v == 0 || v == 1 ? v : -1;
                 else if (!strcmp(key, "fast_loads")) { if (v >= 0 && v <= 3) o.fast_loads = v; }
-                else if (!strcmp(key, "new_3ds")) o.new_3ds = v != 0;
+                else if (!strcmp(key, "new_WiiU")) o.new_WiiU = v != 0;
                 else if (!strcmp(key, "start_view")) { if (v == 0 || v == 1) o.start_view = v; }
                 else if (!strcmp(key, "fps60")) { if (fps60_mode(v)) o.fps60 = v; }
                 else if (!strcmp(key, "fsr")) { if (v >= 0 && v <= 3) o.fsr = v; }
@@ -180,13 +180,13 @@ Saved read_saved(const char *game, Options &o) {
     return s;
 }
 void write_saved(const char *game, const Saved &s, const Options &o) {
-    mkdir("sdmc:/3ds-nx", 0777);
-    mkdir("sdmc:/3ds-nx/launch", 0777);
+    mkdir("sdmc:/WiiU-nx", 0777);
+    mkdir("sdmc:/WiiU-nx/launch", 0777);
     if (FILE *f = fopen(saved_path(game).c_str(), "w")) {
         fprintf(f, "# this game's options: the screen before it and the in-game menu (+ and -) write this file\n"
                    "# %s\nrenderer = %s\n# 1: the screen before the game shown at start (hold B while it starts to see it when it's off)\n"
                    "show = %d\n"
-                   "# resolution, times the 3DS's (1 to 5)\nres_handheld = %d\nres_docked = %d\n"
+                   "# resolution, times the WiiU's (1 to 5)\nres_handheld = %d\nres_docked = %d\n"
                    "# screen layout: 0 side by side, 1 large top, 2 large bottom, 3 top only, 4 bottom only, 5 on the game's own\nlayout = %d\n"
                    "# the layouts R3 goes through, a bit each (1 side by side, 2 large top, 4 large bottom, 8 top only, 16 bottom only,\n"
                    "# 32 on the game's own), and how many layouts the game had when this was written\nr3_layouts = %u\nr3_count = %d\n"
@@ -207,25 +207,25 @@ void write_saved(const char *game, const Saved &s, const Options &o) {
         fprintf(f, "# controls: what a click of the left stick (l3) and of the right one (r3) does: 0 nothing, 1 the pointer for the bottom\n"
                    "# screen, 2 the next screen layout, 3 the menu; and the stick that moves the pointer: 0 the right one, 1 the left one\n"
                    "l3_action = %d\nr3_action = %d\npointer_stick = %d\n", o.l3_action, o.r3_action, o.pointer_stick);
-        fprintf(f, "# the threads of the 3DS's second core run beside the first's, as on a 3DS (objects missing for a moment at a change of\n"
+        fprintf(f, "# the threads of the WiiU's second core run beside the first's, as on a WiiU (objects missing for a moment at a change of\n"
                    "# area): 1 on, 0 off, -1 the game's own choice (its render.txt)\nsecond_core = %d\n", o.second_core);
-        fprintf(f, "# loads: 0 as long as on a 3DS, 1 twice as fast, 2 four times, 3 the fastest (a game may misbehave with it)\n"
+        fprintf(f, "# loads: 0 as long as on a WiiU, 1 twice as fast, 2 four times, 3 the fastest (a game may misbehave with it)\n"
                    "fast_loads = %d\n", o.fast_loads);
-        fprintf(f, "# advanced: 1 tells the game the console is a New 3DS (for a game that reads the second stick only there);\n"
-                   "# from the game's next start\nnew_3ds = %d\n", o.new_3ds);
+        fprintf(f, "# advanced: 1 tells the game the console is a New WiiU (for a game that reads the second stick only there);\n"
+                   "# from the game's next start\nnew_WiiU = %d\n", o.new_WiiU);
         fprintf(f, "# advanced: what the screen before the game shows, 0 the game's 3D banner, 1 the game's icon\nstart_view = %d\n", o.start_view);
         fprintf(f, "# 1: a game that runs at a steady 30 fps is shown at 60, a frame halfway between each two of its own (one frame later)\n"
                    "# 2: and the frames a 60 fps game misses are filled the same way; 3 (Switch 2): up to 120 a second where the screen has them\n"
                    "fps60 = %d\n", o.fps60);
         fprintf(f, "# the screens enlarged by FSR 1: 0 off, 1 on, 2 on and sharper, 3 the lighter one\nfsr = %d\n", o.fsr);
-        fprintf(f, "# 0: none of the game's cheats is done (sdmc:/3ds-nx/cheats/<title id>.txt)\ncheats = %d\n", (int)o.cheats);
+        fprintf(f, "# 0: none of the game's cheats is done (sdmc:/WiiU-nx/cheats/<title id>.txt)\ncheats = %d\n", (int)o.cheats);
         if (o.language_known)
             fprintf(f, "# the game's language: -1 the console's; 0 Japanese, 1 English, 2 French, 3 German, 4 Italian, 5 Spanish, 6 Chinese\n"
                        "# (simplified), 7 Korean, 8 Dutch, 9 Portuguese, 10 Russian, 11 Chinese (traditional)\nlanguage = %d\n", o.language);
         fclose(f);
     }
 }
-enum Row { R_RENDERER, R_SLOT, R_RES_HANDHELD, R_RES_DOCKED, R_LAYOUT, R_FPS, R_LANGUAGE, R_NEW3DS, R_LOADS, R_SECOND_CORE, R_VIEW, R_SHOW, R_FPS60, R_FSR, R_CHEATS, R_SHOW_RES, R_SHOW_STATS, R_COUNT };
+enum Row { R_RENDERER, R_SLOT, R_RES_HANDHELD, R_RES_DOCKED, R_LAYOUT, R_FPS, R_LANGUAGE, R_NEWWiiU, R_LOADS, R_SECOND_CORE, R_VIEW, R_SHOW, R_FPS60, R_FSR, R_CHEATS, R_SHOW_RES, R_SHOW_STATS, R_COUNT };
 const char *k_languages[] = {"Japanese", "English", "French", "German", "Italian", "Spanish", "Chinese (simplified)",
                              "Korean", "Dutch", "Portuguese", "Russian", "Chinese (traditional)"};
 // what the game is told with no choice of the player's (services/languages.h's pick_language): the console's, if the game has it;
@@ -236,7 +236,7 @@ int console_pick(const Options &o) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------- the front view
-// What the screen opens on, as a 3DS's HOME Menu shows a game: its 3D banner (exefs/banner.bin) moving over a light background, with
+// What the screen opens on, as a WiiU's HOME Menu shows a game: its 3D banner (exefs/banner.bin) moving over a light background, with
 // the banner's jingle, and turning a little as the console is moved; or the game's icon (exefs/icon.bin) on a plate of glass
 // (Options::start_view, and what a game without a banner gets). Two buttons under it: A starts the game, Y opens the options.
 constexpr u32 F_TEXT = 0xff3a3432u, F_DIM = 0xff8a8580u, F_BLUE = 0xffe08a2au /* (42, 138, 224) */, F_WHITE = 0xffffffffu,
@@ -288,7 +288,7 @@ struct Front {
     std::vector<u32> ready;
     bool fresh = false;
     float drawn_at = -1.0f;
-    static constexpr int k_bw = 800, k_bh = 480;  // the banner's size on screen: the 3DS's top screen, twice over
+    static constexpr int k_bw = 800, k_bh = 480;  // the banner's size on screen: the WiiU's top screen, twice over
     static constexpr int k_bx = (1280 - k_bw) / 2, k_by = 84;  // and where
     // a banner pixel (colour times its cover, the cover in the top byte) laid on the background's pixel there
     static u32 over(u32 s, u32 d) {
@@ -324,7 +324,7 @@ struct Front {
             model ? "read" : banner.empty() ? "none" : "not understood", (unsigned)banner.size(), model ? (unsigned)model->meshes.size() : 0u,
             model ? (unsigned)model->frames : 0u, model ? (unsigned)(model->sound.size() / 2) : 0u,
             (unsigned)(armTicksToNs(armGetSystemTick() - a) / 1000000), icon.empty() ? "none" : "read");
-        // The background: near white at the top to a light grey, in large squares a shade apart, as the 3DS's own
+        // The background: near white at the top to a light grey, in large squares a shade apart, as the WiiU's own
         bg.resize(1280 * 720);
         for (int y = 0; y < 720; y++)
             for (int x = 0; x < 1280; x++) {
@@ -392,7 +392,7 @@ struct Front {
     }
 
     // The console's turning since the last frame, onto yaw and pitch: the banner stays where it was while the console turns round it,
-    // as a 3DS's does, and drifts back to face the player.
+    // as a WiiU's does, and drifts back to face the player.
     void move(float dt) {
         float best = 0.0f, vx = 0.0f, vy = 0.0f;
         for (auto &h : six) {
@@ -638,7 +638,7 @@ struct Front {
             }
         }
     }
-    // The buttons: a bar along the bottom, as a 3DS's HOME Menu has under its icons. Back on the left, small; then Settings, and Start
+    // The buttons: a bar along the bottom, as a WiiU's HOME Menu has under its icons. Back on the left, small; then Settings, and Start
     // on the right in blue, each with an icon, its name, and in a small disc the pad's button that does the same. They take a touch too.
     static constexpr int k_bar_y = 628, k_back_w = 150, k_mid = (1280 + k_back_w) / 2;
     enum { B_NONE = -1, B_BACK, B_OPTIONS, B_START };
@@ -727,7 +727,7 @@ struct Front {
         const std::string name = plain_name(title, (1280 - 96) / 32);
         c.text((1280 - text_w(name, 2)) / 2, 30, name.c_str(), F_TEXT, 2);
         // (the corner's label only where a long name leaves it room)
-        if ((1280 + text_w(name, 2)) / 2 + 24 < 1280 - 56 - text_w("3ds-nx")) c.text(1280 - 56 - text_w("3ds-nx"), 38, "3ds-nx", F_DIM);
+        if ((1280 + text_w(name, 2)) / 2 + 24 < 1280 - 56 - text_w("WiiU-nx")) c.text(1280 - 56 - text_w("WiiU-nx"), 38, "WiiU-nx", F_DIM);
         wanted.store(model && !icon_view && !gpu);
         if (gpu_banner) {
         } else if (model && !icon_view) draw_banner(c, k_bx, k_by, t);
@@ -792,7 +792,7 @@ Result run(const char *game, const char *game_dir, Options &o, int argc, char **
     // The screen: the GPU's where this build has it (banner_dk.cpp: the banner at the display's sixty frames a second), the display's
     // plain framebuffer otherwise, everything drawn by this program. A start that ended while the GPU's screen was being set up leaves
     // its mark on the card, and the next ones use the plain one.
-    static const char *const k_trying = "sdmc:/3ds-nx/launch/start-screen-gpu.trying";
+    static const char *const k_trying = "sdmc:/WiiU-nx/launch/start-screen-gpu.trying";
     Framebuffer fb;
     bool gpu = false;
     u32 gpu_frames = 0;
@@ -802,8 +802,8 @@ Result run(const char *game, const char *game_dir, Options &o, int argc, char **
             fclose(f);
             LOG("[launch] the start screen's GPU drawing did not get through its first frames the last time (%s is there): drawn in software\n", k_trying);
         } else {
-            mkdir("sdmc:/3ds-nx", 0777);
-            mkdir("sdmc:/3ds-nx/launch", 0777);
+            mkdir("sdmc:/WiiU-nx", 0777);
+            mkdir("sdmc:/WiiU-nx/launch", 0777);
             if (FILE *m = fopen(k_trying, "wb")) fclose(m);
             gpu = nx_banner_dk_open(nwindowGetDefault());
             if (!gpu) remove(k_trying);
@@ -825,14 +825,14 @@ Result run(const char *game, const char *game_dir, Options &o, int argc, char **
     const std::vector<Section> sections = {
         {"General", {R_SLOT, R_LANGUAGE, R_FPS, R_SHOW_RES, R_SHOW_STATS, R_LOADS, R_SECOND_CORE, R_CHEATS}},
         {"Graphics", {R_RENDERER, R_RES_HANDHELD, R_RES_DOCKED, R_LAYOUT, R_FSR, R_FPS60}},
-        {"Controls", {R_NEW3DS}},
+        {"Controls", {R_NEWWiiU}},
         {"Start screen", {R_VIEW, R_SHOW}},
     };
     const int n_sections = (int)sections.size();
     int section = 0, item = 0;  // section == n_sections: the start button
     bool in_rows = false;       // the rows on the right have the cursor (else the sections)
     static const char *k_label[R_COUNT] = {"Renderer", "Save slot", "Resolution (handheld)", "Resolution (docked)", "Screen layout", "Show FPS",
-                                          "Game language", "New 3DS mode", "Loads", "Second core", "This screen shows", "Show this screen", "Frames in between", "FSR 1 upscaling", "Cheats", "Show resolution", "Show clocks and load"};
+                                          "Game language", "New WiiU mode", "Loads", "Second core", "This screen shows", "Show this screen", "Frames in between", "FSR 1 upscaling", "Cheats", "Show resolution", "Show clocks and load"};
     auto change = [&](int row, int step) {
         switch (row) {
         case R_RENDERER:
@@ -860,7 +860,7 @@ Result run(const char *game, const char *game_dir, Options &o, int argc, char **
             o.language = l, o.language_known = true;
             break;
         }
-        case R_NEW3DS: o.new_3ds = !o.new_3ds; break;  // (the game is told as it starts: at once)
+        case R_NEWWiiU: o.new_WiiU = !o.new_WiiU; break;  // (the game is told as it starts: at once)
         case R_LOADS: o.fast_loads = (o.fast_loads + step + 4) % 4; break;
         case R_SECOND_CORE: o.second_core = !(o.second_core < 0 ? o.second_core_game : o.second_core != 0); break;
         case R_VIEW: o.start_view = !o.start_view; break;
@@ -892,12 +892,12 @@ Result run(const char *game, const char *game_dir, Options &o, int argc, char **
             else if (o.language_known) snprintf(v, size, "< Console's (%s) >", k_languages[console_pick(o)]);
             else snprintf(v, size, "< As the game last had it >");
             break;
-        case R_NEW3DS:
-            snprintf(v, size, "%s", o.new_3ds ? "On" : "Off");
-            if (o.new_3ds) colour = C_ACCENT;
+        case R_NEWWiiU:
+            snprintf(v, size, "%s", o.new_WiiU ? "On" : "Off");
+            if (o.new_WiiU) colour = C_ACCENT;
             break;
         case R_LOADS: {
-            static const char *k[] = {"As on a 3DS", "2x", "4x", "Fastest"};
+            static const char *k[] = {"As on a WiiU", "2x", "4x", "Fastest"};
             snprintf(v, size, "< %s >", k[o.fast_loads & 3]);
             break;
         }
@@ -909,9 +909,9 @@ Result run(const char *game, const char *game_dir, Options &o, int argc, char **
     auto about = [&](int row) -> std::string {
         switch (row) {
         case R_RENDERER: return k_renderers[saved.renderer].description;
-        case R_RES_HANDHELD: return "How many times the 3DS's 400x240 the game is drawn at with the console in your hands.";
-        case R_RES_DOCKED: return "How many times the 3DS's 400x240 the game is drawn at with the console in its dock.";
-        case R_LAYOUT: return "Where the 3DS's two screens go on this one. More layouts, and which of them R3 goes through, are in the game's menu "
+        case R_RES_HANDHELD: return "How many times the WiiU's 400x240 the game is drawn at with the console in your hands.";
+        case R_RES_DOCKED: return "How many times the WiiU's 400x240 the game is drawn at with the console in its dock.";
+        case R_LAYOUT: return "Where the WiiU's two screens go on this one. More layouts, and which of them R3 goes through, are in the game's menu "
                               "(+ and -).";
         case R_FPS: return "The frame rate, in a corner while the game plays.";
         case R_SHOW_RES: return "The resolution the game is drawn at, under the frame rate.";
@@ -924,15 +924,15 @@ Result run(const char *game, const char *game_dir, Options &o, int argc, char **
             return std::string("Nine saves of the game, each on its own. Slot ") + (char)('0' + o.save_slot) +
                    (o.slots_used >> o.save_slot & 1 ? " has a save." : " is empty: the game starts new on it.");
         case R_LANGUAGE: return "The language the game is told the console is set to.";
-        case R_NEW3DS:
-            return "The game is told the console is a New 3DS. Turn it on only for a game that needs the second stick or the ZL and ZR "
-                   "buttons and does not take them without it. A game may turn other New 3DS extras on too, which can change how it "
+        case R_NEWWiiU:
+            return "The game is told the console is a New WiiU. Turn it on only for a game that needs the second stick or the ZL and ZR "
+                   "buttons and does not take them without it. A game may turn other New WiiU extras on too, which can change how it "
                    "looks or runs: leave it off everywhere else.";
         case R_LOADS:
-            return "How long the game's loads take. As on a 3DS is how the game was made for. The faster ones cut the time each "
-                   "read waits; a game that loads in the background while it plays may then misbehave: go back to As on a 3DS.";
+            return "How long the game's loads take. As on a WiiU is how the game was made for. The faster ones cut the time each "
+                   "read waits; a game that loads in the background while it plays may then misbehave: go back to As on a WiiU.";
         case R_SECOND_CORE:
-            return "The game's work for the 3DS's second core is done alongside the rest, as on a 3DS, instead of waiting its turn: "
+            return "The game's work for the WiiU's second core is done alongside the rest, as on a WiiU, instead of waiting its turn: "
                    "without it, objects can vanish for a moment when the area changes. If a game runs worse or stops with it, turn it off.";
         case R_VIEW: return "What the screen before the game shows: the game's 3D banner, moving, or its icon.";
         case R_SHOW: return "No: the game starts at once. Hold B while it starts to see this screen again.";
@@ -942,7 +942,7 @@ Result run(const char *game, const char *game_dir, Options &o, int argc, char **
     // the options as they are now, for ui::draw and ui::hit
     auto screen = [&] {
         ui::Screen s;
-        s.title = title, s.corner = "3ds-nx";
+        s.title = title, s.corner = "WiiU-nx";
         for (const Section &sec : sections) s.sections.push_back(sec.name);
         s.buttons = {"Start the game"};
         s.section = section, s.item = item, s.in_rows = in_rows;
@@ -962,7 +962,7 @@ Result run(const char *game, const char *game_dir, Options &o, int argc, char **
         }
         // what the chosen row is for (the first row's, while the cursor is on the sections)
         const int shown = rows[in_rows ? item : 0];
-        s.about.push_back({about(shown), shown == R_NEW3DS && o.new_3ds ? C_ACCENT : S_DIM});
+        s.about.push_back({about(shown), shown == R_NEWWiiU && o.new_WiiU ? C_ACCENT : S_DIM});
         if (shown == R_FPS60) s.about.push_back({k_fps60_warning, S_WARN});
         if (shown == R_LAYOUT)
             if (const char *w = layouts::warning(layouts::at(o.layout))) s.about.push_back({w, S_WARN});
@@ -1116,7 +1116,7 @@ Options defaults() {
     o.l3_action = 1, o.r3_action = 2, o.pointer_stick = 0;
     o.second_core = -1, o.second_core_game = true;
     o.fast_loads = default_fast_loads >= 0 && default_fast_loads <= 3 ? default_fast_loads : 0;
-    o.new_3ds = 0;
+    o.new_WiiU = 0;
     o.start_view = default_start_view ? 1 : 0;
     o.fps60 = fps60_mode(default_fps60) ? default_fps60 : 0;
     o.fsr = default_fsr >= 0 && default_fsr <= 3 ? default_fsr : 0;

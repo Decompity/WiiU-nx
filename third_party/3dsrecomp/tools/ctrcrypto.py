@@ -1,4 +1,4 @@
-"""Decryption of 3DS content with your own console's keys, for tools/extract.py: the CIA layer (AES-CBC with the
+"""Decryption of WiiU content with your own console's keys, for tools/extract.py: the CIA layer (AES-CBC with the
 ticket's title key) and the NCCH layer (AES-CTR with keyslot keys), read on the fly through a file-like object
 so the decrypted image never has to be written out.
 
@@ -6,7 +6,7 @@ No keys are in this repository. They come from files you dump from your own cons
   --boot9 boot9.bin     KeyX 0x2C (NCCH) and 0x3D (title keys), from the boot ROM (boot9strap: hold
                         Start + Select + X at power-on; or GodMode9's [M:] drive)
   --keys aes_keys.txt   the Citra/Azahar key file: common0..common5 (KeyY 0x3D of the ticket's common key),
-                        slot0x25KeyX / slot0x18KeyX / slot0x1BKeyX (NCCH made for firmware 7.x and the New 3DS,
+                        slot0x25KeyX / slot0x18KeyX / slot0x1BKeyX (NCCH made for firmware 7.x and the New WiiU,
                         set by NATIVE_FIRM, not in boot9), and slot0x2CKeyX / slot0x3DKeyX in place of boot9.
 AES comes from macOS's CommonCrypto.
 """

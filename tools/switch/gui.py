@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""3ds-nx: a window for the Switch build. It checks what's installed (devkitPro and its Switch packages, Pillow, hacBrewPack,
+"""WiiU-nx: a window for the Switch build. It checks what's installed (devkitPro and its Switch packages, Pillow, hacBrewPack,
 nx-hbloader, your prod.keys) with a button to get what's missing, and runs the steps for a game: extract the dump, find its entry
 points, build the NRO (build_switch.py, which recompiles to C itself when it has to), make a forwarder NSP, and send it all to the
-console by FTP. Only Python's standard library (Tkinter); start it with 3ds-nx.bat or  python tools/switch/gui.py .
+console by FTP. Only Python's standard library (Tkinter); start it with WiiU-nx.bat or  python tools/switch/gui.py .
 
-Settings are kept in ~/.3ds-nx/gui.json; the keys you fetch from the console go to ~/.3ds-nx/prod.keys, never into the repository."""
+Settings are kept in ~/.WiiU-nx/gui.json; the keys you fetch from the console go to ~/.WiiU-nx/prod.keys, never into the repository."""
 import ftplib
 import io
 import json
@@ -60,7 +60,7 @@ class Segmented(tk.Frame):
 class App(tk.Tk):
     def __init__(self):
         super().__init__()
-        self.title('3ds-nx: 3DS → Switch')
+        self.title('WiiU-nx: WiiU → Switch')
         self.configure(bg=BG)
         self.geometry(f'1040x{max(620, min(860, self.winfo_screenheight() - 90))}')
         self.minsize(900, 600)
@@ -74,8 +74,8 @@ class App(tk.Tk):
 
         head = tk.Frame(self, bg=PRIMARY)
         head.pack(fill='x')
-        tk.Label(head, text='3ds-nx', bg=PRIMARY, fg='white', font=(FONT, 16, 'bold')).pack(side='left', padx=(20, 10), pady=12)
-        tk.Label(head, text='your 3DS games, as homebrew for Switch and Switch 2', bg=PRIMARY, fg='#C5CAE9', font=(FONT, 10)).pack(side='left')
+        tk.Label(head, text='WiiU-nx', bg=PRIMARY, fg='white', font=(FONT, 16, 'bold')).pack(side='left', padx=(20, 10), pady=12)
+        tk.Label(head, text='your WiiU games, as homebrew for Switch and Switch 2', bg=PRIMARY, fg='#C5CAE9', font=(FONT, 10)).pack(side='left')
         self.tabs_bar = tk.Frame(self, bg=PRIMARY_DARK)
         self.tabs_bar.pack(fill='x')
         self.pages, self.tab_labels, self.canvases, self.current = {}, {}, {}, 'req'
@@ -361,7 +361,7 @@ class App(tk.Tk):
         tk.Label(c, text=msg, bg=CARD, fg=GOOD if all_ok else BAD, font=(FONT, 10, 'bold')).pack(anchor='w', pady=(10, 0))
         row = tk.Frame(c, bg=CARD)
         row.pack(fill='x', pady=(2, 0))
-        self.label(row, 'The dump must be decrypted (.3ds/.cci). To decrypt it: Batch CIA 3DS Decryptor or GodMode9.', soft=True).pack(side='left')
+        self.label(row, 'The dump must be decrypted (.WiiU/.cci). To decrypt it: Batch CIA WiiU Decryptor or GodMode9.', soft=True).pack(side='left')
         ttk.Button(row, text='Dump decryptor (page)', style='Text.TButton',
                    command=lambda: webbrowser.open(LINKS['decrypt'])).pack(side='left', padx=8)
         tk.Frame(self.req_tab, bg=BG, height=14).pack()
@@ -397,11 +397,11 @@ class App(tk.Tk):
         elif kind == 'keys_ftp':
             self.background('prod.keys', self.get_keys)
         elif kind == 'gm9script':
-            dest = filedialog.askdirectory(title="Your 3DS's SD card (the GodMode9 script goes to its gm9/scripts)")
+            dest = filedialog.askdirectory(title="Your WiiU's SD card (the GodMode9 script goes to its gm9/scripts)")
             if dest:
                 self.background('GodMode9 script', lambda: gui_core.save_gm9_script(dest, self.out))
         elif kind == 'sysarc':
-            src = filedialog.askdirectory(title="The 0004009b folder GodMode9 copied from your 3DS (or Azahar's user folder)")
+            src = filedialog.askdirectory(title="The 0004009b folder GodMode9 copied from your WiiU (or Azahar's user folder)")
             if src:
                 self.background('System files', lambda: self.import_archives(src))
 
@@ -470,8 +470,8 @@ class App(tk.Tk):
             if browse:
                 ttk.Button(f, text='Choose…', style='Text.TButton', command=browse).grid(row=r, column=2, padx=(6, 0))
 
-        row(0, 'Decrypted dump (.3ds/.cci)', 'dump',
-            lambda: self.vars['dump'].set(filedialog.askopenfilename(filetypes=[('3DS dump', '*.3ds *.cci'), ('All', '*.*')]) or self.s['dump']))
+        row(0, 'Decrypted dump (.WiiU/.cci)', 'dump',
+            lambda: self.vars['dump'].set(filedialog.askopenfilename(filetypes=[('WiiU dump', '*.WiiU *.cci'), ('All', '*.*')]) or self.s['dump']))
         row(1, 'Short name (games/<name>)', 'name')
         row(2, 'Build folder', 'work', lambda: self.vars['work'].set(filedialog.askdirectory() or self.s['work']))
         self.label(f, "(a short path: Windows doesn't allow more than 260 characters)", soft=True).grid(row=3, column=1, sticky='w', padx=(12, 0))
@@ -589,7 +589,7 @@ class App(tk.Tk):
         row = tk.Frame(c, bg=CARD)
         row.pack(fill='x')
         ttk.Button(row, text="Read the game's log", style='Soft.TButton', command=lambda: self.background('log', self.read_log)).pack(side='left')
-        self.label(row, '(sdmc:/3ds-nx/saves/<title id>/log.txt, the last 200 lines)', soft=True).pack(side='left', padx=12)
+        self.label(row, '(sdmc:/WiiU-nx/saves/<title id>/log.txt, the last 200 lines)', soft=True).pack(side='left', padx=12)
         row = tk.Frame(c, bg=CARD)
         row.pack(fill='x', pady=(8, 0))
         ttk.Button(row, text='Send to the console', style='Soft.TButton', command=self.step_upload).pack(side='left')
@@ -621,7 +621,7 @@ class App(tk.Tk):
             tid = json.load(f)['program_id'].lower().removeprefix('0x').rjust(16, '0')
         buf = io.BytesIO()
         ftp = self.ftp()
-        ftp.retrbinary(f'RETR /3ds-nx/saves/{tid}/log.txt', buf.write)
+        ftp.retrbinary(f'RETR /WiiU-nx/saves/{tid}/log.txt', buf.write)
         ftp.quit()
         lines = buf.getvalue().decode('utf-8', 'replace').splitlines()
         self.out('\n'.join(lines[-200:]) + '\n')
@@ -633,19 +633,19 @@ class App(tk.Tk):
     def upload(self):
         name, sd = self.s['name'], os.path.join(self.s['work'], 'sd')
         files = []
-        for base in ('switch', '3ds-nx'):
+        for base in ('switch', 'WiiU-nx'):
             for dirpath, _dirs, names in os.walk(os.path.join(sd, base)):
                 for n in names:
                     p = os.path.join(dirpath, n)
                     rel = os.path.relpath(p, sd).replace('\\', '/')
-                    if rel.startswith('switch/3ds-nx/') and n not in (f'{name}.nro', f'{name}-switch2.nro', f'{name}-dk.nro'):
+                    if rel.startswith('switch/WiiU-nx/') and n not in (f'{name}.nro', f'{name}-switch2.nro', f'{name}-dk.nro'):
                         continue  # only this game's NRO
-                    if rel.startswith('3ds-nx/games/') and not rel.startswith(f'3ds-nx/games/{name}/'):
+                    if rel.startswith('WiiU-nx/games/') and not rel.startswith(f'WiiU-nx/games/{name}/'):
                         continue
                     files.append((p, '/' + rel))
         nsp_dir = os.path.join(self.s['work'], 'nsp')
         if os.path.isdir(nsp_dir):
-            files += [(os.path.join(nsp_dir, n), f'/3ds-nx/nsp/{name}.nsp') for n in os.listdir(nsp_dir) if n.startswith(name + ' [')]
+            files += [(os.path.join(nsp_dir, n), f'/WiiU-nx/nsp/{name}.nsp') for n in os.listdir(nsp_dir) if n.startswith(name + ' [')]
         if not files:
             raise RuntimeError('nothing to send: build the NRO first (step 3)')
         ftp = self.ftp()

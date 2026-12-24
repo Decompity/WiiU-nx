@@ -45,7 +45,7 @@ struct Program {
     void find_entries(u32 text_size);  // tools/find_entries.py: adds to extra
     void added_entries(const Range &r);
     void find_vfp_vectors();
-    void find_safe_ranges(u32 text_size);  // build3ds.py's mobiclip_sites and coroutine_switches: adds to safe
+    void find_safe_ranges(u32 text_size);  // buildWiiU.py's mobiclip_sites and coroutine_switches: adds to safe
     void discover();
     void whole_pieces();  // gen.py's: after discover, safe's ranges moved so that none cuts a function in two
     void solve();
